@@ -24,11 +24,12 @@ const track = (codec: string, channels: number, kbps: number | null): AudioTrack
   title: null,
   default: false,
 });
-const pick = (mode: string, quality = "medium", stereo = false) => ({
+const pick = (mode: string, quality = "medium", stereo = false, repair = false) => ({
   mode,
   quality,
   stereo,
   combine: false,
+  repair,
 });
 
 describe("audioChoice (mirrors the backend's _audio_choice)", () => {
@@ -55,6 +56,13 @@ describe("audioChoice (mirrors the backend's _audio_choice)", () => {
 
   it("a changed container converts every track whatever the mode", () => {
     expect(audioChoice(track("aac", 2, 128), pick("copy"), OPTS, true)).toBe(128);
+  });
+
+  it("repair converts every track whatever the mode, never above its own rate", () => {
+    const repair = (mode: string) => pick(mode, "medium", false, true);
+    expect(audioChoice(track("aac", 2, 96), repair("copy"), OPTS)).toBe(96);
+    expect(audioChoice(track("aac", 2, 96), repair("auto"), OPTS)).toBe(96);
+    expect(audioChoice(track("ac3", 6, 640), repair("copy"), OPTS)).toBe(384);
   });
 });
 
@@ -96,6 +104,7 @@ describe("estimateAudioBytes", () => {
     expect(after(pick("auto", "low", true))).toBe((128_000 * secs) / 8);
     // Copy hides the quality and surround choices, so the track is made at the usual rate.
     expect(after(pick("copy", "low", true))).toBe((384_000 * secs) / 8);
+    expect(after(pick("copy", "low", true, true))).toBe((128_000 * secs) / 8);
   });
 
   it("counts a lossless combined track as its largest source", () => {

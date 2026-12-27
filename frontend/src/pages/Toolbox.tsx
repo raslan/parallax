@@ -119,6 +119,7 @@ export function Toolbox() {
         audio_channel: activeFixes.has("audio") ? fixValues.audioChannel : null,
         rotate_deg: activeFixes.has("rotate") ? fixValues.rotateDeg : null,
         normalize: activeFixes.has("normalize"),
+        repair_audio: activeFixes.has("repair"),
         faststart: activeFixes.has("faststart"),
         sync_offset_ms:
           activeFixes.has("sync") && fixValues.syncOffsetMs !== 0 ? fixValues.syncOffsetMs : null,

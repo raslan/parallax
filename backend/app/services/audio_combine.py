@@ -3,6 +3,7 @@
 
 import json
 import subprocess
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from app.services.audio_mix import (
@@ -146,10 +147,12 @@ def mix_sources(path: str, mixed: list[Track]) -> list[Track]:
     return ordered
 
 
-def mix_input_args(path: str, mixed: list[Track]) -> list[str]:
-    """One `-i path` for each track to mix, to follow the command's first input."""
+def mix_input_args(path: str, mixed: list[Track], options: Sequence[str] = ()) -> list[str]:
+    """One `-i path` for each track to mix, to follow the command's first input, each with the
+    input `options`."""
     args: list[str] = []
     for track in mixed:
+        args += options
         # Or the AC-3 family's dynamic range compression is baked into the new track.
         if track.codec in ("ac3", "eac3"):
             args += ["-drc_scale", "0"]

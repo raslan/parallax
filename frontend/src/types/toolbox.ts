@@ -5,6 +5,7 @@ export interface ToolboxStartRequest {
   audio_channel?: "auto" | "left" | "right" | null;
   rotate_deg?: 90 | 180 | 270 | null;
   normalize?: boolean;
+  repair_audio?: boolean;
   faststart?: boolean;
   sync_offset_ms?: number | null;
   keep_original?: boolean;

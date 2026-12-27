@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "5.1.0"
+    "version": "5.2.0"
   },
   "paths": {
     "/api/health": {
@@ -11142,6 +11142,11 @@
             "title": "Normalize",
             "default": false
           },
+          "repair_audio": {
+            "type": "boolean",
+            "title": "Repair Audio",
+            "default": false
+          },
           "to_m4a": {
             "type": "boolean",
             "title": "To M4A",
@@ -11905,6 +11910,11 @@
           "combine_audio": {
             "type": "boolean",
             "title": "Combine Audio",
+            "default": false
+          },
+          "repair_audio": {
+            "type": "boolean",
+            "title": "Repair Audio",
             "default": false
           }
         },
@@ -18193,6 +18203,11 @@
           "normalize": {
             "type": "boolean",
             "title": "Normalize",
+            "default": false
+          },
+          "repair_audio": {
+            "type": "boolean",
+            "title": "Repair Audio",
             "default": false
           },
           "faststart": {

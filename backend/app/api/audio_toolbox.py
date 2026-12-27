@@ -19,6 +19,7 @@ class AudioToolboxStartRequest(BaseModel):
     trim_end: float = Field(0, ge=0)
     channel_op: str | None = None
     normalize: bool = False
+    repair_audio: bool = False  # replace unreadable parts of the audio with silence
     to_m4a: bool = False  # repackage Opus from .opus/.ogg into .m4a without re-encoding
     keep_original: bool = True
 
@@ -31,8 +32,8 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
         raise HTTPException(422, f"channel_op must be one of: {', '.join(CHANNEL_OPS)}")
 
     trimming = req.trim_start > 0 or req.trim_end > 0
-    has_fix = trimming or req.channel_op is not None or req.normalize or req.to_m4a
-    if not has_fix:
+    fixes = (trimming, req.channel_op is not None, req.normalize, req.repair_audio, req.to_m4a)
+    if not any(fixes):
         raise HTTPException(422, "No fix selected")
 
     files = db.query(AudioFile).filter(AudioFile.id.in_(req.file_ids)).all()
@@ -50,6 +51,7 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
         "trim_end": req.trim_end,
         "channel_op": req.channel_op,
         "normalize": req.normalize,
+        "repair_audio": req.repair_audio,
         "to_m4a": req.to_m4a,
     }
     job = Job(

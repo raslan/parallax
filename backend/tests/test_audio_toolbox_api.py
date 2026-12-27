@@ -102,11 +102,12 @@ def test_start_rejects_cross_library_selection(client, seeded, engine, tmp_path)
     assert r.status_code == 422
 
 
-def test_start_creates_pending_job(client, seeded, engine):
+@pytest.mark.parametrize("fix", ["normalize", "repair_audio"])
+def test_start_creates_pending_job(client, seeded, engine, fix):
     lib, f1, _f2 = seeded
     r = client.post(
         "/api/audio-toolbox/start",
-        json={"file_ids": [f1], "normalize": True, "keep_original": True},
+        json={"file_ids": [f1], fix: True, "keep_original": True},
     )
     assert r.status_code == 200
     job_id = r.json()["job_id"]

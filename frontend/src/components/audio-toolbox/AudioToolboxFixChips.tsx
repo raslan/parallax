@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import type { AudioChannelOp } from "@/lib/api/audioToolbox";
 
-export type AudioFixKey = "trim" | "channel" | "normalize" | "m4a";
+export type AudioFixKey = "trim" | "channel" | "normalize" | "repair" | "m4a";
 
 export type AudioFixValues = {
   trimStart: number;
@@ -30,10 +30,11 @@ const FIX_LABEL: Record<AudioFixKey, string> = {
   trim: "Trim",
   channel: "Channel fix",
   normalize: "Normalize loudness",
+  repair: "Repair audio",
   m4a: "Repackage to M4A",
 };
 
-const FIX_ORDER: AudioFixKey[] = ["trim", "channel", "normalize", "m4a"];
+const FIX_ORDER: AudioFixKey[] = ["trim", "channel", "normalize", "repair", "m4a"];
 
 const CHANNEL_OPTIONS: { value: AudioChannelOp; label: string }[] = [
   { value: "mono", label: "Force mono" },
@@ -116,6 +117,15 @@ function FixEditor({
           </SelectContent>
         </Select>
       </div>
+    );
+  }
+  if (fixKey === "repair") {
+    return (
+      <p className="text-2xs text-muted-foreground">
+        For files that stop or skip partway through. Unreadable parts of the audio are replaced with
+        silence. Uncompressed audio (WAV, AIFF) and MP2 cannot be repaired and are left unchanged.
+        No settings.
+      </p>
     );
   }
   if (fixKey === "m4a") {

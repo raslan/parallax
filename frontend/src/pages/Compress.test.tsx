@@ -134,7 +134,23 @@ describe("Compress on the browse shell", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
     fireEvent.click(screen.getByRole("button", { name: "Compress" }));
     await waitFor(() => expect(calls.start).toHaveBeenCalled());
-    expect(calls.start.mock.calls[0]![0]).toMatchObject({ file_ids: [1], combine_audio: true });
+    expect(calls.start.mock.calls[0]![0]).toMatchObject({
+      file_ids: [1],
+      combine_audio: true,
+      repair_audio: false,
+    });
+  });
+
+  it("sends the repair pick with the job", async () => {
+    renderPage("/compress");
+    await screen.findByText("top.mp4");
+    fireEvent.click(screen.getByRole("button", { name: /Encoding settings/ }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Repair audio" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress" }));
+    await waitFor(() => expect(calls.start).toHaveBeenCalled());
+    expect(calls.start.mock.calls[0]![0]).toMatchObject({ file_ids: [1], repair_audio: true });
   });
 
   it("selects only what is in view", async () => {

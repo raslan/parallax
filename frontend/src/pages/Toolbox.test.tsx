@@ -5,7 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { CatalogueRow } from "@/types/catalogue";
 
-const calls = vi.hoisted(() => ({ catalogue: vi.fn(), heavy: vi.fn() }));
+const calls = vi.hoisted(() => ({ catalogue: vi.fn(), heavy: vi.fn(), start: vi.fn() }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -24,7 +24,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       getCatalogueHeavy: (...a: unknown[]) => calls.heavy(...a) as unknown,
       getJobs: () => Promise.resolve([]),
     },
-    toolboxApi: { start: vi.fn() },
+    toolboxApi: { start: (body: unknown) => calls.start(body) as unknown },
   };
 });
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: () => {} }));
@@ -85,6 +85,8 @@ beforeEach(() => {
   calls.heavy.mockReset();
   calls.catalogue.mockResolvedValue([row(1, "top.mp4"), row(2, "sub/deep.mp4")]);
   calls.heavy.mockResolvedValue([{ id: 1, audio_tracks: [] }]);
+  calls.start.mockReset();
+  calls.start.mockResolvedValue({ job_id: 5 });
 });
 afterEach(cleanup);
 
@@ -101,6 +103,21 @@ describe("Toolbox on the browse shell", () => {
     renderPage("/toolbox");
     await screen.findByText("top.mp4");
     expect(calls.heavy).not.toHaveBeenCalled();
+  });
+
+  it("sends Repair audio as a fix of its own", async () => {
+    renderPage("/toolbox");
+    await screen.findByText("top.mp4");
+    fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
+    fireEvent.keyDown(screen.getByRole("button", { name: "Add fix" }), { key: "Enter" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Repair audio" }));
+    fireEvent.click(screen.getByRole("button", { name: /^(Apply|Fix|Run)/ }));
+    await waitFor(() => expect(calls.start).toHaveBeenCalled());
+    expect(calls.start.mock.calls[0]![0]).toMatchObject({
+      file_ids: [1],
+      repair_audio: true,
+      normalize: false,
+    });
   });
 
   it("selects only what is in view", async () => {

@@ -8,6 +8,7 @@ export interface AudioToolboxStartBody {
   trim_end: number;
   channel_op: AudioChannelOp | null;
   normalize: boolean;
+  repair_audio: boolean;
   to_m4a: boolean;
   keep_original: boolean;
 }

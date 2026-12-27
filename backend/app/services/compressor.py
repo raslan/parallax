@@ -16,6 +16,7 @@ from app.models.file import File
 from app.models.job import Job, JobStatus
 from app.services import file_props, media_length
 from app.services.audio_combine import DECODE_ERRORS, insert_after_video
+from app.services.audio_repair import REPAIR_FILTER, REPAIR_INPUT, lost_to_format_change
 from app.services.common import (
     FileOutcomes,
     arm_cancel,
@@ -35,9 +36,11 @@ from app.services.compress_audio import (
     AudioOptions,
     Combined,
     audio_choice,
-    audio_target_kbps,
     clear_stale_stats,
+    measure_unknown_bitrates,
     plan_combine,
+    track_args,
+    unread_tracks_kbps,
     verify_combined,
 )
 from app.services.encoder import (
@@ -251,14 +254,9 @@ def _plan_streams(
     if streams is None:
         maps = ["-map", "0:v", "-map", "0:a?"] + ([] if mp4 else ["-map", "0:s?", "-map", "0:t?"])
         notes = ["subtitles and attachments left out: the file's streams could not be read"]
-        # Without the tracks nothing can be judged, so only an explicit re-encode (or a changed
-        # container) converts, and every track alike.
-        kbps = (
-            audio_target_kbps(audio.quality, None)
-            if force_audio or audio.mode == "reencode"
-            else None
-        )
-        return StreamPlan(maps, [], [0], notes if mp4 else [], [], kbps, has_cover=True)
+        kbps = unread_tracks_kbps(audio, force_audio)
+        repair = ["-af", REPAIR_FILTER] if audio.repair else []
+        return StreamPlan(maps, repair, [0], notes if mp4 else [], [], kbps, has_cover=True)
 
     maps: list[str] = []
     notes: list[str] = []
@@ -296,10 +294,7 @@ def _plan_streams(
         elif kind == "audio":
             kbps, channels = audio_choice(s, audio, force_audio)
             if kbps:
-                stream_args += [f"-c:a:{audios}", "aac", f"-b:a:{audios}", f"{kbps}k"]
-                if channels:
-                    stream_args += [f"-ac:a:{audios}", str(channels)]
-                stream_args += clear_stale_stats("a", audios)
+                stream_args += track_args(audios, kbps, channels, repair=audio.repair)
                 info.append(
                     f"audio stream {idx} ({codec}, {s.get('channels') or '?'} ch) re-encoded to"
                     f" AAC {kbps}k" + (f" in {channels} ch" if channels else "")
@@ -515,6 +510,7 @@ def _build_compress_cmd(
     odd_size: bool = False,
     filter_complex: str | None = None,
     input_args: tuple[str, ...] = (),
+    repair_audio: bool = False,
 ) -> list[str]:
     """`ten_bit`: the source picture is deeper than 8 bits. QSV and VAAPI then upload p010 frames
     for a HEVC target, so the output keeps its depth, colour tags and HDR data.
@@ -587,6 +583,7 @@ def _build_compress_cmd(
         "ffmpeg",
         "-y",
         *hwaccel_args,
+        *(REPAIR_INPUT if repair_audio else ()),
         "-i",
         input_path,
         *input_args,
@@ -664,6 +661,8 @@ def _compress_one(
             note_cb("info", skipped)
     if reason:
         return False, reason, None, False
+    if audio and audio.repair and not combined:
+        measure_unknown_bitrates(src, streams, job_id)
     cover_dir = tempfile.mkdtemp(prefix="covers_")
     unread = extract_covers(src, streams, cover_dir) if out_ext in _ATTACHMENT_EXTS else []
     kept = [s for s in streams or [] if s["codec_type"] != "audio"] if combined else streams
@@ -757,6 +756,7 @@ def _compress_one(
                 odd_size=odd is not None,
                 filter_complex=plan.filter_complex,
                 input_args=plan.input_args,
+                repair_audio=bool(audio and audio.repair),
             ),
             stdout=subprocess.PIPE,
             stderr=err_fd,
@@ -794,15 +794,15 @@ def _compress_one(
             _cleanup(tmp)
             message = stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"
             # A failing hardware decoder trips `-max_error_rate` too; its message drives a retry.
-            undecodable = combined and proc.returncode == DECODE_ERRORS
-            if undecodable and not is_hwaccel_failure(stderr_text):
+            strict = combined or (audio and audio.repair)
+            if strict and proc.returncode == DECODE_ERRORS and not is_hwaccel_failure(stderr_text):
                 message = "The file could not be decoded cleanly, so nothing was changed"
             return (False, gpu_failure_message(message) if hw else message, None, hw)
 
-        _cleanup(err_path)
         encoded = True
-
-        problem = media_length.cut_short(src, tmp, video=True, job_id=job_id)
+        problem = lost_to_format_change(err_path)
+        _cleanup(err_path)
+        problem = problem or media_length.cut_short(src, tmp, video=True, job_id=job_id)
         if not problem and combined:
             problem = verify_combined(src, tmp, combined, job_id=job_id)
         if should_cancel(job_id):

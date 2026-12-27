@@ -2,7 +2,7 @@ import { useState } from "react";
 import { SettingsSheetTrigger } from "@/components/SettingsSheetTrigger";
 import type { VideoFile } from "@/types/file";
 import type { CompressAudioOptions, CompressCodec, ResolutionPreset } from "@/types/compress";
-import type { AudioPick } from "@/lib/compressAudio";
+import { usesQuality, type AudioPick } from "@/lib/compressAudio";
 import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { RadioToggle } from "@/components/RadioToggle";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -60,7 +60,7 @@ const AUDIO_MODE_OPTIONS = [
   {
     id: "copy",
     label: "Copy",
-    hint: "Leaves every audio track as it is, unless it is combined below.",
+    hint: "Leaves every audio track as it is, unless it is combined or repaired below.",
   },
   {
     id: "reencode",
@@ -104,6 +104,27 @@ function CombineTracks({
           {error}
         </p>
       )}
+    </div>
+  );
+}
+
+function RepairAudio({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <div>
+      <label className="flex items-center gap-2 text-xs pointer-coarse:min-h-11">
+        <Checkbox checked={checked} onCheckedChange={(v) => onChange(v === true)} />
+        Repair audio
+      </label>
+      <p className="mt-1 pl-6 text-2xs text-muted-foreground">
+        For files that stop or skip partway through. Unreadable parts of the audio are replaced with
+        silence, and every track is converted, whatever is picked above.
+      </p>
     </div>
   );
 }
@@ -251,6 +272,7 @@ export function CompressEstimatePanel({
                   `max ${selectedResolution.label}`,
                 `audio ${AUDIO_MODE_OPTIONS.find((m) => m.id === audio.mode)?.label}`,
                 audio.combine && "combine tracks",
+                audio.repair && "repair audio",
               ]}
             />
           </SheetTrigger>
@@ -366,7 +388,7 @@ export function CompressEstimatePanel({
                     onChange={(mode) => onAudioChange({ ...audio, mode })}
                     options={AUDIO_MODE_OPTIONS}
                   />
-                  {audio.mode !== "copy" && audioOptions && (
+                  {usesQuality(audio) && audioOptions && (
                     <>
                       <div className="space-y-2">
                         <p className="text-2xs text-muted-foreground">
@@ -405,6 +427,10 @@ export function CompressEstimatePanel({
                     onChange={(combine) => onAudioChange({ ...audio, combine })}
                     counts={combineCounts}
                     error={combineError}
+                  />
+                  <RepairAudio
+                    checked={audio.repair}
+                    onChange={(repair) => onAudioChange({ ...audio, repair })}
                   />
                 </div>
               </div>

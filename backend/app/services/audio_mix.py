@@ -4,6 +4,8 @@ import re
 from collections.abc import Sequence
 from typing import NamedTuple
 
+from app.services.audio_repair import REPAIR_FILTER
+
 LOSSLESS_AUDIO = frozenset({"flac", "alac", "truehd", "mlp", "wavpack", "tta", "dts_hd_ma"})
 # What ffmpeg takes a track that names no layout to be, so converting from it loses no channel.
 _DEFAULT_LAYOUTS = {
@@ -127,19 +129,26 @@ def mix_layout(inputs: Sequence[MixInput], codec: str | None = None) -> str:
 
 
 def mix_filter(
-    inputs: Sequence[MixInput], out_label: str, codec: str, *, stereo: bool = False
+    inputs: Sequence[MixInput],
+    out_label: str,
+    codec: str,
+    *,
+    stereo: bool = False,
+    repair_to: float | None = None,
 ) -> str:
     """The filtergraph summing `inputs` into `[out_label]`, to be encoded as `codec`, and with
-    `stereo` folded to two channels.
+    `stereo` folded to two channels. `repair_to` makes unreadable parts silent, up to that many
+    seconds from the start.
 
     The output takes the first input's sample rate. Give each track an `-i` of its own, or the
     mix holds the whole file in memory when one track ends long before the others."""
     layout = _widest(inputs)
     # amix ignores timestamps, so aresample first pads each track out to the file's own start.
+    fill = "aresample=async=1:first_pts=0" if repair_to is None else REPAIR_FILTER
     chains = []
     for n, track in enumerate(inputs):
         rears = _side_rears(channel_layout(track.layout, track.channels), layout)
-        pad = f"[{track.spec}]aresample=async=1:first_pts=0"
+        pad = f"[{track.spec}]{fill}"
         chains.append(f"{pad},{rears}aformat=channel_layouts={layout}[m{n}]")
     labels = "".join(f"[m{n}]" for n in range(len(inputs)))
     # Folded before the limiter, or the downmix can still clip.
@@ -150,6 +159,8 @@ def mix_filter(
     )
     if not stereo and mix_layout(inputs, codec) != layout:
         mix += f",pan=5.1|FL=FL|FR=FR|FC=FC|LFE=LFE{_AAC_AS_5_1[layout]}"
+    if repair_to is not None:
+        mix += f",apad=whole_dur={repair_to}"
     return ";".join([*chains, f"{mix}[{out_label}]"])
 
 

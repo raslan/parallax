@@ -19,6 +19,7 @@ class ToolboxStartRequest(BaseModel):
     audio_channel: str | None = None
     rotate_deg: int | None = None
     normalize: bool = False
+    repair_audio: bool = False  # replace unreadable parts of the audio with silence
     faststart: bool = False
     sync_offset_ms: float | None = None
     keep_original: bool = True
@@ -40,6 +41,7 @@ async def start_toolbox(req: ToolboxStartRequest):
         or req.audio_channel is not None
         or req.rotate_deg is not None
         or req.normalize
+        or req.repair_audio
         or req.faststart
         or req.sync_offset_ms is not None
     )
@@ -68,6 +70,7 @@ async def start_toolbox(req: ToolboxStartRequest):
             "audio_channel": req.audio_channel,
             "rotate_deg": req.rotate_deg,
             "normalize": req.normalize,
+            "repair_audio": req.repair_audio,
             "faststart": req.faststart,
             "sync_offset_ms": req.sync_offset_ms,
             # Stored here so a CPU retry rebuilt from this row keeps the same choice; a job

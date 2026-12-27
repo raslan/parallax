@@ -115,7 +115,8 @@ def _valid_paths(s: dict) -> bool:
         return False
     if s.get("audio_quality", "medium") not in AUDIO_QUALITY_KBPS:
         return False
-    if not all(isinstance(s.get(k, False), bool) for k in ("audio_stereo", "combine_audio")):
+    flags = ("audio_stereo", "combine_audio", "repair_audio")
+    if not all(isinstance(s.get(k, False), bool) for k in flags):
         return False
     try:
         int(s.get("crf", 28))
@@ -137,6 +138,7 @@ def restart_job(job: Job, new_job_id: int, paths: list[str]) -> tuple[Callable, 
             s.get("audio_quality", "medium"),
             s.get("audio_stereo", False),
             s.get("combine_audio", False),
+            s.get("repair_audio", False),
         )
         return run_compress_job, (
             new_job_id,

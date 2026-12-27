@@ -50,6 +50,19 @@ def test_a_trim_that_leaves_nothing_names_the_file(client, seeded):
     assert "a1.mkv" in r.json()["detail"]
 
 
+def test_repair_audio_is_a_fix_of_its_own(client, seeded, monkeypatch):
+    queued = []
+
+    async def fake_enqueue(job_id, fn, *args):
+        queued.append(args)
+
+    monkeypatch.setattr("app.api.toolbox.enqueue", fake_enqueue)
+    (long_one, _short), _ = seeded
+    r = client.post("/api/toolbox/start", json={"file_ids": [long_one], "repair_audio": True})
+    assert r.status_code == 200
+    assert any(isinstance(arg, dict) and arg["repair_audio"] is True for arg in queued[0])
+
+
 def test_files_from_two_libraries_are_refused(client, seeded):
     (long_one, _), (other,) = seeded
     r = client.post("/api/toolbox/start", json={"file_ids": [long_one, other], "faststart": True})

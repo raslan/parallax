@@ -38,6 +38,8 @@ class CompressStartRequest(BaseModel):
     audio_stereo: bool = False  # also fold surround tracks to two channels (converted tracks)
     # Mix a file's audio tracks into one when they all share a language; others keep theirs.
     combine_audio: bool = False
+    # Convert every track, whatever the mode, with silence where the audio cannot be read.
+    repair_audio: bool = False
 
 
 class CombinePreviewRequest(BaseModel):
@@ -104,7 +106,9 @@ async def start_compress(req: CompressStartRequest):
         raise HTTPException(422, "Unknown audio mode")
     if req.audio_quality not in AUDIO_QUALITY_KBPS:
         raise HTTPException(422, "Unknown audio quality")
-    audio = AudioOptions(req.audio_mode, req.audio_quality, req.audio_stereo, req.combine_audio)
+    audio = AudioOptions(
+        req.audio_mode, req.audio_quality, req.audio_stereo, req.combine_audio, req.repair_audio
+    )
 
     db = SessionLocal()
     try:
@@ -127,6 +131,7 @@ async def start_compress(req: CompressStartRequest):
                 "audio_quality": req.audio_quality,
                 "audio_stereo": req.audio_stereo,
                 "combine_audio": req.combine_audio,
+                "repair_audio": req.repair_audio,
                 "folders": sorted({os.path.dirname(p) for p in video_paths}),
             }
         )

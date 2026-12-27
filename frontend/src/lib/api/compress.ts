@@ -33,5 +33,6 @@ export const compressApi = {
     audio_quality: string;
     audio_stereo: boolean;
     combine_audio: boolean;
+    repair_audio: boolean;
   }) => req<{ job_id: number }>("/compress/start", { method: "POST", body: JSON.stringify(body) }),
 };

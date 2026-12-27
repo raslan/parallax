@@ -1626,9 +1626,9 @@ def test_combine_preview_matches_what_the_job_does(client, engine, tmp_path):
         db.commit()
 
 
-@pytest.mark.parametrize("combine", [True, False])
-def test_start_stores_the_combine_pick_and_retry_on_cpu_keeps_it(
-    client, engine, tmp_path, monkeypatch, combine
+@pytest.mark.parametrize("combine, repair", [(True, False), (False, True)])
+def test_start_stores_the_audio_picks_and_retry_on_cpu_keeps_them(
+    client, engine, tmp_path, monkeypatch, combine, repair
 ):
     Session = sessionmaker(bind=engine)
     queued = []
@@ -1647,7 +1647,7 @@ def test_start_stores_the_combine_pick_and_retry_on_cpu_keeps_it(
         db.commit()
         file_id = row.id
 
-    body = {"file_ids": [file_id], "combine_audio": combine}
+    body = {"file_ids": [file_id], "combine_audio": combine, "repair_audio": repair}
     job_id = client.post("/api/compress/start", json=body).json()["job_id"]
 
     with Session() as db:
@@ -1658,8 +1658,9 @@ def test_start_stores_the_combine_pick_and_retry_on_cpu_keeps_it(
         db.query(File).filter(File.id == file_id).delete()
         db.query(Library).filter(Library.name == "stored").delete()
         db.commit()
-    assert queued[0][-1].combine is combine
-    assert args[-1].combine is combine
+    for audio in (queued[0][-1], args[-1]):
+        assert audio.combine is combine
+        assert audio.repair is repair
 
 
 def _spaced_voices(folder, name, codec="aac", extra=()):

@@ -3,6 +3,7 @@ import type { ComponentProps } from "react";
 import type { VideoFile } from "@/types/file";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { DEFAULT_AUDIO_PICK } from "@/lib/compressAudio";
 import { CompressEstimatePanel } from "./CompressEstimatePanel";
 
 afterEach(cleanup);
@@ -38,7 +39,7 @@ function renderPanel(
       maxResolution="original"
       onMaxResolutionChange={noop}
       audioOptions={undefined}
-      audio={{ mode: "auto", quality: "medium", stereo: false, combine: false }}
+      audio={DEFAULT_AUDIO_PICK}
       onAudioChange={noop}
       combineCounts={null}
       combineError={null}
@@ -107,8 +108,36 @@ describe("CompressEstimatePanel savings card", () => {
   });
 });
 
+describe("CompressEstimatePanel repair audio", () => {
+  const audioOptions = {
+    modes: ["auto", "copy", "reencode"],
+    qualities: [{ id: "medium", kbps: 192 }],
+    web_safe_codecs: ["aac"],
+  };
+  const copying = { ...DEFAULT_AUDIO_PICK, mode: "copy" };
+
+  it("ticks the option without touching the other audio picks", () => {
+    const onAudioChange = vi.fn();
+    renderPanel(true, { audio: copying, onAudioChange });
+
+    fireEvent.click(screen.getByRole("checkbox", { name: "Repair audio" }));
+
+    expect(onAudioChange).toHaveBeenCalledWith({ ...copying, repair: true });
+    expect(screen.getByText(/replaced with\s+silence/)).toBeTruthy();
+  });
+
+  it("offers the quality in Copy mode only while repairing", () => {
+    renderPanel(true, { audioOptions, audio: copying });
+    expect(screen.queryByText("Surround tracks")).toBeNull();
+    cleanup();
+
+    renderPanel(true, { audioOptions, audio: { ...copying, repair: true } });
+    expect(screen.getByText("Surround tracks")).toBeTruthy();
+  });
+});
+
 describe("CompressEstimatePanel combine audio tracks", () => {
-  const combining = { mode: "auto", quality: "medium", stereo: false, combine: true };
+  const combining = { ...DEFAULT_AUDIO_PICK, combine: true };
   const box = () => screen.getByRole("checkbox", { name: "Combine audio tracks" });
 
   it("ticks the option without touching the other audio picks", () => {
@@ -138,7 +167,7 @@ describe("CompressEstimatePanel combine audio tracks", () => {
     fireEvent.focus(screen.getAllByRole("button", { name: "About this option" })[1]!);
 
     expect((await screen.findByRole("tooltip")).textContent).toBe(
-      "Leaves every audio track as it is, unless it is combined below.",
+      "Leaves every audio track as it is, unless it is combined or repaired below.",
     );
   });
 

@@ -11,7 +11,7 @@ import {
 import { cn } from "@/lib/utils";
 import { UnitInput } from "@/components/UnitInput";
 
-export type FixKey = "trim" | "audio" | "rotate" | "normalize" | "faststart" | "sync";
+export type FixKey = "trim" | "audio" | "rotate" | "normalize" | "repair" | "faststart" | "sync";
 
 export type FixValues = {
   trimStart: number;
@@ -26,11 +26,12 @@ const FIX_LABEL: Record<FixKey, string> = {
   audio: "Audio channel",
   rotate: "Rotate",
   normalize: "Normalize volume",
+  repair: "Repair audio",
   faststart: "Faststart",
   sync: "A/V sync offset",
 };
 
-const FIX_ORDER: FixKey[] = ["trim", "audio", "rotate", "normalize", "faststart", "sync"];
+const FIX_ORDER: FixKey[] = ["trim", "audio", "rotate", "normalize", "repair", "faststart", "sync"];
 
 function chipSummary(key: FixKey, v: FixValues): string | null {
   switch (key) {
@@ -165,6 +166,14 @@ function FixEditor({
           ms
         </label>
       </div>
+    );
+  }
+  if (fixKey === "repair") {
+    return (
+      <p className="text-2xs text-muted-foreground">
+        For files that stop or skip partway through. Unreadable parts of the audio are replaced with
+        silence. No settings.
+      </p>
     );
   }
   return (

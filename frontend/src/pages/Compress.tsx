@@ -345,6 +345,7 @@ export function Compress() {
         audio_quality: audioPick.quality,
         audio_stereo: audioPick.stereo,
         combine_audio: audioPick.combine,
+        repair_audio: audioPick.repair,
       }),
     );
   };

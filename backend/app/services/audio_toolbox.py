@@ -25,6 +25,7 @@ from app.models.job import Job, JobStatus
 from app.models.settings import get_setting
 from app.services import audio_cover, audio_scanner, audio_tags, file_props, media_length
 from app.services.audio_compressor import _has_encoder, _rescan_after_compress
+from app.services.audio_repair import REPAIR_FILTER, REPAIR_INPUT, lost_to_format_change
 from app.services.common import (
     arm_cancel,
     clear_cancel,
@@ -58,6 +59,14 @@ _LOSSY_ENCODERS: dict[str, tuple[str, str, str]] = {
     "wmav2": ("wmav2", "wmav2", "192k"),
 }
 _NO_BITRATE_CODECS = ("flac", "alac", "adpcm_ms", "adpcm_ima_wav", "adpcm_ima_qt")
+# What the second loudnorm pass takes; it fails on the rest, which garbage and silence measure.
+_MEASURED = {
+    "input_i": (-99, 0),
+    "input_tp": (-99, 99),
+    "input_lra": (0, 99),
+    "input_thresh": (-99, 0),
+    "target_offset": (-99, 99),
+}
 
 
 def _encoder_for_source(
@@ -115,13 +124,17 @@ def _parse_loudnorm_json(stderr_text: str) -> dict | None:
                 end = chunk.rfind("}", 0, end)
                 continue
             if "input_i" in data:
-                return {
+                measured = {
                     "input_i": str(data["input_i"]),
                     "input_tp": str(data["input_tp"]),
                     "input_lra": str(data["input_lra"]),
                     "input_thresh": str(data["input_thresh"]),
                     "target_offset": str(data.get("target_offset", "0.0")),
                 }
+                accepted = all(
+                    low <= float(measured[key]) <= high for key, (low, high) in _MEASURED.items()
+                )
+                return measured if accepted else None
             end = chunk.rfind("}", 0, end)
     return None
 
@@ -155,10 +168,11 @@ def _build_audio_toolbox_cmd(
     format_args: Sequence[str] = (),
     output_args: Sequence[str] = (),
     force_encode: bool = False,
+    repair: bool = False,
 ) -> list[str]:
-    reencode = force_encode or normalize or channel_op is not None
+    reencode = force_encode or normalize or repair or channel_op is not None
 
-    cmd: list[str] = ["ffmpeg", "-y"]
+    cmd: list[str] = ["ffmpeg", "-y", *(REPAIR_INPUT if repair else ())]
     if trim_start > 0:
         cmd += ["-ss", str(trim_start)]
     cmd += ["-i", src]
@@ -170,6 +184,9 @@ def _build_audio_toolbox_cmd(
     cmd += ["-map", "0:a:0", *audio_tags.metadata_args(src, out), "-map_chapters", "0"]
 
     af: list[str] = []
+    if repair:
+        # The padding fills a damaged end, which has no later sound to fill up to.
+        af += [REPAIR_FILTER, f"apad=whole_dur={duration - trim_start - trim_end}"]
     if channel_op == "left_to_both":
         af.append("pan=stereo|c0=c0|c1=c0")
     elif channel_op == "right_to_both":
@@ -196,17 +213,20 @@ def _build_audio_toolbox_cmd(
     return cmd
 
 
-def _measure_loudnorm(path: str, job_id: int | None = None) -> dict | None:
+def _measure_loudnorm(path: str, job_id: int | None = None, *, repair: bool = False) -> dict | None:
     """First loudnorm pass — analysis only. Returns the measured dict or None. With a `job_id`
-    a cancel kills the analysis at once (the caller then sees the cancel and stops)."""
+    a cancel kills the analysis at once (the caller then sees the cancel and stops). `repair`
+    measures what the second pass will hear of a damaged file."""
+    analysis = f"loudnorm={LOUDNORM_TARGET}:print_format=json"
     cmd = [
         "ffmpeg",
         "-hide_banner",
         "-nostats",
+        *(REPAIR_INPUT if repair else ()),
         "-i",
         path,
         "-af",
-        f"loudnorm={LOUDNORM_TARGET}:print_format=json",
+        f"{REPAIR_FILTER},{analysis}" if repair else analysis,
         "-f",
         "null",
         "-",
@@ -270,8 +290,9 @@ def _toolbox_fix_one(
     trim_end = float(settings.get("trim_end") or 0.0)
     trimming = trim_start > 0 or trim_end > 0
     to_m4a = bool(settings.get("to_m4a"))
+    repair = bool(settings.get("repair_audio"))
     ext = os.path.splitext(src)[1]
-    reencoding = normalize or channel_op is not None
+    reencoding = normalize or repair or channel_op is not None
 
     stream: dict = {}
     if reencoding or to_m4a or trimming or ext.lower() in (".m4a", ".m4b"):
@@ -289,7 +310,15 @@ def _toolbox_fix_one(
         if taken := output_name_taken(src, final):
             return False, taken
 
-    if trimming or to_m4a:
+    if repair and (codec or "").startswith(("pcm_", "mp2")):
+        # These decode any bytes, so damage plays as noise and no hole is left to fill.
+        kind = "MP2" if codec == "mp2" else "uncompressed"
+        return False, (
+            f"Damage in {kind} audio cannot be told apart from sound, so it cannot be repaired "
+            "and the file was left unchanged"
+        )
+
+    if trimming or to_m4a or repair:
         # The catalogue's length can be a header guess; a cut is only ever sized from the packets.
         duration = media_length.packet_length(src, job_id=job_id)
         if should_cancel(job_id):
@@ -309,7 +338,7 @@ def _toolbox_fix_one(
             depth = f"{stream.get('bits_per_raw_sample')}-bit " if chosen else ""
             return False, f"Cannot write {depth}{codec} audio, so the file was left unchanged"
         encoder, bitrate_arg = chosen
-    measured = _measure_loudnorm(src, job_id) if normalize else None
+    measured = _measure_loudnorm(src, job_id, repair=repair) if normalize else None
     if should_cancel(job_id):
         return False, "Cancelled"
 
@@ -328,6 +357,7 @@ def _toolbox_fix_one(
         format_args=format_args,
         output_args=audio_tags.container_args(codec, tmp),
         force_encode=reencoding,
+        repair=repair,
     )
 
     err_fd, err_path = tempfile.mkstemp(suffix=".log", prefix="audiotoolbox_")
@@ -361,9 +391,13 @@ def _toolbox_fix_one(
             _safe_remove(tmp)
             _safe_remove(err_path)
             return False, stderr_text or f"ffmpeg exit {proc.returncode}"
+        problem = lost_to_format_change(err_path)
         _safe_remove(err_path)
+        if problem:
+            _safe_remove(tmp)
+            return False, problem
 
-        if trimming or to_m4a:
+        if trimming or to_m4a or repair:
             written = media_length.packet_length(tmp, job_id=job_id)
             if should_cancel(job_id):
                 _safe_remove(tmp)

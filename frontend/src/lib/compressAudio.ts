@@ -8,14 +8,25 @@ import type { CompressAudioOptions } from "@/types/compress";
 /** Source codecs that carry no bitrate worth matching (re-encoding them is never an up-conversion). */
 const LOSSLESS = new Set(["flac", "alac", "truehd", "mlp", "wavpack", "tta"]);
 
-export type AudioPick = { mode: string; quality: string; stereo: boolean; combine: boolean };
+export type AudioPick = {
+  mode: string;
+  quality: string;
+  stereo: boolean;
+  combine: boolean;
+  /** Converts every track, whatever the mode. */
+  repair: boolean;
+};
 
 export const DEFAULT_AUDIO_PICK: AudioPick = {
   mode: "auto",
   quality: "medium",
   stereo: false,
   combine: false,
+  repair: false,
 };
+
+/** Whether the quality and surround picks apply. */
+export const usesQuality = (pick: AudioPick) => pick.repair || pick.mode !== "copy";
 
 /** AAC bitrate for a track: the quality's stereo rate, doubled for surround. */
 export function audioTargetKbps(
@@ -27,13 +38,13 @@ export function audioTargetKbps(
   return channels && channels > 2 ? base * 2 : base;
 }
 
-/** The AAC rate a track is converted at, or null when it is copied. `force` is a changed
- *  container, which converts every track. */
+/** The AAC rate a track is converted at, or null when it is copied. `force` converts
+ *  every track, as a repair and a changed container do. */
 export function audioChoice(
   track: AudioTrack,
   pick: AudioPick,
   opts: CompressAudioOptions,
-  force = false,
+  force = pick.repair,
 ): number | null {
   const mode = force ? "reencode" : pick.mode;
   const codec = (track.codec ?? "").toLowerCase();
@@ -62,7 +73,7 @@ function combinedBytes(
   if (tracks.every((t) => LOSSLESS.has((t.codec ?? "").toLowerCase()))) {
     return (Math.max(...tracks.map((t) => t.bitrate ?? 0)) * durationS) / 8;
   }
-  const chosen = pick.mode !== "copy";
+  const chosen = usesQuality(pick);
   let channels = Math.max(...tracks.map((t) => t.channels ?? 0));
   if (chosen && pick.stereo) channels = Math.min(channels, 2);
   const kbps = audioTargetKbps(opts.qualities, chosen ? pick.quality : "medium", channels);

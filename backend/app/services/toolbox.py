@@ -13,6 +13,12 @@ from functools import partial
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus
 from app.services import file_props, media_length
+from app.services.audio_repair import (
+    FILL_HOLES,
+    REPAIR_FILTER,
+    REPAIR_INPUT,
+    lost_to_format_change,
+)
 from app.services.common import (
     FileOutcomes,
     arm_cancel,
@@ -102,9 +108,10 @@ def _build_toolbox_cmd(
     odd_size: bool = False,
     ten_bit: bool = False,
     plan: StreamPlan | None = None,
+    repair_audio: bool = False,
 ) -> list[str]:
     needs_video_reencode = rotate_deg is not None or force_video_reencode
-    needs_audio_reencode = audio_channel is not None or normalize or rebase_pts
+    needs_audio_reencode = audio_channel is not None or normalize or rebase_pts or repair_audio
     has_dual_input = sync_offset_ms is not None
 
     reencode_encoder: str | None = None
@@ -151,10 +158,11 @@ def _build_toolbox_cmd(
         ss_args = ["-ss", str(trim_start - lead)] if trim_start > lead else []
         output_ss = ["-ss", str(lead)]
 
-    cmd = ["ffmpeg", "-y", *hwaccel_args, *ss_args, "-i", input_path]
+    in_args = [*REPAIR_INPUT, *ss_args] if repair_audio else ss_args
+    cmd = ["ffmpeg", "-y", *hwaccel_args, *in_args, "-i", input_path]
 
     if has_dual_input:
-        cmd += [*ss_args, "-itsoffset", str(sync_offset_ms / 1000), "-i", input_path]
+        cmd += [*in_args, "-itsoffset", str(sync_offset_ms / 1000), "-i", input_path]
     cmd += output_ss
     audio_input = 1 if has_dual_input else 0  # the plan was built with the same number
     cmd += plan.map_args if plan else ["-map", "0:v:0", "-map", f"{audio_input}:a?"]
@@ -221,6 +229,10 @@ def _build_toolbox_cmd(
         cmd += ["-c:v", "copy"]
 
     af_filters = []
+    if repair_audio:
+        # Audio moved ahead of the picture starts before 0.
+        early = (sync_offset_ms or 0) < 0 and trim_start <= 0
+        af_filters.append(FILL_HOLES if early else REPAIR_FILTER)
     if audio_channel == "left":
         af_filters.append("pan=stereo|c0=c0|c1=c0")
     elif audio_channel == "right":
@@ -232,7 +244,8 @@ def _build_toolbox_cmd(
     if af_filters:
         cmd += ["-af", ",".join(af_filters)]
 
-    cmd += ["-c:a", "aac", "-b:a", "192k"] if needs_audio_reencode else ["-c:a", "copy"]
+    encoder = "libopus" if out_ext == ".webm" else "aac"  # WebM cannot hold AAC
+    cmd += ["-c:a", encoder, "-b:a", "192k"] if needs_audio_reencode else ["-c:a", "copy"]
     cmd += ["-c:s", "copy"]
     if plan:
         cmd += plan.stream_args  # after the defaults above: the last matching option wins
@@ -605,7 +618,8 @@ def _toolbox_fix_one(
             pool.release(gpu)
         gpu = None
 
-    cmd = _build_toolbox_cmd(
+    build_cmd = partial(
+        _build_toolbox_cmd,
         src,
         tmp,
         duration,
@@ -620,13 +634,14 @@ def _toolbox_fix_one(
         force_video_reencode=force_video_reencode,
         copy_seek_start=nearest_kf,
         rebase_pts=rebase_pts,
-        gpu=gpu,
         encoder=reencode_encoder,
         copy_seek_to=copy_seek_to,
         odd_size=odd_size is not None,
         ten_bit=ten_bit,
         plan=plan,
+        repair_audio=settings.get("repair_audio", False),
     )
+    cmd = build_cmd(gpu=gpu)
 
     proc = None
     encoded = False
@@ -671,28 +686,7 @@ def _toolbox_fix_one(
                 pool.mark_degraded(gpu)
                 _free_gpu()
                 retry_gpu = pool.acquire_any(exclude=frozenset({failed_index}))
-                retry_cmd = _build_toolbox_cmd(
-                    src,
-                    tmp,
-                    duration,
-                    trim_start=trim_start,
-                    trim_end=trim_end,
-                    audio_channel=audio_channel,
-                    rotate_deg=settings.get("rotate_deg"),
-                    normalize=settings.get("normalize", False),
-                    faststart=settings.get("faststart", False),
-                    sync_offset_ms=settings.get("sync_offset_ms"),
-                    source_codec=source_codec,
-                    force_video_reencode=force_video_reencode,
-                    copy_seek_start=nearest_kf,
-                    rebase_pts=rebase_pts,
-                    gpu=retry_gpu,
-                    encoder=reencode_encoder,
-                    copy_seek_to=copy_seek_to,
-                    odd_size=odd_size is not None,
-                    ten_bit=ten_bit,
-                    plan=plan,
-                )
+                retry_cmd = build_cmd(gpu=retry_gpu)
                 retry_err_fd, retry_err_path = tempfile.mkstemp(suffix=".log", prefix="toolbox_")
                 try:
                     retry_proc = subprocess.Popen(
@@ -730,15 +724,19 @@ def _toolbox_fix_one(
                         else f"ffmpeg exit {retry_proc.returncode}"
                     )
                     return (False, gpu_failure_message(message) if hw else message, None, hw)
-                _cleanup(retry_err_path)
+                err_path = retry_err_path  # the first one was read and removed
             else:
                 _free_gpu()
                 message = stderr_text[-512:] if stderr_text else f"ffmpeg exit {proc.returncode}"
                 return (False, gpu_failure_message(message) if hw else message, None, hw)
         else:
-            _cleanup(err_path)
             _free_gpu()
         encoded = True
+        problem = lost_to_format_change(err_path)
+        _cleanup(err_path)
+        if problem:
+            _cleanup(tmp)
+            return False, problem, None, False
 
         if trimming:
             # Stream copy keeps from the keyframe before; a delayed audio track, with no cut at
