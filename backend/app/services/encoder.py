@@ -229,6 +229,49 @@ def encoder_for_codec(source_codec: str | None) -> str:
     return _get_encoders()[codec_for_source(source_codec)]
 
 
+def _get_av1_encoder() -> str | None:
+    enc = _get_encoders().get("av1", "libsvtav1")
+    return enc if enc else None
+
+
+def get_available_codecs() -> list[dict]:
+    encoders = _get_encoders()
+    codecs = [
+        {
+            "id": "h264",
+            "label": "H.264",
+            "encoder": encoders["h264"],
+            "default_crf": 23,
+            "crf_min": 0,
+            "crf_max": 51,
+            "description": "Widest compatibility, moderate compression",
+        },
+        {
+            "id": "hevc",
+            "label": "HEVC (H.265)",
+            "encoder": encoders["hevc"],
+            "default_crf": 28,
+            "crf_min": 0,
+            "crf_max": 51,
+            "description": "~40-50% smaller than H.264 at same quality",
+        },
+    ]
+    av1 = _get_av1_encoder()
+    if av1:
+        codecs.append(
+            {
+                "id": "av1",
+                "label": "AV1",
+                "encoder": av1,
+                "default_crf": 35,
+                "crf_min": 0,
+                "crf_max": 63,
+                "description": "~50-60% smaller than H.264, slower to encode",
+            }
+        )
+    return codecs
+
+
 def family_for_codec_target() -> dict[str, str]:
     return {codec: family_for_encoder(name) for codec, name in _get_encoders().items()}
 

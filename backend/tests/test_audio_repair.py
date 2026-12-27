@@ -302,3 +302,29 @@ def test_more_drops_than_bad_packets_means_a_real_format_change(tmp_path, droppe
     lines = ["[aist#0:1/aac @ 0x5] Error submitting packet to decoder"] * bad
     log.write_text("\n".join([*lines, f"Total changed input frames dropped : {dropped}", ""]))
     assert (lost_to_format_change(str(log)) is None) is kept
+
+
+@needs_repair
+def test_copy_video_repairs_the_audio_and_leaves_the_picture_alone(tmp_path):
+    source = _video(tmp_path, ".mp4", AAC)
+    before = _picture_packets(source)
+    ok, error, final, gpu_failed = compressor._compress_one(
+        source, "copy", 28, "medium", 1, keep_original=False, audio=AudioOptions(repair=True)
+    )
+    assert ok, error
+    assert not gpu_failed
+    assert _picture_packets(final) == before
+    _assert_repaired(final)
+
+
+def test_copy_video_builds_no_video_encode():
+    cmd = compressor._build_compress_cmd("in.mkv", "out.mkv", "copy", 28, "medium", encoder="copy")
+    assert cmd[cmd.index("-c") + 1] == "copy"
+    assert not [a for a in cmd if a.startswith(("-c:v", "-filter:v", "-tag:v", "-hwaccel"))]
+
+
+def test_copy_everything_is_refused(client):
+    body = {"file_ids": [1], "codec": "copy", "audio_mode": "copy"}
+    answer = client.post("/api/compress/start", json=body)
+    assert answer.status_code == 422
+    assert answer.json()["detail"] == "Nothing to do: video and audio are both set to copy"

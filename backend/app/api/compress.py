@@ -13,12 +13,12 @@ from app.services.audio_combine import OWN_START_FORMATS
 from app.services.audio_mix import same_language
 from app.services.compress_audio import AUDIO_MODES, AUDIO_QUALITY_KBPS, AudioOptions
 from app.services.compressor import (
+    COPY_VIDEO,
     RESOLUTION_PRESETS,
-    get_available_codecs,
     get_resolution_presets,
     run_compress_job,
 )
-from app.services.encoder import family_for_codec_target
+from app.services.encoder import family_for_codec_target, get_available_codecs
 from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
 
 router = APIRouter()
@@ -26,7 +26,7 @@ router = APIRouter()
 
 class CompressStartRequest(BaseModel):
     file_ids: list[int]
-    codec: str = "hevc"
+    codec: str = "hevc"  # or "copy": leave the video as it is and apply only the audio choices
     crf: int = 28
     speed: str = "medium"
     keep_original: bool = True
@@ -106,6 +106,11 @@ async def start_compress(req: CompressStartRequest):
         raise HTTPException(422, "Unknown audio mode")
     if req.audio_quality not in AUDIO_QUALITY_KBPS:
         raise HTTPException(422, "Unknown audio quality")
+    copy_video = req.codec == COPY_VIDEO
+    if copy_video and req.audio_mode == "copy" and not (req.combine_audio or req.repair_audio):
+        raise HTTPException(422, "Nothing to do: video and audio are both set to copy")
+    if copy_video:
+        max_resolution = None
     audio = AudioOptions(
         req.audio_mode, req.audio_quality, req.audio_stereo, req.combine_audio, req.repair_audio
     )
@@ -126,7 +131,7 @@ async def start_compress(req: CompressStartRequest):
                 "crf": req.crf,
                 "speed": req.speed,
                 "keep_original": req.keep_original,
-                "max_resolution": req.max_resolution,
+                "max_resolution": None if copy_video else req.max_resolution,
                 "audio_mode": req.audio_mode,
                 "audio_quality": req.audio_quality,
                 "audio_stereo": req.audio_stereo,

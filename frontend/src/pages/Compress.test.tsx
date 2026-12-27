@@ -161,3 +161,32 @@ describe("Compress on the browse shell", () => {
     expect(screen.getByRole("button", { name: "Select all" }).hasAttribute("disabled")).toBe(true);
   });
 });
+
+describe("Copy video", () => {
+  async function pickCopyVideo() {
+    renderPage("/compress");
+    await screen.findByText("top.mp4");
+    fireEvent.click(screen.getByRole("button", { name: /Encoding settings/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Copy video" }));
+  }
+
+  async function selectAndFindButton() {
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
+    return screen.getByRole("button", { name: "Compress" });
+  }
+
+  it("sends the copy codec and hides the picture settings", async () => {
+    await pickCopyVideo();
+    expect(screen.getByText("Quality (CRF)", { selector: "p" }).closest(".hidden")).toBeTruthy();
+    fireEvent.click(await selectAndFindButton());
+    await waitFor(() => expect(calls.start).toHaveBeenCalled());
+    expect(calls.start.mock.calls[0]![0]).toMatchObject({ codec: "copy", max_resolution: null });
+  });
+
+  it("will not start when the audio is copied too", async () => {
+    await pickCopyVideo();
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect((await selectAndFindButton()).hasAttribute("disabled")).toBe(true);
+  });
+});

@@ -17,7 +17,7 @@ import { useListSelection } from "@/hooks/useSelection";
 import { useShellSort } from "@/hooks/useSort";
 import type { VideoFile } from "@/types/file";
 import type { HeavyField } from "@/types/catalogue";
-import type { CompressAudioOptions, EncoderFamilies } from "@/types/compress";
+import type { CompressAudioOptions, CompressCodec, EncoderFamilies } from "@/types/compress";
 import { estimateLabel, estimateVideoSize } from "@/lib/compressEstimate";
 import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/compressAudio";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
@@ -60,6 +60,18 @@ type EncodeSettings = {
   combineIds: Set<number>;
 };
 
+// Added here, not by the server: Splice reads the same codec list and cannot copy.
+const COPY_VIDEO: CompressCodec = {
+  id: "copy",
+  label: "Copy video",
+  encoder: "",
+  default_crf: 23,
+  crf_min: 0,
+  crf_max: 51,
+  description:
+    "Leaves the picture exactly as it is, so only the audio settings apply. .webm, .flv, .avi and .wmv files still become .mkv.",
+};
+
 // The video part of a file is estimated from its bitrate density and the active encoder
 // (`estimateVideoSize`); its audio is taken out first and added back at what the audio pick makes
 // of it (`estimateAudioBytes`). `rough` means the flat per-codec table was used instead.
@@ -71,6 +83,9 @@ function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: bo
     enc.audioOptions,
     enc.combineIds.has(f.id),
   );
+  if (enc.codec === COPY_VIDEO.id) {
+    return { bytes: f.size - audio.before + audio.after, rough: false };
+  }
   return estimateVideoSize(
     {
       size: f.size,
@@ -172,9 +187,13 @@ export function Compress() {
     queryFn: () => compressApi.encoderFamilies(),
     staleTime: Infinity,
   });
+  const copying = codec === COPY_VIDEO.id;
+  const nothingToDo =
+    copying && audioPick.mode === "copy" && !audioPick.combine && !audioPick.repair;
   const maxShortSide = useMemo(
-    () => resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null,
-    [resolutions, maxResolution],
+    () =>
+      copying ? null : (resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null),
+    [copying, resolutions, maxResolution],
   );
   const fileIds = files?.map((f) => f.id) ?? [];
   const combineQ = useQuery({
@@ -199,7 +218,8 @@ export function Compress() {
     [codec, crf, speed, maxShortSide, audioPick, audioOptions, families, combineIds],
   );
   // The speed presets only change an NVENC or software encode; QSV and VAAPI have none.
-  const showSpeed = !["qsv", "vaapi"].includes(families?.[codec] ?? "");
+  const showSpeed = !copying && !["qsv", "vaapi"].includes(families?.[codec] ?? "");
+  const codecChoices = useMemo(() => [...codecs, COPY_VIDEO], [codecs]);
 
   // Seed codec + CRF from the codec list once (prefers hevc). A `useQuery`
   // refetch changes the array identity — guard so it doesn't clobber the
@@ -271,12 +291,16 @@ export function Compress() {
     const codecLabel = codecs.find((c) => c.id === codec)?.label ?? codec.toUpperCase();
     const capLabel = resolutions.find((r) => r.id === maxResolution)?.label ?? maxResolution;
     return [
-      set(
-        "codec",
-        `not ${codecLabel}`,
-        `Files not already encoded as ${codecLabel}`,
-        (f) => f.codec_name?.toLowerCase() !== codec,
-      ),
+      ...(copying
+        ? []
+        : [
+            set(
+              "codec",
+              `not ${codecLabel}`,
+              `Files not already encoded as ${codecLabel}`,
+              (f) => f.codec_name?.toLowerCase() !== codec,
+            ),
+          ]),
       ...(maxShortSide != null
         ? [
             set("res", `above ${capLabel}`, `Files larger than ${capLabel}`, (f) =>
@@ -286,7 +310,7 @@ export function Compress() {
         : []),
       set("big", "over 1 GB", "Files larger than 1 GB", (f) => f.size > 1024 ** 3),
     ];
-  }, [filteredFiles, codecs, codec, enc, maxShortSide, resolutions, maxResolution]);
+  }, [filteredFiles, codecs, codec, copying, enc, maxShortSide, resolutions, maxResolution]);
   const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),
@@ -340,7 +364,7 @@ export function Compress() {
         crf,
         speed,
         keep_original: keepOriginal,
-        max_resolution: maxResolution === "original" ? null : maxResolution,
+        max_resolution: copying || maxResolution === "original" ? null : maxResolution,
         audio_mode: audioPick.mode,
         audio_quality: audioPick.quality,
         audio_stereo: audioPick.stereo,
@@ -483,7 +507,7 @@ export function Compress() {
       </div>
 
       <CompressEstimatePanel
-        codecs={codecs}
+        codecs={codecChoices}
         codec={codec}
         onCodecChange={handleCodecChange}
         speed={speed}
@@ -556,7 +580,16 @@ export function Compress() {
           </span>
         }
       >
-        <Button size="sm" onClick={handleStart} disabled={bulk.isRunning || bulk.starting}>
+        {nothingToDo && (
+          <span className="text-xs text-muted-foreground">
+            Video and audio are both set to copy
+          </span>
+        )}
+        <Button
+          size="sm"
+          onClick={handleStart}
+          disabled={bulk.isRunning || bulk.starting || nothingToDo}
+        >
           {bulk.starting ? (
             <Loader2 className="h-4 w-4 mr-2 animate-spin" />
           ) : (

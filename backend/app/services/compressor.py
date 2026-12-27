@@ -44,6 +44,7 @@ from app.services.compress_audio import (
     verify_combined,
 )
 from app.services.encoder import (
+    _get_av1_encoder,
     _get_encoders,
     family_for_encoder,
     hw_init_args,
@@ -55,6 +56,7 @@ from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
 from app.services.stats import note_bytes
 
+COPY_VIDEO = "copy"  # the codec pick that leaves the picture as it is
 _NEEDS_REMUX = {".webm", ".flv", ".avi", ".wmv"}
 
 # Containers that cannot hold what Matroska can: no attachments (fonts, cover files) and only text
@@ -395,49 +397,6 @@ def get_resolution_presets() -> list[dict]:
     ]
 
 
-def _get_av1_encoder() -> str | None:
-    enc = _get_encoders().get("av1", "libsvtav1")
-    return enc if enc else None
-
-
-def get_available_codecs() -> list[dict]:
-    encoders = _get_encoders()
-    codecs = [
-        {
-            "id": "h264",
-            "label": "H.264",
-            "encoder": encoders["h264"],
-            "default_crf": 23,
-            "crf_min": 0,
-            "crf_max": 51,
-            "description": "Widest compatibility, moderate compression",
-        },
-        {
-            "id": "hevc",
-            "label": "HEVC (H.265)",
-            "encoder": encoders["hevc"],
-            "default_crf": 28,
-            "crf_min": 0,
-            "crf_max": 51,
-            "description": "~40-50% smaller than H.264 at same quality",
-        },
-    ]
-    av1 = _get_av1_encoder()
-    if av1:
-        codecs.append(
-            {
-                "id": "av1",
-                "label": "AV1",
-                "encoder": av1,
-                "default_crf": 35,
-                "crf_min": 0,
-                "crf_max": 63,
-                "description": "~50-60% smaller than H.264, slower to encode",
-            }
-        )
-    return codecs
-
-
 # The page's quality number is NVENC-equivalent. QSV and VAAPI use scales of their own, which sit
 # lower at the same look.
 _NATIVE_QUALITY_OFFSET = {"qsv": -7, "vaapi": -6}
@@ -449,6 +408,8 @@ def _native_quality(family: str, setting: int) -> int:
 
 
 def _resolve_encoder(codec: str) -> str:
+    if codec == COPY_VIDEO:
+        return COPY_VIDEO
     encoders = _get_encoders()
     if codec == "h264":
         return encoders["h264"]
@@ -559,8 +520,13 @@ def _build_compress_cmd(
     # stream (`:K`), so a cover picture mapped beside it is copied through untouched. Splice
     # shares `_encoder_args` and keeps its plain `-c:v`.
     ordinals = video_ordinals or [0]
-    video_args = per_stream_encoder_args(
-        _encoder_args(encoder, codec, crf, speed, gpu), [f"v:{k}" for k in ordinals]
+    copying = encoder == COPY_VIDEO  # `-c copy` below then covers the picture
+    video_args = (
+        []
+        if copying
+        else per_stream_encoder_args(
+            _encoder_args(encoder, codec, crf, speed, gpu), [f"v:{k}" for k in ordinals]
+        )
     )
 
     # MP4/M4V/MOV containers require the hvc1 tag to signal HEVC; without it
@@ -576,7 +542,7 @@ def _build_compress_cmd(
     # the default for every other track, or for all of them when the tracks could not be read.
     audio_args = ["-c:a", "aac", "-b:a", f"{audio_kbps}k"] if audio_kbps else ["-c:a", "copy"]
     filter_args = [a for k in ordinals for a in (f"-filter:v:{k}", vf)] if vf else []
-    filter_args += [a for k in ordinals for a in clear_stale_stats("v", k)]
+    filter_args += [a for k in ordinals if not copying for a in clear_stale_stats("v", k)]
     mix_args = ["-filter_complex", filter_complex] if filter_complex else []
 
     return [

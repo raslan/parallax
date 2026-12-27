@@ -51,6 +51,11 @@ function getCrfTier(codec: string, crf: number): QualityTier {
   return tiers.find((t) => crf <= t.max) ?? tiers[tiers.length - 1]!;
 }
 
+function pictureDetails(crf: number, speed: string | false, resolution?: ResolutionPreset) {
+  const cap = resolution && resolution.id !== "original" && `max ${resolution.label}`;
+  return [`CRF ${crf}`, speed, cap];
+}
+
 const AUDIO_MODE_OPTIONS = [
   {
     id: "auto",
@@ -129,6 +134,21 @@ function RepairAudio({
   );
 }
 
+/** "Copy video" has no encoder, so it names none. */
+function CodecHeading({ encoder }: { encoder?: string }) {
+  return (
+    <div>
+      <p className="text-xs font-medium text-foreground">
+        Target codec
+        {encoder && (
+          <span className="ml-2 font-mono text-3xs text-muted-foreground">via {encoder}</span>
+        )}
+      </p>
+      <p className="mt-0.5 text-2xs text-muted-foreground">Output video format</p>
+    </div>
+  );
+}
+
 export function CompressEstimatePanel({
   codecs,
   codec,
@@ -196,6 +216,8 @@ export function CompressEstimatePanel({
   const selectedCodec = codecs.find((c) => c.id === codec);
   const selectedResolution = resolutions.find((r) => r.id === maxResolution);
   const tier = getCrfTier(codec, crf);
+  const copying = codec === "copy";
+  const pictureSection = cn("space-y-2 px-4 py-4", copying && "hidden");
 
   const estimateCards: {
     label: string;
@@ -265,11 +287,7 @@ export function CompressEstimatePanel({
               action="Encoding settings"
               value={selectedCodec?.label ?? codec.toUpperCase()}
               details={[
-                `CRF ${crf}`,
-                showSpeed && speed,
-                selectedResolution &&
-                  selectedResolution.id !== "original" &&
-                  `max ${selectedResolution.label}`,
+                ...(copying ? [] : pictureDetails(crf, showSpeed && speed, selectedResolution)),
                 `audio ${AUDIO_MODE_OPTIONS.find((m) => m.id === audio.mode)?.label}`,
                 audio.combine && "combine tracks",
                 audio.repair && "repair audio",
@@ -292,17 +310,7 @@ export function CompressEstimatePanel({
             <div className="space-y-4">
               <div className="divide-y divide-border/40 rounded-lg border border-border/50 bg-muted/10">
                 <div className="space-y-2 px-4 py-4">
-                  <div>
-                    <p className="text-xs font-medium text-foreground">
-                      Target codec
-                      {selectedCodec && (
-                        <span className="ml-2 font-mono text-3xs text-muted-foreground">
-                          via {selectedCodec.encoder}
-                        </span>
-                      )}
-                    </p>
-                    <p className="mt-0.5 text-2xs text-muted-foreground">Output video format</p>
-                  </div>
+                  <CodecHeading encoder={selectedCodec?.encoder} />
                   <RadioToggle
                     value={codec}
                     onChange={onCodecChange}
@@ -331,7 +339,7 @@ export function CompressEstimatePanel({
                   </div>
                 )}
 
-                <div className="space-y-2 px-4 py-4">
+                <div className={pictureSection}>
                   <div>
                     <p className="text-xs font-medium text-foreground">Quality (CRF)</p>
                     <p className="mt-0.5 text-2xs text-muted-foreground">
@@ -359,7 +367,7 @@ export function CompressEstimatePanel({
                   </div>
                 </div>
 
-                <div className="space-y-2 px-4 py-4">
+                <div className={pictureSection}>
                   <div>
                     <p className="text-xs font-medium text-foreground">Max resolution</p>
                     <p className="mt-0.5 text-2xs text-muted-foreground">
