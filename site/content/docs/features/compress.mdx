@@ -32,6 +32,7 @@ Click the bar that says **Encoding settings** to open the settings drawer. The p
 - **H.264** plays almost everywhere. It makes moderately smaller files.
 - **HEVC (H.265)** makes files roughly 40 to 50 percent smaller than H.264 at the same quality. Most modern phones, TVs and apps play it. This is the default.
 - **AV1** can be 50 to 60 percent smaller than H.264, but it takes longer to make and only newer devices and apps play it.
+- **Copy video** leaves the picture exactly as it is, so only the audio settings apply. It is quick and loses no picture quality. Speed, quality and max resolution are hidden, since they only affect the picture. `.webm`, `.flv`, `.avi` and `.wmv` files still come out as `.mkv`, with their audio converted to AAC.
 
 **Encoding speed** lets you trade time for size. Slow takes longer and can give smaller files, and Fast is quicker and gives bigger ones. Intel and AMD graphics cards have no speed choice, so it is not shown for them.
 
@@ -50,6 +51,10 @@ When tracks are converted, **Low**, **Medium** and **High** mean 128, 192 and 25
 Choosing **Re-encode** is you saying you want the audio changed. Otherwise Parallax only converts it when it has to.
 
 **Combine audio tracks** mixes all of a video's tracks into one. It is meant for videos whose tracks are layers of one soundtrack. A video is only combined when its tracks are all in the same language, so a film with two languages keeps both. The line under the box counts how many will be combined and how many skipped. It works whichever audio option you picked, including **Copy**. Note that a commentary track in the same language counts too, and would be mixed in. For more control, use [Audio Controls](/docs/tools/audio-controls).
+
+**Repair audio** is for videos that stop or skip partway through because parts of their sound are damaged. The unreadable parts are replaced with silence, so the video plays all the way through. The lost sound cannot be brought back, so a fresh copy of the file is better if you can get one. It converts every audio track, whatever you picked above, and it is off unless you tick it. To repair a video without shrinking it, pick **Copy video** as the codec, or use [Toolbox](/docs/features/toolbox).
+
+With **Copy video** and **Copy** both picked, and neither box ticked, there is nothing to do, so the **Compress** button is turned off.
 
 Everything you did not choose to change is kept: all the other audio tracks, subtitles, chapters, fonts, cover art and the file's tags. If the new file type cannot hold something (an MP4 has no place for fonts, for example), the job log says what was left out.
 

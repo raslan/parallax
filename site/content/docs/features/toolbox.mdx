@@ -31,6 +31,8 @@ You can stack as many fixes as you like. They are all applied in a single pass, 
 
 **Normalize volume** evens out the loudness, so a video that is much quieter or louder than the rest of your library ends up at a standard level. There is nothing to set.
 
+**Repair audio** is for videos that stop or skip partway through because parts of their sound are damaged. The unreadable parts are replaced with silence, so the video plays all the way through. The picture is not touched unless another fix needs it. The lost sound cannot be brought back, so a fresh copy of the file is better if you can get one. Some damage can still be heard as a short burst of noise. There is nothing to set.
+
 **Faststart** reorganizes an MP4, M4V or MOV file so it starts playing quickly and lets you skip around without waiting. It helps with files that feel slow to open in a browser. There is nothing to set.
 
 **A/V sync offset** fixes sound that is out of step with the picture. Enter a number of milliseconds. A positive number delays the sound, and a negative number plays it earlier.
@@ -42,13 +44,15 @@ When a video has to be re-encoded, a 10-bit one comes out as **HEVC** so it stay
 </Tab>
 <Tab value="Audio">
 
-Audio has four fixes:
+Audio has five fixes:
 
 **Trim** cuts seconds off the start, the end, or both. If that is all you pick, the file is cut without being re-encoded. FLAC is the exception: it is encoded again so the new length is recorded correctly, which loses no quality.
 
 **Channel fix** deals with sound that is only in one ear or has the wrong layout. You can make it mono, mix it down to stereo, or copy the left or the right side to both.
 
 **Normalize loudness** brings the file to a standard level, using a careful two-pass method, so tracks from different sources play at similar volume.
+
+**Repair audio** replaces unreadable parts of a damaged file with silence, so it plays all the way through. The lost sound cannot be brought back, and some damage can still be heard as a short burst of noise. WAV, AIFF, other uncompressed audio and MP2 cannot be repaired, because damage in them cannot be told apart from sound. Those files are left unchanged and show as failed, with the reason.
 
 **Repackage to M4A** moves Opus sound from an `.opus` or `.ogg` file into an `.m4a` file without re-encoding it, so iPhones and iPads can jump around in it. Tags and cover art come along, and a star in [Observatory](/docs/observatory/favorites) stays with the file. Any other kind of file you selected is left unchanged and shows as failed, with the reason.
 

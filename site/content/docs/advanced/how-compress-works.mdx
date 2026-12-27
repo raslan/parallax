@@ -55,6 +55,10 @@ The speed setting maps to the encoder's presets (NVENC `p7`, `p5` and `p3` for s
 - `.avi`, `.wmv`, `.flv` and `.webm` files are written as `.mkv`, since those containers cannot hold what the encoders produce. The file name changes accordingly, and the library entry follows it.
 - A container change (`.avi`, `.wmv`, `.flv`, `.webm`, or `.m4v` for HEVC) converts every audio track to AAC, whatever the audio setting says, since the new container cannot be trusted with the old formats.
 
+## Copy video
+
+With **Copy video** the picture is stream-copied: no encoder, graphics card, scaling or cropping is involved, and only the audio work is done. The container rules above still apply.
+
 ## Streams, chapters and tags
 
 Compress changes only what you picked. The command maps every video, audio and subtitle stream and every attachment by its index, copies chapters and tags (`-map_metadata 0 -map_chapters 0`), copies everything (`-c copy`), and re-encodes only the real picture. The encoder, scale filter and HEVC tag are set per video stream, so a cover image is never re-encoded. Into MKV the cover is added back as an attachment, because ffmpeg would otherwise write it as a one-frame video track that a later trim can empty. A Matroska cover (`cover.jpg`) is listed by ffprobe as an ordinary video stream with no cover flag, so it is recognised by its `MIMETYPE` tag instead. Only MP4, M4V and MKV can hold a cover; elsewhere it is left out. Languages, titles and the default and forced flags travel with each stream.
@@ -85,6 +89,12 @@ The audio setting is applied to each audio track on its own, from a probe of tha
 ffmpeg takes the last matching option, whatever its stream specifier, so the default `-c:a copy` is written before the per-track `-c:a:N aac` options. The other way round, the default would override every choice.
 
 MKV files written by mkvmerge carry size statistics tags (`BPS`, `NUMBER_OF_BYTES` and friends) that become wrong once a stream is re-encoded. They are cleared on every stream Compress re-encodes and left alone on copied streams, so the library never shows the old numbers.
+
+## Repairing damaged audio
+
+A damaged track has packets the decoder cannot read. Copying keeps them, and a plain re-encode leaves holes in the timeline where they were. **Repair audio** re-encodes with ffmpeg's `aresample` filter set to fill those holes with silence, so the sound stays in step with the picture. Toolbox does the same.
+
+A track that really changes its sample rate or channel layout partway through cannot be repaired this way. That file is left unchanged and the job says why.
 
 ## The estimates
 
