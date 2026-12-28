@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 import { Folder, Trash2 } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import {
   DownloadQualityFields,
   type QualityFieldValues,
@@ -80,7 +80,7 @@ export function ShowSettingsSheet({
             </div>
             {picking && (
               <div className="rounded border border-border/50 bg-background p-3">
-                <DirPicker
+                <DiskFolderPicker
                   initialPath={folder}
                   onSelect={(p) => {
                     setValue("folder", p, { shouldDirty: true });

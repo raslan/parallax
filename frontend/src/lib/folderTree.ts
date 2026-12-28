@@ -24,7 +24,7 @@ const wordsOf = (query: string) =>
     .split(/[\s/]+/)
     .filter(Boolean);
 
-const sortNames = (names: readonly string[]) => [...names].sort(collator.compare);
+export const sortNames = (names: readonly string[]) => [...names].sort(collator.compare);
 
 export const joinPath = (parent: string, name: string) => asPrefix(parent) + name;
 

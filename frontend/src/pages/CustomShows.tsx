@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { Plus, RefreshCw, Tv } from "lucide-react";
 import { api, qk } from "@/lib/api";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { ToolbarSearch } from "@/components/DataToolbar";
@@ -104,7 +104,7 @@ export function CustomShows() {
         </div>
         {picking && (
           <div className="rounded border border-border/50 bg-background p-3">
-            <DirPicker
+            <DiskFolderPicker
               initialPath={baseDir || "/"}
               onSelect={(p) => {
                 saveBase.mutate(p);

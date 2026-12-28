@@ -8,7 +8,7 @@ import type {
   ListDirResponse,
   ListTypesResponse,
 } from "@/types/gallery";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { TapHint } from "@/components/TapHint";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
@@ -163,7 +163,7 @@ export function GalleryOptionsPanel({
 
         {showDirPicker && (
           <div className="rounded border border-border/50 bg-background p-3">
-            <DirPicker
+            <DiskFolderPicker
               onSelect={(p) => {
                 if (listDir && dirScope === "list" && listDir.data) listDir.onSave(p);
                 else set("baseDir", p);

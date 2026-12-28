@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
+import { cleanup, fireEvent, render as renderBare, screen, waitFor } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { MergeSheet } from "./MergeSheet";
@@ -7,7 +9,10 @@ import type { VideoFile } from "@/types/file";
 import type { SplicePreflight } from "@/types/splice";
 
 vi.mock("@/components/VideoThumbnail", () => ({ VideoThumbnail: () => <div /> }));
-vi.mock("@/lib/api", () => ({ api: { fsBrowse: vi.fn() } }));
+vi.mock("@/lib/api", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api")>()),
+  api: { fsBrowse: vi.fn() },
+}));
 
 globalThis.ResizeObserver ??= class {
   observe() {}
@@ -16,6 +21,13 @@ globalThis.ResizeObserver ??= class {
 };
 
 afterEach(cleanup);
+
+const render = (ui: ReactElement) =>
+  renderBare(ui, {
+    wrapper: ({ children }) => (
+      <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>
+    ),
+  });
 
 const file = (id: number, filename: string) =>
   ({ id, filename, duration: 60, size: 1000, scanned_at: null }) as VideoFile;
@@ -104,8 +116,9 @@ describe("MergeSheet", () => {
     render(<MergeSheet {...base} onOutputDirChange={onOutputDirChange} preflight={pre({})} />);
     expect(screen.getByText("/lib")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    await screen.findByText("No subdirectories");
-    fireEvent.click(screen.getByRole("button", { name: 'Select "lib"' }));
+    const select = await screen.findByRole<HTMLButtonElement>("button", { name: 'Select "lib"' });
+    await waitFor(() => expect(select.disabled).toBe(false));
+    fireEvent.click(select);
     expect(onOutputDirChange).toHaveBeenCalledWith("/lib");
   });
 

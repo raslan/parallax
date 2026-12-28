@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { FolderOpen, Loader2 } from "lucide-react";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -57,7 +57,7 @@ export function NewShowDialog({
           <DialogTitle>New show</DialogTitle>
         </DialogHeader>
         {picking ? (
-          <DirPicker
+          <DiskFolderPicker
             initialPath={folder || baseDir}
             onSelect={(p) => {
               form.setValue("folder", p, { shouldValidate: true });

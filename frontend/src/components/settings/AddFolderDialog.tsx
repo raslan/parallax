@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { FolderOpen, Loader2 } from "lucide-react";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/Tip";
@@ -97,7 +97,7 @@ export function AddFolderDialog({
           <DialogTitle>Add a folder</DialogTitle>
         </DialogHeader>
         {picking ? (
-          <DirPicker
+          <DiskFolderPicker
             onSelect={(p) => {
               choose(p);
               setPicking(false);

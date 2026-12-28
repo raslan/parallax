@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowUpDown, Loader2, Merge } from "lucide-react";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { TapHint } from "@/components/TapHint";
 import type { VideoFile } from "@/types/file";
 import type { CompressCodec } from "@/types/compress";
@@ -211,7 +211,7 @@ export function MergeSheet({
           <div className="space-y-1.5">
             <p className="text-sm font-medium leading-none">Output folder</p>
             {picking ? (
-              <DirPicker
+              <DiskFolderPicker
                 initialPath={preflight.output_dir}
                 root={preflight.library_root}
                 onSelect={(path) => {

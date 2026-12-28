@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
 import { useNewVersion } from "@/hooks/useNewVersion";
 import { NewVersionBadge } from "@/components/downloads-common/NewVersionBadge";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
@@ -58,7 +58,7 @@ export function DownloadsTab() {
               name="downloadDir"
               render={({ field, fieldState }) =>
                 showDirPicker ? (
-                  <DirPicker
+                  <DiskFolderPicker
                     onSelect={(p) => {
                       field.onChange(p);
                       setShowDirPicker(false);

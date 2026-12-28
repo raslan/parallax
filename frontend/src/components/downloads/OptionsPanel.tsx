@@ -8,7 +8,7 @@ import {
   SubtitleFields,
   type QualityFieldValues,
 } from "@/components/downloads-common/DownloadQualityFields";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { TapHint } from "@/components/TapHint";
 import {
   Select,
@@ -171,7 +171,7 @@ export function OptionsPanel({
         </div>
         {showDirPicker && (
           <div className="rounded border border-border/50 bg-background p-3">
-            <DirPicker
+            <DiskFolderPicker
               onSelect={(p) => {
                 set("outputDir", p);
                 setShowDirPicker(false);

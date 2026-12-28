@@ -19,8 +19,8 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
-vi.mock("@/components/DirPicker", () => ({
-  DirPicker: ({ onSelect }: { onSelect: (p: string) => void }) => (
+vi.mock("@/components/folder-picker/DiskFolderPicker", () => ({
+  DiskFolderPicker: ({ onSelect }: { onSelect: (p: string) => void }) => (
     <button type="button" onClick={() => onSelect("/media/picked")}>
       pick /media/picked
     </button>

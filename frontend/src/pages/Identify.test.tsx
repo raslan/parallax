@@ -1,9 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
+import { stubLayout } from "@/test-layout";
 import { Identify } from "./Identify";
+
+beforeAll(() => stubLayout());
 
 const identifyFiles = vi.hoisted(() => vi.fn());
 

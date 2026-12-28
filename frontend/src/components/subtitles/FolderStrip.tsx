@@ -6,7 +6,7 @@ import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { Tip } from "@/components/Tip";
 import { COMMON_LANGS, languageName } from "@/lib/subtitle-langs";
 import { cn } from "@/lib/utils";
@@ -235,7 +235,7 @@ export function FolderStrip({
           <DialogHeader>
             <DialogTitle>Choose a folder of videos</DialogTitle>
           </DialogHeader>
-          <DirPicker
+          <DiskFolderPicker
             onSelect={(path) => {
               setPicking(false);
               onOpen(path);

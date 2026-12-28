@@ -1,6 +1,6 @@
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 
 export function OrganizeFolderPicker({
   open,
@@ -19,7 +19,7 @@ export function OrganizeFolderPicker({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
         </DialogHeader>
-        <DirPicker
+        <DiskFolderPicker
           onSelect={(path) => {
             onOpenChange(false);
             onSelect(path);

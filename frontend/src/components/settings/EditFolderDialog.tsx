@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FolderOpen, Loader2, X } from "lucide-react";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Tip } from "@/components/Tip";
@@ -86,7 +86,7 @@ export function EditFolderDialog({
           <DialogTitle>Edit {folder?.name}</DialogTitle>
         </DialogHeader>
         {picking && folder ? (
-          <DirPicker
+          <DiskFolderPicker
             initialPath={values[picking] || folder.path}
             onSelect={(p) => {
               set(picking, p);

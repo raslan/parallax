@@ -21,6 +21,10 @@ export const qk = {
   statsTimeseries: (bucket: string, days: number) => ["stats", "timeseries", bucket, days] as const,
   statsBreakdown: (by: string, days: number) => ["stats", "breakdown", by, days] as const,
 
+  fsBrowse: (path: string, scannedOnly: boolean) => ["fs", "browse", path, scannedOnly] as const,
+  /** The nearest folder that exists, for a picker to start at. */
+  fsStart: (path: string, scannedOnly: boolean) => ["fs", "start", path, scannedOnly] as const,
+
   libraryFolders: () => ["library-folders"] as const,
   removedLibraryFolders: () => ["library-folders", "removed"] as const,
   libraryFolderLeftovers: (id: number) => ["library-folders", id, "leftovers"] as const,

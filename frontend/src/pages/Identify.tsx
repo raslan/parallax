@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { qk } from "@/lib/api/queryKeys";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Dialog, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { DirPicker } from "@/components/DirPicker";
+import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { SetupBar, type SelectedMedia, type IdentifyMode } from "@/components/identify/SetupBar";
 import { MediaSearchDialog } from "@/components/identify/MediaSearchDialog";
 import { MatchBoard } from "@/components/identify/MatchBoard";
@@ -659,7 +659,7 @@ export function Identify() {
           <DialogHeader>
             <DialogTitle>Select source folder</DialogTitle>
           </DialogHeader>
-          <DirPicker onSelect={handleSourceSelect} onClose={() => setPicking(false)} />
+          <DiskFolderPicker onSelect={handleSourceSelect} onClose={() => setPicking(false)} />
         </FitDialogContent>
       </Dialog>
 
@@ -668,7 +668,7 @@ export function Identify() {
           <DialogHeader>
             <DialogTitle>Move renamed folder to…</DialogTitle>
           </DialogHeader>
-          <DirPicker
+          <DiskFolderPicker
             onSelect={(path) => {
               setTargetDir(path);
               setPickingTarget(false);
