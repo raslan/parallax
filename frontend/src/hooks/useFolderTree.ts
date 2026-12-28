@@ -18,6 +18,7 @@ export function useFolderTree({
   folders,
   all,
   value,
+  start,
   onOpen,
   paths = false,
 }: {
@@ -25,13 +26,15 @@ export function useFolderTree({
   folders: FolderMap;
   all: readonly string[] | undefined;
   value: string | null;
+  start?: string;
   onOpen?: (path: string) => void;
   /** Text starting with "/" is a path, not a search. */
   paths?: boolean;
 }) {
-  const reveal = () => [top, ...(value === null ? [] : ancestorsOf(top, value))];
+  const place = value ?? start ?? top;
+  const reveal = () => [top, ...ancestorsOf(top, place)];
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(reveal()));
-  const [active, setActive] = useState(value ?? top);
+  const [active, setActive] = useState(place);
   const [query, setQuery] = useState("");
   const [shown, setShown] = useState({ top, value });
 
@@ -39,7 +42,7 @@ export function useFolderTree({
   if (shown.top !== top || shown.value !== value) {
     setShown({ top, value });
     setOpen(new Set([...open, ...reveal()]));
-    if (shown.value !== value) setActive(value ?? top);
+    if (shown.value !== value) setActive(place);
   }
 
   const load = useEffectEvent((path: string) => onOpen?.(path));

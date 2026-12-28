@@ -57,10 +57,12 @@ export function useDiskFolders(initialPath: string, root: string | undefined) {
     }
   };
 
-  const notice =
-    pathError ||
-    (outside ? `Pick a folder inside ${root}` : "") ||
-    (walk.broken ? "The list is incomplete. Search again to retry." : "");
+  const notice = [
+    pathError,
+    failed.get(value ?? ""),
+    outside && `Pick a folder inside ${root}`,
+    walk.broken && "The list is incomplete. Search again to retry.",
+  ].find((text) => typeof text === "string" && text !== "");
 
   return {
     startError,

@@ -15,6 +15,7 @@ function open(props: Partial<ComponentProps<typeof MergeFolderDialog>> = {}) {
     name: "Talks",
     topName: "Recordings",
     folders: ["Notes", "Talks", "Talks/2024"],
+    source: "Talks",
     blocked: (p: string) => (p === "Talks" ? "This is the folder being merged" : undefined),
     dest: null,
     onDest: vi.fn(),
@@ -35,6 +36,12 @@ describe("MergeFolderDialog", () => {
     const { onDest } = open();
     fireEvent.click(screen.getByRole("treeitem", { name: "Recordings (top folder)" }));
     expect(onDest).toHaveBeenCalledWith("");
+  });
+
+  it("opens where the folder being merged is, with nothing chosen", () => {
+    open({ source: "Talks/2024" });
+    expect(screen.getByRole("treeitem", { name: "2024" })).toBeTruthy();
+    expect(screen.getByText("No folder chosen")).toBeTruthy();
   });
 
   it("finds a folder by name", () => {

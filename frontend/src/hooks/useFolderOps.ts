@@ -136,6 +136,7 @@ export function useFolderOps(library: { id: number; name: string } | null) {
     name: merging?.folder.name ?? null,
     topName: merging?.libraryName ?? "",
     folders,
+    source: findFolder(folders, source) ?? source,
     blocked,
     dest: chosen,
     onDest: setDest,

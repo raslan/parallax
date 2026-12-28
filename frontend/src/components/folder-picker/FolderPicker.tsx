@@ -17,6 +17,8 @@ interface FolderPickerProps {
   /** What a search covers; undefined until there is a list. */
   all: readonly string[] | undefined;
   value: string | null;
+  /** Where the tree opens while nothing is chosen. */
+  start?: string;
   onChange: (path: string) => void;
   /** An open folder is missing from `folders`. */
   onOpen?: (path: string) => void;
@@ -64,6 +66,7 @@ export function FolderPicker({
   folders,
   all,
   value,
+  start,
   onChange,
   onOpen,
   onSearch,
@@ -79,7 +82,7 @@ export function FolderPicker({
   const id = useId();
   const treeRef = useRef<HTMLDivElement>(null);
   const [scroller, setScroller] = useState<HTMLElement | null>(null);
-  const t = useFolderTree({ top, folders, all, value, onOpen, paths: onPath !== undefined });
+  const t = useFolderTree({ top, folders, all, value, start, onOpen, paths: onPath !== undefined });
 
   const { rows, at, searching } = t;
   const current = rows[at];

@@ -12,11 +12,11 @@ afterEach(cleanup);
 const PATHS = ["Notes", "Talks", "Talks/2024", "Talks/2024/Spring", "Talks/2025"];
 
 function Harness({
-  start = null,
+  chosen = null,
   onChange,
   ...props
-}: Partial<ComponentProps<typeof FolderPicker>> & { start?: string | null }) {
-  const [value, setValue] = useState(start);
+}: Partial<ComponentProps<typeof FolderPicker>> & { chosen?: string | null }) {
+  const [value, setValue] = useState(chosen);
   return (
     <FolderPicker
       label="Folders"
@@ -46,7 +46,7 @@ const active = () => {
 
 describe("the tree", () => {
   it("opens at the chosen folder", () => {
-    render(<Harness start="Talks/2024" />);
+    render(<Harness chosen="Talks/2024" />);
     expect(names()).toEqual(["Library", "Notes", "Talks", "2024", "2025"]);
     expect(row("2024").getAttribute("aria-selected")).toBe("true");
     expect(row("2024").getAttribute("aria-level")).toBe("3");
@@ -200,7 +200,9 @@ describe("search", () => {
 });
 
 it("keeps real names out of the page when they are hidden", () => {
-  render(<Harness start="Talks/2024" nameOf={() => "Redacted folder"} topName="Redacted folder" />);
+  render(
+    <Harness chosen="Talks/2024" nameOf={() => "Redacted folder"} topName="Redacted folder" />,
+  );
   expect(document.body.textContent).not.toMatch(/Talks|2024|Notes/);
   search("spr");
   expect(screen.getAllByRole("treeitem")).toHaveLength(1);

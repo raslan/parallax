@@ -13,6 +13,8 @@ interface MergeFormProps {
   topName: string;
   /** Every folder below the top one; undefined while they load. */
   folders: string[] | undefined;
+  /** The folder being merged, as `folders` spells it. */
+  source: string;
   /** Why a folder cannot be merged into. */
   blocked: (path: string) => string | undefined;
   /** "" is the top folder. */
@@ -62,6 +64,7 @@ export function MergeFolderDialog({ name, ...form }: MergeFormProps & { name: st
 function MergeForm({
   topName,
   folders,
+  source,
   blocked,
   dest,
   onDest,
@@ -101,6 +104,7 @@ function MergeForm({
             folders={map}
             all={folders}
             value={dest}
+            start={source}
             onChange={(path) => {
               setSubmitError("");
               onDest(path);

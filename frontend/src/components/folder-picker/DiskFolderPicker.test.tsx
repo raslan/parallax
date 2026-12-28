@@ -148,6 +148,7 @@ describe("picking", () => {
     await waitFor(async () =>
       expect(within(await row("films")).getByText("Permission denied")).toBeTruthy(),
     );
+    expect(screen.getAllByText("Permission denied")).toHaveLength(2);
     expect(select().disabled).toBe(true);
     fireEvent.click(await row("talks"));
     expect(await row("2024")).toBeTruthy();
