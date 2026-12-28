@@ -29,6 +29,8 @@ export const organizeApi = {
     req<ScanState>(`/organize/scan${force ? "?force=true" : ""}`, { method: "POST" }),
   getOrganizeScan: () => req<ScanState>("/organize/scan"),
   getOrganizeFolder: (path: string) => req<OrganizeFolder>(`/organize/folder?${q(path)}`),
+  /** Every scanned folder below the root, as full paths. */
+  getOrganizeFolders: () => req<{ root: string; folders: string[] }>("/organize/folders"),
   getOrganizeFiles: (path: string) => req<OrganizeFile[]>(`/organize/files?${q(path)}`),
   getOrganizeDetails: (paths: string[]) =>
     req<{ details: Record<string, FileDetails | null> }>("/organize/details", {

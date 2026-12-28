@@ -1,29 +1,28 @@
-import { useState } from "react";
-import { ChevronRight, Folder, FolderOutput, Loader2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { FolderOutput, Loader2 } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
-import { FlowGrid } from "@/components/FlowGrid";
+import { FolderPicker } from "@/components/folder-picker/FolderPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getErrorMessage } from "@/lib/api/client";
+import { folderMap } from "@/lib/folderTree";
 import { REDACTED_FOLDER } from "@/lib/organizeRedact";
-import { cn } from "@/lib/utils";
-import type { OrganizeFolder } from "@/types/organize";
+import { baseName } from "@/lib/path";
 
 /**
- * "Move to folder" popup: browse the scanned tree (breadcrumbs + subfolders, starting
- * where the files are) and pick the folder to move into. The page owns what is being
- * browsed (`folder`, from the scan's folder listing) and the call; `onSubmit` throws on
- * failure and the message shows here while the dialog stays open.
+ * "Move to folder" popup: pick any scanned folder, starting where the files are. `onSubmit`
+ * throws on failure and the message shows here while the dialog stays open.
  */
 export function MoveToFolderDialog({
   open,
   onOpenChange,
   summary,
   currentPath,
-  folder,
-  loading,
+  root,
+  folders,
+  dest,
+  onDest,
   loadError,
-  onBrowse,
   onSubmit,
   redact = false,
 }: {
@@ -32,18 +31,23 @@ export function MoveToFolderDialog({
   summary: string;
   /** The folder the files are in; it can't be the destination. */
   currentPath: string;
-  /** The folder being browsed; undefined while it loads. */
-  folder: OrganizeFolder | undefined;
-  loading: boolean;
+  /** The chosen folder; undefined, like `folders`, while they load. */
+  root: string | undefined;
+  /** Every scanned folder below `root`. */
+  folders: string[] | undefined;
+  dest: string;
+  onDest: (path: string) => void;
   loadError?: string;
-  onBrowse: (path: string) => void;
   onSubmit: (destination: string) => Promise<void>;
   redact?: boolean;
 }) {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
-  const label = (name: string) => (redact ? REDACTED_FOLDER : name);
-  const same = folder?.path === currentPath;
+  const map = useMemo(
+    () => (root !== undefined && folders ? folderMap(root, folders) : undefined),
+    [root, folders],
+  );
+  const ready = map !== undefined && dest !== currentPath;
 
   const close = () => {
     setSubmitError("");
@@ -51,11 +55,11 @@ export function MoveToFolderDialog({
   };
 
   const submit = async () => {
-    if (!folder || same) return;
+    if (!ready) return;
     setSubmitting(true);
     setSubmitError("");
     try {
-      await onSubmit(folder.path);
+      await onSubmit(dest);
       close();
     } catch (e) {
       setSubmitError(getErrorMessage(e, "Could not move the files"));
@@ -74,64 +78,33 @@ export function MoveToFolderDialog({
           </p>
         </DialogHeader>
         <div className="space-y-2">
-          <nav
-            aria-label="Destination folder path"
-            className="flex flex-wrap items-center gap-0.5 text-xs"
-          >
-            {folder?.breadcrumbs.map((c, i) => (
-              <span key={c.path} className="flex items-center gap-0.5">
-                {i > 0 && <ChevronRight className="h-3 w-3 text-muted-foreground" />}
-                <button
-                  type="button"
-                  onClick={() => onBrowse(c.path)}
-                  className={cn(
-                    "rounded px-1 py-0.5 wrap-anywhere hover:bg-accent pointer-coarse:min-h-11 pointer-coarse:px-2",
-                    c.path === folder.path && "font-medium text-foreground",
-                    c.path !== folder.path && "text-muted-foreground",
-                  )}
-                >
-                  {label(c.name)}
-                </button>
-              </span>
-            ))}
-          </nav>
-          <div
-            aria-label="Subfolders"
-            className="h-64 overflow-y-auto rounded-md border bg-px-elevated"
-          >
-            {loadError ? (
-              <p className="p-3 text-sm text-destructive">{loadError}</p>
-            ) : !folder || loading ? (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" />
-              </div>
-            ) : folder.subfolders.length === 0 ? (
-              <p className="p-3 text-sm text-muted-foreground">No subfolders here.</p>
-            ) : (
-              <FlowGrid
-                mode="list"
-                dynamicHeight
-                items={folder.subfolders}
-                getKey={(f) => f.path}
-                itemHeight={36}
-                renderItem={(f) => (
-                  <button
-                    type="button"
-                    onClick={() => onBrowse(f.path)}
-                    className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors hover:bg-accent/40 focus-visible:bg-accent/40 focus-visible:outline-hidden"
-                  >
-                    <Folder className="h-4 w-4 shrink-0 text-primary/80" />
-                    <span className="min-w-0 flex-1 truncate">{label(f.name)}</span>
-                    <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  </button>
-                )}
-              />
-            )}
-          </div>
-          {same && (
-            <p className="text-xs text-muted-foreground">
-              The files are already here. Open another folder to move them.
-            </p>
+          {root !== undefined && map ? (
+            <FolderPicker
+              label="Move to"
+              top={root}
+              topName={redact ? REDACTED_FOLDER : baseName(root)}
+              folders={map}
+              all={folders}
+              value={dest}
+              onChange={(path) => {
+                setSubmitError("");
+                onDest(path);
+              }}
+              blocked={(path) => (path === currentPath ? "The files are already here" : undefined)}
+              nameOf={redact ? () => REDACTED_FOLDER : undefined}
+              disabled={submitting}
+            />
+          ) : (
+            <div className="flex h-64 items-center justify-center">
+              {loadError ? (
+                <p className="text-sm text-destructive">{loadError}</p>
+              ) : (
+                <Loader2
+                  className="h-4 w-4 animate-spin text-muted-foreground"
+                  aria-label="Loading folders"
+                />
+              )}
+            </div>
           )}
           {submitError && <p className="text-xs text-destructive">{submitError}</p>}
         </div>
@@ -139,11 +112,7 @@ export function MoveToFolderDialog({
           <Button type="button" variant="outline" onClick={close} disabled={submitting}>
             Cancel
           </Button>
-          <Button
-            type="button"
-            onClick={() => void submit()}
-            disabled={!folder || same || submitting}
-          >
+          <Button type="button" onClick={() => void submit()} disabled={!ready || submitting}>
             {submitting ? (
               <Loader2 className="mr-2 h-3.5 w-3.5 animate-spin" />
             ) : (

@@ -31,14 +31,12 @@ export function useOrganizeMove(a: {
 }) {
   const { currentPath, actionFiles, selectedPaths, unavailable, redact } = a;
   const [subfolderOpen, setSubfolderOpen] = useState(false);
-  // The folder dialog browses the scanned tree (its own folder listing, shared with the
-  // page's cache) and hands back the chosen destination.
   const [folderOpen, setFolderOpen] = useState(false);
-  const [browsePath, setBrowsePath] = useState("");
-  const browseQ = useQuery({
-    queryKey: qk.organizeFolder(browsePath),
-    queryFn: () => api.getOrganizeFolder(browsePath),
-    enabled: folderOpen && !!browsePath && !unavailable,
+  const [dest, setDest] = useState("");
+  const foldersQ = useQuery({
+    queryKey: qk.organizeFolders(),
+    queryFn: api.getOrganizeFolders,
+    enabled: folderOpen && !unavailable,
     retry: false,
   });
 
@@ -92,12 +90,13 @@ export function useOrganizeMove(a: {
     onOpenChange: setFolderOpen,
     summary,
     currentPath: currentPath ?? "",
-    folder: browseQ.data,
-    loading: browseQ.isFetching && !browseQ.data,
-    loadError: browseQ.isError
-      ? errorDetail(browseQ.error, "Could not open the folder")
+    root: foldersQ.data?.root,
+    folders: foldersQ.data?.folders,
+    dest,
+    onDest: setDest,
+    loadError: foldersQ.isError
+      ? errorDetail(foldersQ.error, "Could not read the folders")
       : undefined,
-    onBrowse: setBrowsePath,
     onSubmit: (destination) =>
       runMove(
         () => api.organizeMoveToFolder(currentPath ?? "", paths(), destination),
@@ -111,7 +110,7 @@ export function useOrganizeMove(a: {
     folderDialogProps,
     openSubfolderDialog: () => setSubfolderOpen(true),
     openFolderDialog: () => {
-      setBrowsePath(currentPath ?? "");
+      setDest(currentPath ?? "");
       setFolderOpen(true);
     },
     closeAll,
