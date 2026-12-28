@@ -69,12 +69,12 @@
   "getting-started/first-scan/folder-picker": {
     "id": "getting-started/first-scan/folder-picker",
     "kind": "still",
-    "alt": "The folder picker listing the folders mounted into the container under /media.",
+    "alt": "The folder picker: a search box above a tree of the folders mounted into the container under /media, with /media chosen.",
     "route": "/settings?tab=libraries",
     "src": "getting-started/first-scan/folder-picker.webp",
     "width": 516,
-    "height": 332,
-    "bytes": 16108,
+    "height": 504,
+    "bytes": 19864,
     "quality": 90
   },
   "features/libraries/overview": {

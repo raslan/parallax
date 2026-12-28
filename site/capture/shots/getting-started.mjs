@@ -33,12 +33,12 @@ export default [
     id: "getting-started/first-scan/folder-picker",
     kind: "still",
     route: "/settings?tab=libraries",
-    alt: "The folder picker listing the folders mounted into the container under /media.",
+    alt: "The folder picker: a search box above a tree of the folders mounted into the container under /media, with /media chosen.",
     waitFor: [/Add folder/],
     setup: async (page) => {
       await openAddDialog(page);
       await page.getByRole("button", { name: "Browse", exact: true }).click();
-      await page.getByText("videos", { exact: true }).first().waitFor();
+      await page.getByRole("treeitem", { name: "videos" }).waitFor();
     },
     crop: { selectors: ["[role=dialog]"], pad: 2 },
   },

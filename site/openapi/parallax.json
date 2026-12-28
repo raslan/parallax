@@ -75,6 +75,56 @@
         }
       }
     },
+    "/api/fs/folders": {
+      "get": {
+        "tags": ["health"],
+        "summary": "Fs Folders",
+        "description": "Every folder below a path, sent while the disk is read. Each line is a JSON list of paths\nrelative to it, and the last line is `{\"done\": true}`.",
+        "operationId": "fs_folders_api_fs_folders_get",
+        "parameters": [
+          {
+            "name": "path",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "/media",
+              "title": "Path"
+            }
+          },
+          {
+            "name": "scanned_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Leave out folders a library scan skips",
+              "default": false,
+              "title": "Scanned Only"
+            },
+            "description": "Leave out folders a library scan skips"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/x-ndjson": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/auth/status": {
       "get": {
         "tags": ["auth"],
@@ -2771,6 +2821,26 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/organize/folders": {
+      "get": {
+        "tags": ["organize"],
+        "summary": "Read Folders",
+        "description": "Every folder below the root, from the last scan.",
+        "operationId": "read_folders_api_organize_folders_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrganizeFolders"
                 }
               }
             }
@@ -14552,6 +14622,24 @@
         "type": "object",
         "required": ["path", "name", "breadcrumbs", "direct", "total", "subfolders"],
         "title": "OrganizeFolder"
+      },
+      "OrganizeFolders": {
+        "properties": {
+          "root": {
+            "type": "string",
+            "title": "Root"
+          },
+          "folders": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Folders"
+          }
+        },
+        "type": "object",
+        "required": ["root", "folders"],
+        "title": "OrganizeFolders"
       },
       "OrganizeMoveBody": {
         "properties": {

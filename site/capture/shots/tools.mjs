@@ -4,7 +4,7 @@ const pickFolder = async (page, ...path) => {
     .getByRole("button", { name: /browse/i })
     .first()
     .click();
-  await page.getByPlaceholder("Or type a path…").fill(`/work/${path.join("/")}`);
+  await page.getByPlaceholder("Search folders or paste a path").fill(`/work/${path.join("/")}`);
   await page.keyboard.press("Enter");
   await page
     .getByText(`/work/${path.join("/")}`, { exact: true })

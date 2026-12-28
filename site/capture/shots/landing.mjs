@@ -104,7 +104,7 @@ export default [
         .first()
         .click();
       await page
-        .getByPlaceholder("Or type a path…")
+        .getByPlaceholder("Search folders or paste a path")
         .fill("/work/identify-incoming/Pioneer.One.S01.720p.HDTV.x264-DEMO");
       await page.keyboard.press("Enter");
       await page
