@@ -70,6 +70,8 @@ export interface VirtualizedGridProps<T> {
    * value. Pass `null` (or leave unset) for no scrolling.
    */
   scrollToKey?: string | number | null;
+  /** `"auto"` scrolls for `scrollToKey` only as far as needed. */
+  scrollAlign?: "center" | "auto";
   /**
    * Drag-to-select: called once when a drag begins (`additive` = a modifier key is
    * held, so the existing selection should be kept), then `onMarquee` with the keys
@@ -97,6 +99,7 @@ export function VirtualizedGrid<T>({
   resetKey,
   scrollElement,
   scrollToKey,
+  scrollAlign = "center",
   onMarqueeStart,
   onMarquee,
 }: VirtualizedGridProps<T>) {
@@ -199,7 +202,7 @@ export function VirtualizedGrid<T>({
     const at = list.findIndex((it) => getKey(it) === key);
     if (at === -1) return;
     scrolledFor.current = key;
-    rowVirtualizer.scrollToIndex(Math.floor(at / columnCount), { align: "center" });
+    rowVirtualizer.scrollToIndex(Math.floor(at / columnCount), { align: scrollAlign });
   });
   useEffect(() => bringIntoView(scrollToKey, items), [scrollToKey, items]);
 
