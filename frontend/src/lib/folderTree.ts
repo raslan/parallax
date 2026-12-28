@@ -9,6 +9,9 @@ export interface FolderRowData {
   open: boolean;
   /** Loaded, with nothing inside. */
   leaf: boolean;
+  /** Its place among its siblings, from 1, and how many there are. */
+  place: number;
+  count: number;
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
@@ -80,13 +83,14 @@ export function visibleRows(
   open: ReadonlySet<string>,
 ): FolderRowData[] {
   const rows: FolderRowData[] = [];
-  const add = (path: string, name: string, depth: number) => {
+  const add = (path: string, name: string, depth: number, place: number, count: number) => {
     const names = folders.get(path);
     const isOpen = open.has(path);
-    rows.push({ path, name, depth, open: isOpen, leaf: names?.length === 0 });
-    if (isOpen) for (const child of names ?? []) add(joinPath(path, child), child, depth + 1);
+    rows.push({ path, name, depth, open: isOpen, leaf: names?.length === 0, place, count });
+    if (!isOpen || !names) return;
+    names.forEach((child, i) => add(joinPath(path, child), child, depth + 1, i + 1, names.length));
   };
-  add(top, "", 0);
+  add(top, "", 0, 1, 1);
   return rows;
 }
 

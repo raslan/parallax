@@ -39,16 +39,16 @@ describe("visibleRows", () => {
 
   it("shows only the top while it is closed", () => {
     expect(visibleRows("", folders, new Set())).toEqual([
-      { path: "", name: "", depth: 0, open: false, leaf: false },
+      { path: "", name: "", depth: 0, open: false, leaf: false, place: 1, count: 1 },
     ]);
   });
 
   it("puts open folders' children below them", () => {
     expect(visibleRows("", folders, new Set(["", "a"]))).toEqual([
-      { path: "", name: "", depth: 0, open: true, leaf: false },
-      { path: "a", name: "a", depth: 1, open: true, leaf: false },
-      { path: "a/deep", name: "deep", depth: 2, open: false, leaf: true },
-      { path: "b", name: "b", depth: 1, open: false, leaf: true },
+      { path: "", name: "", depth: 0, open: true, leaf: false, place: 1, count: 1 },
+      { path: "a", name: "a", depth: 1, open: true, leaf: false, place: 1, count: 2 },
+      { path: "a/deep", name: "deep", depth: 2, open: false, leaf: true, place: 1, count: 1 },
+      { path: "b", name: "b", depth: 1, open: false, leaf: true, place: 2, count: 2 },
     ]);
   });
 

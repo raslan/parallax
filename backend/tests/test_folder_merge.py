@@ -823,6 +823,23 @@ def test_folders_route_leaves_out_hidden_excluded_and_links(lib_env, obs):
     assert lib_env.client.get(url).json() == {"folders": ["new", "old", "old/sub"]}
 
 
+def test_a_name_that_is_not_text_does_not_stop_merging(lib_env, obs):
+    root = lib_env.root / "m"
+    with lib_env.Session() as db:
+        folder, _ = _library(db, obs, root)
+        url = f"/api/library-folders/{folder.id}"
+    odd = os.fsencode(root / "old") + b"/caf\xe9"
+    os.makedirs(odd + b"/inner")
+    with open(odd + b"/inner/n\xe9.txt", "w") as f:
+        f.write("kept")
+    assert lib_env.client.get(f"{url}/folders").json() == {"folders": ["new", "old", "old/sub"]}
+    body = {"source": "old", "dest": "new"}
+    assert lib_env.client.get(f"{url}/merge-preview", params=body).status_code == 200
+    assert lib_env.client.post(f"{url}/merge-folder", json=body).status_code == 200
+    with open(os.fsencode(root / "new") + b"/caf\xe9/inner/n\xe9.txt") as f:
+        assert f.read() == "kept"
+
+
 def test_merge_route_moves_at_once(lib_env, obs):
     root = lib_env.root / "m"
     with lib_env.Session() as db:

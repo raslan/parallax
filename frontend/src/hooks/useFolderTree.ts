@@ -35,7 +35,7 @@ export function useFolderTree({
   const reveal = () => [top, ...ancestorsOf(top, place)];
   const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set(reveal()));
   const [active, setActive] = useState(place);
-  const [query, setQuery] = useState("");
+  const [query, setQueryText] = useState("");
   const [shown, setShown] = useState({ top, value });
 
   // A choice made elsewhere (a search result, a typed path) is opened to in the tree.
@@ -55,15 +55,28 @@ export function useFolderTree({
   const tree = useMemo(() => visibleRows(top, folders, open), [top, folders, open]);
   const found = useMemo(
     () =>
-      (searching ? matchFolders(top, all ?? [], text) : []).map((path): FolderRowData => ({
-        path,
-        name: path.slice(path.lastIndexOf("/") + 1),
-        depth: 0,
-        open: false,
-        leaf: true,
-      })),
+      (searching ? matchFolders(top, all ?? [], text) : []).map(
+        (path, i, matches): FolderRowData => ({
+          path,
+          name: path.slice(path.lastIndexOf("/") + 1),
+          depth: 0,
+          open: false,
+          leaf: true,
+          place: i + 1,
+          count: matches.length,
+        }),
+      ),
     [top, all, text, searching],
   );
+
+  // Clearing a search goes back to the chosen folder, or to the row last used without one.
+  const setQuery = (next: string) => {
+    setQueryText(next);
+    if (next.trim() !== "" || query.trim() === "") return;
+    const back = value ?? active;
+    setActive(back);
+    setOpen(new Set([...open, ...ancestorsOf(top, back)]));
+  };
 
   const setFolderOpen = (path: string, isOpen: boolean) => {
     const next = new Set(open);

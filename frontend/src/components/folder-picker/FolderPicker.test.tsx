@@ -174,6 +174,30 @@ describe("search", () => {
     expect(scrollTo).not.toHaveBeenCalled();
   });
 
+  it("goes back to the chosen folder when cleared, even in a folder since closed", () => {
+    render(
+      <Harness chosen="Talks/2024/Spring" blocked={(p) => (p === "Notes" ? "No" : undefined)} />,
+    );
+    fireEvent.click(within(row("Talks")).getByTestId("folder-toggle"));
+    expect(screen.queryByRole("treeitem", { name: "Spring" })).toBeNull();
+    search("notes");
+    fireEvent.click(row("Notes"));
+    search("");
+    expect(row("Spring").getAttribute("aria-selected")).toBe("true");
+    expect(active()).toBe("Spring");
+  });
+
+  it("tells screen readers where a row is in its list, drawn or not", () => {
+    const many = Array.from({ length: 5000 }, (_, i) => `Part ${i + 1}`);
+    render(<Harness folders={folderMap("", many)} all={many} />);
+    const place = (name: string) =>
+      ["aria-posinset", "aria-setsize"].map((a) => row(name).getAttribute(a));
+    expect(place("Library")).toEqual(["1", "1"]);
+    expect(place("Part 2")).toEqual(["2", "5000"]);
+    search("part 4999");
+    expect(place("Part 4999")).toEqual(["1", "1"]);
+  });
+
   it("moves into the results with the arrow key", () => {
     render(<Harness />);
     search("202");

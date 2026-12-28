@@ -43,6 +43,8 @@ export function FolderRow({
       data-row={index}
       aria-label={name}
       aria-level={row.depth + 1}
+      aria-posinset={row.place}
+      aria-setsize={row.count}
       aria-selected={selected}
       aria-expanded={row.leaf ? undefined : row.open}
       aria-disabled={reason ? true : undefined}

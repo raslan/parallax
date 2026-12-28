@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from app.services.audio_scanner import AUDIO_EXTENSIONS
-from app.services.common import is_ignored_dir, mount_points
+from app.services.common import is_ignored_dir, is_text_name, mount_points
 from app.services.file_props import copy_props
 from app.services.image_scanner import SUPPORTED_EXTENSIONS
 from app.services.scanner import VIDEO_EXTENSIONS
@@ -244,11 +244,16 @@ def plan_merge(src: str, dest: str, mounts: Sequence[str] | None = None) -> Merg
 
 
 def list_folders(root: str) -> list[str]:
-    """Every folder below `root`, relative to it; hidden, excluded and linked ones left out."""
+    """Every folder below `root`, relative to it; hidden, excluded and linked ones left
+    out, and those whose name is not text."""
     found: list[str] = []
     for path, dirs, _files in os.walk(root, followlinks=False):
         dirs[:] = sorted(
-            d for d in dirs if not is_ignored_dir(d) and not os.path.islink(os.path.join(path, d))
+            d
+            for d in dirs
+            if not is_ignored_dir(d)
+            and is_text_name(d)
+            and not os.path.islink(os.path.join(path, d))
         )
         found += [os.path.relpath(os.path.join(path, d), root) for d in dirs]
     return sorted(found)
