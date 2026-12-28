@@ -1,27 +1,21 @@
-import { useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { GitMerge, Loader2 } from "lucide-react";
 import { FitDialogContent } from "@/components/FitDialogContent";
+import { FolderPicker } from "@/components/folder-picker/FolderPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { getErrorMessage } from "@/lib/api/client";
+import { folderMap } from "@/lib/folderTree";
 import type { MergePreview } from "@/types/libraryFolder";
-
-/** Radix Select refuses "" as a value, which is how the top folder is written. */
-const TOP = "/";
 
 interface MergeFormProps {
   /** What the top folder is called. */
   topName: string;
-  /** Folders it can be merged into ("" is the top folder); undefined while they load. */
-  destinations: string[] | undefined;
+  /** Every folder below the top one; undefined while they load. */
+  folders: string[] | undefined;
+  /** Why a folder cannot be merged into. */
+  blocked: (path: string) => string | undefined;
+  /** "" is the top folder. */
   dest: string | null;
   onDest: (dest: string) => void;
   preview: MergePreview | undefined;
@@ -67,7 +61,8 @@ export function MergeFolderDialog({ name, ...form }: MergeFormProps & { name: st
 
 function MergeForm({
   topName,
-  destinations,
+  folders,
+  blocked,
   dest,
   onDest,
   preview,
@@ -76,6 +71,7 @@ function MergeForm({
   onSubmit,
   onClose,
 }: MergeFormProps) {
+  const map = useMemo(() => folders && folderMap("", folders), [folders]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
 
@@ -97,30 +93,31 @@ function MergeForm({
   return (
     <>
       <div className="space-y-3">
-        <div className="space-y-1.5">
-          <Label htmlFor="merge-dest">Merge into</Label>
-          <Select
-            value={dest === null ? "" : dest || TOP}
-            onValueChange={(v) => {
+        {map ? (
+          <FolderPicker
+            label="Merge into"
+            top=""
+            topName={`${topName} (top folder)`}
+            folders={map}
+            all={folders}
+            value={dest}
+            onChange={(path) => {
               setSubmitError("");
-              onDest(v === TOP ? "" : v);
+              onDest(path);
             }}
-            disabled={!destinations || submitting}
-          >
-            <SelectTrigger id="merge-dest">
-              <SelectValue
-                placeholder={destinations || loadError ? "Choose a folder" : "Loading folders…"}
+            blocked={blocked}
+            disabled={submitting}
+          />
+        ) : (
+          !loadError && (
+            <div className="flex h-64 items-center justify-center">
+              <Loader2
+                className="h-4 w-4 animate-spin text-muted-foreground"
+                aria-label="Loading folders"
               />
-            </SelectTrigger>
-            <SelectContent className="max-w-(--radix-select-content-available-width)">
-              {destinations?.map((path) => (
-                <SelectItem key={path} value={path || TOP} className="wrap-anywhere">
-                  {path || `${topName} (top folder)`}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+            </div>
+          )
+        )}
         {loading && !preview && (
           <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" aria-label="Checking" />
         )}

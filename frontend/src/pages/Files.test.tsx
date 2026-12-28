@@ -57,11 +57,11 @@ vi.mock("@/components/VirtualizedGrid", () => ({
     renderItem,
   }: {
     items: T[];
-    renderItem: (i: T) => React.ReactNode;
+    renderItem: (i: T, n: number) => React.ReactNode;
   }) => (
     <div>
       {items.map((i, n) => (
-        <div key={n}>{renderItem(i)}</div>
+        <div key={n}>{renderItem(i, n)}</div>
       ))}
     </div>
   ),
@@ -262,15 +262,8 @@ describe("Files folder actions", () => {
     return dialog;
   }
 
-  async function openDestinations() {
-    const select = await screen.findByRole("combobox", { name: "Merge into" });
-    await waitFor(() => expect(select).toHaveProperty("disabled", false));
-    fireEvent.keyDown(select, { key: "ArrowDown" });
-  }
-
   async function pickDestination(name: string) {
-    await openDestinations();
-    fireEvent.click(await screen.findByRole("option", { name }));
+    fireEvent.click(await screen.findByRole("treeitem", { name }));
   }
 
   it("offers rename and merge on a folder card", async () => {
@@ -309,14 +302,16 @@ describe("Files folder actions", () => {
   it("says what a merge will do and only merges on Merge", async () => {
     renderPage("/files?lib=1");
     fireEvent.click(await screen.findByRole("button", { name: "Merge sub into…" }));
-    await openDestinations();
-    // Neither the folder itself nor anything inside it.
-    expect((await screen.findAllByRole("option")).map((o) => o.textContent)).toEqual([
+    await screen.findByRole("tree", { name: "Merge into" });
+    const free = screen
+      .getAllByRole("treeitem")
+      .filter((row) => row.getAttribute("aria-disabled") !== "true");
+    expect(free.map((row) => row.getAttribute("aria-label"))).toEqual([
       "Movies (top folder)",
       "other",
     ]);
     expect(calls.mergePreview).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("option", { name: "other" }));
+    await pickDestination("other");
     expect(await screen.findByText("212 files will move")).toBeTruthy();
     expect(screen.getByText("3 will be renamed because the name is taken")).toBeTruthy();
     expect(screen.queryByText(/runs as a job/)).toBeNull();
@@ -395,7 +390,7 @@ describe("Files folder actions", () => {
     renderPage("/files?lib=1");
     await openMergeDialog();
     expect(await screen.findByText("Gone")).toBeTruthy();
-    expect(screen.queryByText("Loading folders…")).toBeNull();
+    expect(screen.queryByLabelText("Loading folders")).toBeNull();
   });
 
   it("reads the files and libraries again after a failed rename", async () => {

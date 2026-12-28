@@ -22,6 +22,19 @@ const NONE_TAKEN: ReadonlySet<string> = new Set();
 /** Card paths are NFC, the folder list is spelled as on disk. */
 const nfc = (path: string) => path.normalize("NFC");
 
+/** "Merge instead" sends what was typed, which can differ from the folder in letter case. */
+function findFolder(folders: string[] | undefined, path: string | null): string | null {
+  if (path === null) return null;
+  const match = (same: (p: string) => string) => folders?.find((p) => same(p) === same(path));
+  return match(nfc) ?? match((p) => nfc(p).toLowerCase()) ?? null;
+}
+
+/** Why `source` cannot be merged into `path`. */
+function mergeBlocked(source: string, path: string): string | undefined {
+  if (nfc(path) === nfc(source)) return "This is the folder being merged";
+  return nfc(path).startsWith(`${nfc(source)}/`) ? "Inside the folder being merged" : undefined;
+}
+
 /**
  * Rename and merge for the folder cards of the open library folder, with their dialogs' props.
  * A destination of "" is the library's top folder; null is nothing chosen.
@@ -40,16 +53,10 @@ export function useFolderOps(library: { id: number; name: string } | null) {
     staleTime: 0,
   });
   const source = merging?.folder.path ?? "";
-  const destinations = listQ.data && [
-    "",
-    ...listQ.data.folders.filter(
-      (p) => nfc(p) !== nfc(source) && !nfc(p).startsWith(`${nfc(source)}/`),
-    ),
-  ];
-  // "Merge instead" sends what was typed, which can differ from the folder in letter case.
-  const match = (same: (p: string) => string) =>
-    dest === null ? undefined : destinations?.find((p) => same(p) === same(dest));
-  const chosen = match(nfc) ?? match((p) => nfc(p).toLowerCase()) ?? null;
+  const folders = listQ.data?.folders;
+  const blocked = (path: string) => mergeBlocked(source, path);
+  const destinations = folders && ["", ...folders.filter((p) => !blocked(p))];
+  const chosen = findFolder(destinations, dest);
   const previewQ = useQuery({
     queryKey: qk.libraryFolderMergePreview(merging?.folderId ?? 0, source, chosen),
     queryFn: () => folderOpsApi.mergePreview(merging?.folderId ?? 0, source, chosen ?? ""),
@@ -128,7 +135,8 @@ export function useFolderOps(library: { id: number; name: string } | null) {
   const mergeProps: ComponentProps<typeof MergeFolderDialog> = {
     name: merging?.folder.name ?? null,
     topName: merging?.libraryName ?? "",
-    destinations,
+    folders,
+    blocked,
     dest: chosen,
     onDest: setDest,
     preview: previewQ.isFetching || previewQ.isError ? undefined : previewQ.data,
