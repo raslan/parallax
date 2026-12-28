@@ -137,7 +137,14 @@ export function AudioCompress() {
         estBytes: picked.reduce((s, f) => s + estimate(f), 0),
       };
     };
+    const codecLabel = codecs.find((c) => c.id === codec)?.label ?? codec.toUpperCase();
     return [
+      set(
+        "codec",
+        `not ${codecLabel}`,
+        `Files not already encoded as ${codecLabel}. Any already at or below the ${bitrate}k target are skipped when you compress`,
+        (f) => f.codec_name?.toLowerCase() !== codec,
+      ),
       set(
         "bitrate",
         `above ${bitrate}k`,
@@ -146,7 +153,7 @@ export function AudioCompress() {
       ),
       set("big", "over 50 MB", "Files larger than 50 MB", (f) => f.size > 50 * 1024 ** 2),
     ];
-  }, [filteredFiles, bitrate, codec, aboveTarget, estimate]);
+  }, [filteredFiles, bitrate, codecs, codec, aboveTarget, estimate]);
   const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),
