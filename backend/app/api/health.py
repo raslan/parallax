@@ -8,7 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.services.common import is_ignored_dir
+from app.services.common import is_folder_entry, is_ignored_dir, is_text_name
 from app.services.folder_walk import walk_folders
 
 router = APIRouter(tags=["health"])
@@ -41,7 +41,8 @@ def fs_browse(
         dirs = sorted(
             e.name
             for e in entries
-            if e.is_dir(follow_symlinks=True)
+            if is_folder_entry(e)
+            and is_text_name(e.name)
             and not e.name.startswith(".")
             and not (scanned_only and is_ignored_dir(e.name))
         )

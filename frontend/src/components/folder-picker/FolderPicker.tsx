@@ -172,7 +172,7 @@ export function FolderPicker({
                 getKey={(r) => r.path}
                 itemHeight={32}
                 scrollElement={scroller}
-                scrollToKey={current?.path ?? null}
+                scrollToKey={current?.path === t.active ? t.active : null}
                 scrollAlign="auto"
                 renderItem={(r, i) => (
                   <FolderRow

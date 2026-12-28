@@ -18,6 +18,7 @@ import type { FolderNodeInfo, OrganizeDeleteResult, OrganizeFile } from "@/types
  * through `markGone`.
  */
 export function useOrganizeActions(a: {
+  root: string | null;
   currentPath: string | null;
   redact: boolean;
   unavailable: boolean;
@@ -98,6 +99,7 @@ export function useOrganizeActions(a: {
   });
 
   const move = useOrganizeMove({
+    root: a.root,
     currentPath,
     actionFiles: a.actionFiles,
     selectedPaths: a.selectedPaths,

@@ -97,3 +97,18 @@ def test_a_quiet_walk_still_yields(tmp_path, monkeypatch):
 def test_missing_folder_is_404(client, tmp_path):
     res = client.get("/api/fs/folders", params={"path": str(tmp_path / "gone")})
     assert res.status_code == 404
+
+
+def test_a_broken_link_does_not_hide_its_siblings(client, tmp_path):
+    for name in ("a", "b", "z"):
+        (tmp_path / name).mkdir()
+    (tmp_path / "m").symlink_to(tmp_path / "m")
+    assert _stream(client, tmp_path) == ["a", "b", "z"]
+    got = client.get("/api/fs/browse", params={"path": str(tmp_path)})
+    assert got.json()["dirs"] == ["a", "b", "z"]
+
+
+def test_leaves_out_names_that_are_not_text(tmp_path):
+    os.mkdir(os.fsencode(tmp_path) + b"/caf\xe9")
+    (tmp_path / "plain").mkdir()
+    assert _walk(tmp_path) == ["plain"]

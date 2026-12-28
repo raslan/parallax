@@ -15,12 +15,12 @@ export function useDiskListings(paths: string[], scannedOnly: boolean) {
     queries: paths.map((path) => diskListing(path, scannedOnly)),
     combine,
   });
-  const key = paths.join("\n");
+  const key = JSON.stringify(paths);
   return useMemo(() => {
     const folders = new Map<string, string[]>();
     const realPaths = new Map<string, string>();
     const failed = new Map<string, string>();
-    key.split("\n").forEach((path, i) => {
+    (JSON.parse(key) as string[]).forEach((path, i) => {
       const found = data[i];
       if (found) {
         folders.set(path, sortNames(found.dirs));

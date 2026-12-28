@@ -114,6 +114,12 @@ describe("the tree", () => {
 });
 
 describe("the keyboard", () => {
+  it("keeps the focus on the tree, since a clicked row can scroll out of the page", () => {
+    render(<Harness />);
+    expect(screen.getByRole("tree").tabIndex).toBe(0);
+    for (const r of screen.getAllByRole("treeitem")) expect(r.hasAttribute("tabindex")).toBe(false);
+  });
+
   it("moves, opens, closes and picks", () => {
     const onChange = vi.fn();
     render(<Harness onChange={onChange} />);
@@ -154,6 +160,18 @@ describe("search", () => {
     fireEvent.click(screen.getByRole("button", { name: "Clear search" }));
     expect(row("Spring").getAttribute("aria-selected")).toBe("true");
     expect(row("Notes")).toBeTruthy();
+  });
+
+  it("does not scroll by itself while results are arriving", () => {
+    const scrollTo = vi.spyOn(HTMLElement.prototype, "scrollTo");
+    const many = Array.from({ length: 200 }, (_, i) => `x/Part ${i + 1}0`);
+    const { rerender } = render(<Harness folders={folderMap("", many)} all={many} looking />);
+    search("part");
+    scrollTo.mockClear();
+    const more = [...many, "Part"];
+    rerender(<Harness folders={folderMap("", more)} all={more} looking />);
+    expect(names()[0]).toBe("Part");
+    expect(scrollTo).not.toHaveBeenCalled();
   });
 
   it("moves into the results with the arrow key", () => {

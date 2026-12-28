@@ -85,6 +85,12 @@ describe("MoveToFolderDialog", () => {
     expect(onOpenChange).not.toHaveBeenCalled();
   });
 
+  it("says when the shown folders could not be read again", () => {
+    render(<Harness loadError="Folder not found" />);
+    expect(screen.getByRole("tree")).toBeTruthy();
+    expect(screen.getByText("Folder not found")).toBeTruthy();
+  });
+
   it("shows why the folders could not be read", () => {
     render(<Harness root={undefined} folders={undefined} loadError="Folder not found" />);
     expect(screen.getByText("Folder not found")).toBeTruthy();

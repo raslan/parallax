@@ -41,7 +41,6 @@ export function FolderRow({
       id={id}
       role="treeitem"
       data-row={index}
-      tabIndex={-1}
       aria-label={name}
       aria-level={row.depth + 1}
       aria-selected={selected}
@@ -50,12 +49,11 @@ export function FolderRow({
       aria-describedby={note ? `${id}-note` : undefined}
       style={{ "--depth": row.depth } as CSSProperties}
       className={cn(
-        "flex min-h-8 cursor-pointer items-center gap-1 rounded-sm py-1 pr-2 text-sm outline-hidden pointer-coarse:min-h-11",
+        "flex min-h-8 cursor-pointer items-center gap-1 rounded-sm py-1 pr-2 text-sm outline-hidden pointer-coarse:min-h-11 pointer-coarse:py-0",
         "pl-[calc(min(var(--depth),12)*1rem+0.25rem)] max-md:pl-[calc(min(var(--depth),4)*1rem+0.25rem)]",
         "hover:bg-accent/40",
         selected && "bg-primary/15 hover:bg-primary/20",
-        active &&
-          "group-focus-visible/tree:ring-1 group-focus-visible/tree:ring-ring group-focus-visible/tree:ring-inset",
+        active && "group-focus/tree:ring-1 group-focus/tree:ring-ring group-focus/tree:ring-inset",
       )}
     >
       {parent === undefined && (
@@ -63,7 +61,7 @@ export function FolderRow({
           data-testid="folder-toggle"
           aria-hidden
           data-folder-toggle={row.leaf ? undefined : true}
-          className="flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-9"
+          className="flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground pointer-coarse:h-11 pointer-coarse:w-11"
         >
           {loading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />

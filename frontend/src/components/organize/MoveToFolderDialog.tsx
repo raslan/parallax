@@ -106,6 +106,7 @@ export function MoveToFolderDialog({
               )}
             </div>
           )}
+          {map && loadError && <p className="text-xs text-destructive">{loadError}</p>}
           {submitError && <p className="text-xs text-destructive">{submitError}</p>}
         </div>
         <DialogFooter>

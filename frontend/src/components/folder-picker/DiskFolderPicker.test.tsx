@@ -21,6 +21,10 @@ const DISK: Record<string, string[]> = {
   "/media/talks/2024": [],
   "/srv": ["files"],
   "/srv/files": [],
+  "/odd": ["a\nb", "b1", "b2"],
+  "/odd/a\nb": [],
+  "/odd/b1": [],
+  "/odd/b2": [],
   "/lib": ["away", "shows"],
   "/lib/shows": [],
   "/library2": [],
@@ -152,6 +156,30 @@ describe("picking", () => {
     expect(select().disabled).toBe(true);
     fireEvent.click(await row("talks"));
     expect(await row("2024")).toBeTruthy();
+  });
+
+  it("keeps folders apart when a name holds a line break", async () => {
+    const { onSelect } = open({ initialPath: "/odd" });
+    fireEvent.click(await screen.findByRole("treeitem", { name: /^a\s+b$/ }));
+    for (const name of ["b1", "b2", "b1"]) fireEvent.click(await row(name));
+    await waitFor(() => expect(select().disabled).toBe(false));
+    fireEvent.click(select());
+    expect(onSelect).toHaveBeenCalledWith("/odd/b1");
+  });
+
+  it("lets a later choice win over a typed path that is slow to open", async () => {
+    let answer: () => void = () => {};
+    vi.mocked(api.fsBrowse).mockImplementation((path) =>
+      path === "/srv/files"
+        ? new Promise((r) => (answer = () => r({ path, parent: null, dirs: [] })))
+        : browse(path),
+    );
+    open();
+    await row("/media");
+    goTo("/srv/files");
+    fireEvent.click(await row("films"));
+    await act(async () => answer());
+    expect((await row("films")).getAttribute("aria-selected")).toBe("true");
   });
 
   it("goes to a typed path, or says why not", async () => {

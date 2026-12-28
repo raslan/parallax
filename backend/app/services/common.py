@@ -40,6 +40,23 @@ def is_ignored_media_name(name: str) -> bool:
     return name.startswith(".") or ".compressing" in name or ".transcoding" in name
 
 
+def is_text_name(name: str) -> bool:
+    """False for a name whose bytes are not UTF-8: no JSON answer can carry it."""
+    try:
+        name.encode()
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
+def is_folder_entry(entry: os.DirEntry[str]) -> bool:
+    """A folder, or a link to one; False for a link that leads nowhere or to itself."""
+    try:
+        return entry.is_dir(follow_symlinks=True)
+    except OSError:
+        return False
+
+
 def is_ignored_dir(name: str) -> bool:
     """True for a folder name a library walk never enters: `_originals` and hidden `.folders`."""
     return name in EXCLUDED_DIRS or name.startswith(".")

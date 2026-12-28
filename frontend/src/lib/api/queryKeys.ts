@@ -86,7 +86,7 @@ export const qk = {
       ? (["organize", "folder"] as const)
       : (["organize", "folder", path] as const),
   /** Under the folder listings, so whatever refreshes them refreshes this too. */
-  organizeFolders: () => ["organize", "folder", "all"] as const,
+  organizeFolders: (root: string) => ["organize", "folder", "all", root] as const,
   organizeFiles: (path?: string) =>
     path === undefined ? (["organize", "files"] as const) : (["organize", "files", path] as const),
   organizeDetails: (path: string) => ["organize", "details", path] as const,

@@ -103,5 +103,5 @@ export function useFolderTree({
     return true;
   };
 
-  return { rows, at, query, setQuery, text, searching, setActive, setFolderOpen, moveKey };
+  return { rows, at, query, setQuery, text, searching, active, setActive, setFolderOpen, moveKey };
 }

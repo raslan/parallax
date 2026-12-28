@@ -21,6 +21,7 @@ import type { OrganizeFile, OrganizeMoveResult } from "@/types/organize";
  * the selection and plays the exit animation); failed ones stay selected and are toasted.
  */
 export function useOrganizeMove(a: {
+  root: string | null;
   currentPath: string | null;
   actionFiles: OrganizeFile[];
   selectedPaths: Set<string>;
@@ -29,19 +30,17 @@ export function useOrganizeMove(a: {
   onFilesGone: (paths: string[], animate: boolean) => void;
   onGone: () => void;
 }) {
-  const { currentPath, actionFiles, selectedPaths, unavailable, redact } = a;
+  const { root, currentPath, actionFiles, selectedPaths, unavailable, redact } = a;
   const [subfolderOpen, setSubfolderOpen] = useState(false);
   const [folderOpen, setFolderOpen] = useState(false);
   const [dest, setDest] = useState("");
   const foldersQ = useQuery({
-    queryKey: qk.organizeFolders(),
+    queryKey: qk.organizeFolders(root ?? ""),
     queryFn: api.getOrganizeFolders,
     enabled: folderOpen && !unavailable,
     staleTime: 0,
     retry: false,
   });
-  // The last opening's list may be of another root.
-  const scanned = foldersQ.isFetching ? undefined : foldersQ.data;
 
   const closeAll = () => {
     setSubfolderOpen(false);
@@ -93,8 +92,8 @@ export function useOrganizeMove(a: {
     onOpenChange: setFolderOpen,
     summary,
     currentPath: currentPath ?? "",
-    root: scanned?.root,
-    folders: scanned?.folders,
+    root: foldersQ.data?.root,
+    folders: foldersQ.data?.folders,
     dest,
     onDest: setDest,
     loadError: foldersQ.isError

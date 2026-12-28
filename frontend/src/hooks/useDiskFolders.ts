@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDiskListings } from "@/hooks/useDiskListings";
 import { useDiskStart } from "@/hooks/useDiskStart";
@@ -42,10 +42,20 @@ export function useDiskFolders(initialPath: string, root: string | undefined) {
   const outside =
     root !== undefined && real !== undefined && !isInside(realPaths.get(root) ?? root, real);
 
+  // Counts choices, so a typed path that opens late cannot undo a newer one.
+  const choice = useRef(0);
+  const choose = (next: { top: string; value: string }) => {
+    choice.current += 1;
+    setPathError("");
+    setMoved(next);
+  };
+
   const goTo = async (path: string) => {
+    const mine = ++choice.current;
     setPathError("");
     try {
       const found = await client.fetchQuery(diskListing(path, scannedOnly));
+      if (mine !== choice.current) return;
       const place = spelledPath(path, found);
       if (root !== undefined && !isInside(root, place)) {
         setPathError(`Pick a folder inside ${root}`);
@@ -53,7 +63,7 @@ export function useDiskFolders(initialPath: string, root: string | undefined) {
       }
       setMoved({ top: isInside(top, place) ? top : topFor(place), value: place });
     } catch (e) {
-      setPathError(getErrorMessage(e, "Cannot open folder"));
+      if (mine === choice.current) setPathError(getErrorMessage(e, "Cannot open folder"));
     }
   };
 
@@ -77,17 +87,14 @@ export function useDiskFolders(initialPath: string, root: string | undefined) {
       all: walk.paths,
       looking: walk.looking,
       notice: notice || undefined,
-      onChange: (path: string) => {
-        setPathError("");
-        setMoved({ top, value: path });
-      },
+      onChange: (path: string) => choose({ top, value: path }),
       onOpen: (path: string) =>
         setOpened((prev) => (prev.has(path) ? prev : new Set([...prev, path]))),
       onSearch: walk.start,
       onPath: (path: string) => void goTo(path),
       onUp:
         root === undefined && top !== "/"
-          ? () => setMoved({ top: parentPath(top), value: value ?? top })
+          ? () => choose({ top: parentPath(top), value: value ?? top })
           : undefined,
     },
   };

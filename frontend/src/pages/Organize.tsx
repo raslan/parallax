@@ -140,6 +140,7 @@ export function Organize() {
     onGone: markGone,
   });
   const { move, rename, deleteFiles, deleteFolder, deleting, progress } = useOrganizeActions({
+    root,
     currentPath,
     redact,
     unavailable,

@@ -17,6 +17,7 @@ import threading
 from collections.abc import Iterator
 from dataclasses import asdict, dataclass, field, fields
 
+from app.services.common import is_text_name
 from app.services.sandbox_common import is_hidden, kind_of
 
 _KIND_FIELD = {"image": "images", "video": "videos", "audio": "audio", "other": "other"}
@@ -243,7 +244,7 @@ class TreeScan:
             found: list[str] = []
             waiting = [self._tree]
             while waiting:
-                children = waiting.pop().children.values()
+                children = [c for c in waiting.pop().children.values() if is_text_name(c.name)]
                 found += [c.path for c in children]
                 waiting += children
         return sorted(found)

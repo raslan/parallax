@@ -3,7 +3,7 @@ from collections import deque
 from collections.abc import Iterator
 from time import monotonic
 
-from app.services.common import is_ignored_dir
+from app.services.common import is_folder_entry, is_ignored_dir, is_text_name
 
 _BATCH = 500
 _MAX_WAIT = 0.25
@@ -16,9 +16,11 @@ def _subfolders(path: str, scanned_only: bool) -> list[tuple[str, bool]]:
     try:
         with os.scandir(path) as entries:
             for e in entries:
-                if e.name.startswith(".") or (scanned_only and is_ignored_dir(e.name)):
+                if e.name.startswith(".") or not is_text_name(e.name):
                     continue
-                if os.path.join(path, e.name) in _VIRTUAL or not e.is_dir(follow_symlinks=True):
+                if scanned_only and is_ignored_dir(e.name):
+                    continue
+                if os.path.join(path, e.name) in _VIRTUAL or not is_folder_entry(e):
                     continue
                 found.append((e.name, e.is_symlink()))
     except OSError:

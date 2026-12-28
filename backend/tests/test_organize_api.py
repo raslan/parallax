@@ -740,3 +740,12 @@ def test_folders_endpoint_409_while_scanning(client, tmp_path, _scan_reset):
     r = client.get("/api/organize/folders")
     assert r.status_code == 409
     assert r.json()["detail"] == "scanning"
+
+
+def test_folders_endpoint_survives_a_name_that_is_not_text(client, tmp_path, _scan_reset):
+    os.makedirs(os.fsencode(tmp_path) + b"/caf\xe9/inner")
+    (tmp_path / "plain").mkdir()
+    client.put("/api/organize/root", json={"path": str(tmp_path)})
+    _scan_via_api(client)
+    got = client.get("/api/organize/folders").json()
+    assert got["folders"] == [str(tmp_path.resolve() / "plain")]
