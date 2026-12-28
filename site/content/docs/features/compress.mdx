@@ -97,11 +97,19 @@ The same quality number does not give the same size on every kind of graphics ca
 
 Select files by ticking them, dragging a box around them, or using **All** and **None**. There is also a search box.
 
-On video, cards labelled **Select all that are** pick a group for you and show how many files it covers and what the saving would be:
+Cards labelled **Select all that are** pick a group for you and show how many files it covers and what the saving would be. A card only shows up when there are files for it to select.
+
+For video:
 
 - **not HEVC** (or whichever format you chose) selects videos that are not already in that format.
 - **above 1080p** (or whichever size you chose) shows up once you set a max resolution and selects the videos that are bigger than it.
 - **over 1 GB** selects the big files.
+
+For audio:
+
+- **not Opus** (or whichever format you chose) selects files that are not already in that format. It goes by the sound inside the file, not the file name, so Opus in an `.m4a` file counts as Opus. Files already at or below your target bitrate are selected too, but Compress skips them and leaves them as they are.
+- **above 128k** (or whichever bitrate you chose) selects only the files that are above your target.
+- **over 50 MB** selects the big files.
 
 Every video card also shows the saving it would get.
 
