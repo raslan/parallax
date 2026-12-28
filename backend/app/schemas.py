@@ -332,6 +332,11 @@ class OrganizeFolder(BaseModel):
     subfolders: list[OrganizeSubfolder]
 
 
+class OrganizeFolders(BaseModel):
+    root: str
+    folders: list[str]
+
+
 class OrganizeFile(BaseModel):
     name: str
     path: str

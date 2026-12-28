@@ -446,3 +446,10 @@ def test_a_stuck_change_does_not_hold_up_a_new_root(tmp_path):
     with organize_scan.changing():
         organize_scan.invalidate()
         scan(root / "sub")
+
+
+def test_folder_paths_lists_the_whole_tree_without_the_root(tmp_path):
+    assert organize_scan.organize_tree.folder_paths() is None
+    root = str(make_tree(tmp_path).resolve())
+    scan(root)
+    assert organize_scan.organize_tree.folder_paths() == [f"{root}/sub", f"{root}/sub/deep"]

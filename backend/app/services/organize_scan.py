@@ -235,6 +235,19 @@ class TreeScan:
                 ],
             }
 
+    def folder_paths(self) -> list[str] | None:
+        """Every folder below the root, sorted; None when nothing is cached."""
+        with self._lock:
+            if self._tree is None:
+                return None
+            found: list[str] = []
+            waiting = [self._tree]
+            while waiting:
+                children = waiting.pop().children.values()
+                found += [c.path for c in children]
+                waiting += children
+        return sorted(found)
+
     def folder_view(self, root: str, real: str) -> dict | None:
         """``snapshot(real)`` shaped for the folder page: breadcrumbs from ``root`` down,
         ``parent`` (None at the root) and subfolders sorted case-insensitively.

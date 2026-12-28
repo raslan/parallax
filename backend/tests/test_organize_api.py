@@ -718,3 +718,25 @@ def test_move_to_folder_and_rename_require_root(client, tmp_path):
         ("rename-folder", {"path": str(tmp_path), "name": "x"}),
     ]:
         assert client.post(f"/api/organize/{url}", json=body).status_code == 409
+
+
+def test_folders_endpoint_lists_every_scanned_folder(client, tmp_path, _scan_reset):
+    (tmp_path / "a" / "x").mkdir(parents=True)
+    client.put("/api/organize/root", json={"path": str(tmp_path)})
+    assert client.get("/api/organize/folders").status_code == 404
+    _scan_via_api(client)
+    root = str(tmp_path.resolve())
+    assert client.get("/api/organize/folders").json() == {
+        "root": root,
+        "folders": [f"{root}/a", f"{root}/a/x"],
+    }
+
+
+def test_folders_endpoint_409_while_scanning(client, tmp_path, _scan_reset):
+    from app.services import organize_scan
+
+    client.put("/api/organize/root", json={"path": str(tmp_path)})
+    organize_scan.organize_tree._state["status"] = "running"
+    r = client.get("/api/organize/folders")
+    assert r.status_code == 409
+    assert r.json()["detail"] == "scanning"

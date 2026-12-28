@@ -28,6 +28,7 @@ from app.schemas import (
     OrganizeDetailsResult,
     OrganizeFile,
     OrganizeFolder,
+    OrganizeFolders,
     OrganizeMoveBody,
     OrganizeMoveResult,
     OrganizeMoveToFolderBody,
@@ -128,6 +129,14 @@ def read_folder(path: str, db: Session = Depends(get_db)):
     root = get_root(db)
     real = resolve_inside(root, path)
     return OrganizeFolder(**cached_folder(organize_scan.organize_tree, root, real))
+
+
+@router.get("/folders", response_model=OrganizeFolders)
+def read_folders(db: Session = Depends(get_db)):
+    """Every folder below the root, from the last scan."""
+    root = get_root(db)
+    cached_folder(organize_scan.organize_tree, root, root)
+    return OrganizeFolders(root=root, folders=organize_scan.organize_tree.folder_paths() or [])
 
 
 # Every route here is a plain ``def``: FastAPI runs it in the threadpool, so the
