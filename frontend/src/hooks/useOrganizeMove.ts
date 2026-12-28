@@ -37,8 +37,11 @@ export function useOrganizeMove(a: {
     queryKey: qk.organizeFolders(),
     queryFn: api.getOrganizeFolders,
     enabled: folderOpen && !unavailable,
+    staleTime: 0,
     retry: false,
   });
+  // The last opening's list may be of another root.
+  const scanned = foldersQ.isFetching ? undefined : foldersQ.data;
 
   const closeAll = () => {
     setSubfolderOpen(false);
@@ -90,8 +93,8 @@ export function useOrganizeMove(a: {
     onOpenChange: setFolderOpen,
     summary,
     currentPath: currentPath ?? "",
-    root: foldersQ.data?.root,
-    folders: foldersQ.data?.folders,
+    root: scanned?.root,
+    folders: scanned?.folders,
     dest,
     onDest: setDest,
     loadError: foldersQ.isError
