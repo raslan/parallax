@@ -145,7 +145,13 @@ export function ActionRow({
               {status}
             </>
           )}
-          <div className="flex min-w-64 flex-1 items-center justify-end gap-2">
+          {/* Room for both buttons, or they take a line of their own; the settings' value gives way. */}
+          <div
+            className={cn(
+              "flex flex-1 items-center justify-end gap-2",
+              settingsButton ? "min-w-76" : "min-w-fit",
+            )}
+          >
             {settingsButton}
             {children}
           </div>
