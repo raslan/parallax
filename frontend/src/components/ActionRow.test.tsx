@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 const media = vi.hoisted(() => ({ desktop: true }));
 vi.mock("@/hooks/useMediaQuery", () => ({
@@ -45,7 +45,6 @@ function Page({
         onStart={mode.start}
         onStop={mode.stop}
         onAll={() => mode.pick(selection.orderedIds)}
-        onNone={selection.selectNone}
         onInvert={() => mode.pick(selection.orderedIds.filter((id) => !selection.selected.has(id)))}
         allDisabled={selection.selected.size === files.length}
         settings={{
@@ -124,7 +123,7 @@ describe.each([
     act(() => void vi.advanceTimersByTime(500));
     fireEvent.pointerDown(file(3), { pointerType: "mouse" });
     act(() => void vi.advanceTimersByTime(500));
-    gone("Done");
+    gone("Cancel");
   });
 
   it("keeps the ⋯ menu's button in both states", () => {
@@ -144,7 +143,7 @@ describe("ActionRow", () => {
     expect(screen.getByTestId("ran").textContent).toBe("3");
   });
 
-  it("All, Invert and None change the picks and stay in the mode", () => {
+  it("All and Invert change the picks and stay in the mode", () => {
     render(<Page />);
     gone("All");
     fireEvent.click(button("Select"));
@@ -155,9 +154,9 @@ describe("ActionRow", () => {
     fireEvent.click(button("Invert"));
     expect(button("Select f1.mp4").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("status").textContent).toContain("1 selected");
-    fireEvent.click(button("None"));
+    fireEvent.click(button("Select f1.mp4"));
     expect(screen.getByRole("status").textContent).toContain("0 selected");
-    expect(button("Done")).toBeTruthy();
+    expect(button("Cancel")).toBeTruthy();
   });
 
   it("stays in the mode when a filter hides the last pick", () => {
@@ -167,15 +166,27 @@ describe("ActionRow", () => {
     expect(screen.getByRole("status").textContent).toContain("0 selected");
   });
 
-  it("Done and Escape end the mode and clear the picks", () => {
+  it("shows the ways of picking and the count only while selecting", () => {
+    render(<Page />);
+    expect(screen.queryByRole("group", { name: "Selection" })).toBeNull();
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.click(button("Select"));
+    expect(
+      within(screen.getByRole("group", { name: "Selection" })).getByRole("status"),
+    ).toBeTruthy();
+    fireEvent.click(button("Cancel"));
+    expect(screen.queryByRole("group", { name: "Selection" })).toBeNull();
+  });
+
+  it("Cancel and Escape end the mode and clear the picks", () => {
     render(<Page />);
     for (const end of [
-      () => fireEvent.click(button("Done")),
+      () => fireEvent.click(button("Cancel")),
       () => fireEvent.keyDown(document.body, { key: "Escape" }),
     ]) {
       fireEvent.click(button("Select f1.mp4"));
       end();
-      gone("Done");
+      gone("Cancel");
       expect(button("Select f1.mp4").getAttribute("aria-pressed")).toBe("false");
     }
   });
@@ -184,23 +195,22 @@ describe("ActionRow", () => {
     render(<Page />);
     fireEvent.click(button("Select f1.mp4"));
     fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
-    expect(button("Done")).toBeTruthy();
+    expect(button("Cancel")).toBeTruthy();
     const menu = document.createElement("div");
     menu.setAttribute("role", "menu");
     document.body.append(menu);
     fireEvent.keyDown(document.body, { key: "Escape" });
-    expect(button("Done")).toBeTruthy();
+    expect(button("Cancel")).toBeTruthy();
     menu.remove();
   });
 
-  it("hides the settings button, and the estimate the drawer shows, while the drawer is open", () => {
+  it("hides the settings button while the drawer is open", () => {
     const view = render(<Page />);
     fireEvent.click(button("Select f1.mp4"));
     expect(button(/^Settings\s*HEVC$/)).toBeTruthy();
     expect(screen.getByText("half the size")).toBeTruthy();
     view.rerender(<Page hiddenSettings />);
     gone(/^Settings\s*HEVC$/);
-    expect(screen.queryByText("half the size")).toBeNull();
   });
 
   it("on a phone starts with Select alone, and has every control once selecting", () => {
@@ -210,6 +220,6 @@ describe("ActionRow", () => {
     expect(button(/^Settings\s*HEVC$/)).toBeTruthy();
     expect(button("Run")).toBeTruthy();
     fireEvent.click(button("Select"));
-    for (const name of ["All", "None", "Invert", "Done"]) expect(button(name)).toBeTruthy();
+    for (const name of ["All", "Invert", "Cancel"]) expect(button(name)).toBeTruthy();
   });
 });

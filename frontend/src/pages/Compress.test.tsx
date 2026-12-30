@@ -309,7 +309,7 @@ describe("jobs on the files", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
     fireEvent.click(screen.getByRole("button", { name: "Compress 1 video" }));
     expect(await screen.findByText("Queued")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Select top.mp4" })).toBeNull();
 
     // The rest can still be queued, with other settings, and All leaves the busy one out.

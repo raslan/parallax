@@ -1,7 +1,8 @@
-import { useEffect, type ReactNode } from "react";
-import { Check, CheckSquare, ListChecks, SlidersVertical } from "lucide-react";
+import { useEffect, type ReactNode, type Ref } from "react";
+import { CheckSquare, ListChecks, SlidersVertical, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useElementHeight } from "@/hooks/useElementHeight";
+import { useHoldFiles } from "@/hooks/useHoldFiles";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { formatSize } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -21,13 +22,14 @@ type Props = {
   onStart: () => void;
   onStop: () => void;
   onAll: () => void;
-  onNone: () => void;
   onInvert?: () => void;
   allDisabled?: boolean;
   onSmart?: () => void;
   /** A page's own way of selecting. */
   extra?: ReactNode;
-  /** One line under the row about the selection, with its fix. */
+  /** Something about the selection worth fixing, with a link that fixes it. */
+  hint?: ReactNode;
+  /** What else to say, on lines of its own under the row. */
   notice?: ReactNode;
   settings?: { label: string; value: string; onOpen: () => void; hidden: boolean };
   /** The page's action button or buttons. The label says how many files it acts on. */
@@ -37,14 +39,12 @@ type Props = {
 /** The ways of picking files, in the look of the row they sit in. */
 function Picks({
   onAll,
-  onNone,
   onInvert,
   onSmart,
   allDisabled = false,
-  count,
   extra,
   quiet = false,
-}: Pick<Props, "onAll" | "onNone" | "onInvert" | "onSmart" | "allDisabled" | "count" | "extra"> & {
+}: Pick<Props, "onAll" | "onInvert" | "onSmart" | "allDisabled" | "extra"> & {
   quiet?: boolean;
 }) {
   const pick = (label: string, onClick: () => void, disabled = false, icon?: ReactNode) => (
@@ -63,7 +63,6 @@ function Picks({
   return (
     <>
       {pick("All", onAll, allDisabled)}
-      {pick("None", onNone, count === 0)}
       {onInvert && pick("Invert", onInvert)}
       {extra}
       {onSmart && pick("Smart select", onSmart, false, <ListChecks className="h-3.5 w-3.5" />)}
@@ -76,7 +75,7 @@ function ModeButton({
   onStart,
   onStop,
 }: Pick<Props, "selecting" | "onStart" | "onStop">) {
-  const Icon = selecting ? Check : CheckSquare;
+  const Icon = selecting ? X : CheckSquare;
   return (
     <Button
       type="button"
@@ -86,7 +85,7 @@ function ModeButton({
       className={cn(TOUCH, "w-22 shrink-0")}
     >
       <Icon className="h-3.5 w-3.5" />
-      {selecting ? "Done" : "Select"}
+      {selecting ? "Cancel" : "Select"}
     </Button>
   );
 }
@@ -104,7 +103,7 @@ function SettingsButton({ settings }: Pick<Props, "settings">) {
       aria-label={`${settings.label} ${settings.value}`}
       className={cn(
         TOUCH,
-        "min-w-24 shrink-[1000] justify-start gap-1.5 max-md:flex-1 tight:min-w-9 tight:px-2.5 tight:[&>span]:hidden",
+        "min-w-24 justify-start gap-1.5 max-md:flex-1 tight:min-w-9 tight:px-2.5 tight:[&>span]:hidden",
       )}
     >
       <SlidersVertical className="h-3.5 w-3.5 shrink-0" />
@@ -126,39 +125,52 @@ function Notice({ notice }: Pick<Props, "notice">) {
 const picked = ({ count, bytes }: Pick<Props, "count" | "bytes">) =>
   `${count.toLocaleString()} selected${bytes ? ` · ${formatSize(bytes)}` : ""}`;
 
+/** Under the row while selecting: the ways of picking at the left, what is picked at the right. */
+function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
+  const { count, summary, settings, hint } = props;
+  return (
+    <div
+      ref={rowRef}
+      role="group"
+      aria-label="Selection"
+      className="order-3 flex basis-full animate-fade-in flex-wrap items-center gap-x-4 gap-y-1 text-xs"
+    >
+      <div className="-ml-2 flex items-center">
+        <Picks {...props} quiet />
+      </div>
+      {hint && <p className="animate-fade-in text-muted-foreground">{hint}</p>}
+      <div role="status" className="ml-auto flex min-h-8 items-center gap-2 tabular-nums">
+        <span className="font-medium">{picked(props)}</span>
+        {count > 0 && summary && (
+          // The open settings drawer says it too, so there it may give way.
+          <span className={cn(settings?.hidden && "hidden @min-[52rem]/row:inline")}>
+            {summary}
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function DesktopRow(props: Props) {
-  const { count, bytes, summary, selecting, settings, children } = props;
+  const { selecting, settings, children } = props;
+  const { rowRef, areaRef } = useHoldFiles(selecting);
   return (
     <>
       <div
+        ref={areaRef}
         role="group"
         aria-label="Selection and actions"
-        data-selecting={selecting || undefined}
+        data-actions
         className="flex min-w-0 flex-1 items-center gap-2"
       >
         <ModeButton {...props} />
-        {selecting && (
-          // Where even the smallest row has no room for them all, they scroll sideways.
-          <div
-            role="group"
-            aria-label="Selection"
-            className="flex min-w-0 animate-fade-in items-center overflow-x-auto [scrollbar-width:none] *:shrink-0"
-          >
-            <Picks {...props} quiet />
-          </div>
-        )}
-        <div role="status" className="ml-auto shrink-0 text-sm tabular-nums">
-          {selecting && <span className="sr-only">{picked(props)}</span>}
-          {/* The open settings drawer says it too. */}
-          {count > 0 && !settings?.hidden && summary && (
-            <span className="hidden animate-fade-in items-center gap-1.5 @min-[70rem]/row:flex">
-              {bytes ? formatSize(bytes) : null} {summary}
-            </span>
-          )}
+        <div className="ml-auto flex min-w-0 items-center gap-2">
+          <SettingsButton settings={settings} />
+          {children && <div className={cn("flex shrink-0 gap-2", ACTIONS)}>{children}</div>}
         </div>
-        <SettingsButton settings={settings} />
-        {children && <div className={cn("flex shrink-0 gap-2", ACTIONS)}>{children}</div>}
       </div>
+      {selecting && <SelectionRow {...props} rowRef={rowRef} />}
       <Notice {...props} />
     </>
   );
@@ -166,7 +178,7 @@ function DesktopRow(props: Props) {
 
 /** Publishes the strip's height as `--selection-bar-room`, so the last files scroll clear of it. */
 function PhoneRow(props: Props) {
-  const { count, summary, selecting, settings, children } = props;
+  const { count, summary, selecting, settings, hint, children } = props;
   const [stripHeight, stripRef] = useElementHeight();
   useEffect(() => {
     if (stripHeight === 0) return;
@@ -199,6 +211,9 @@ function PhoneRow(props: Props) {
           <Picks {...props} />
         </div>
       )}
+      {selecting && hint && (
+        <p className="order-3 basis-full text-xs text-muted-foreground">{hint}</p>
+      )}
       <Notice {...props} />
       {((settings && !settings.hidden) || children) && (
         <div
@@ -218,9 +233,9 @@ function PhoneRow(props: Props) {
 }
 
 /**
- * A page's selection and its action, on the filters' row (`LibraryBrowse`) and always in view:
- * picking files at the left, acting on them at the right. On a phone the settings and the action
- * sit in a strip above the bottom bar instead.
+ * A page's selection and its action, on the filters' row (`LibraryBrowse`) and always in view. The
+ * ways of picking files get a row of their own, only while selecting. On a phone the settings and
+ * the action sit in a strip above the bottom bar instead.
  */
 export function ActionRow(props: Props) {
   return useIsDesktop() ? <DesktopRow {...props} /> : <PhoneRow {...props} />;

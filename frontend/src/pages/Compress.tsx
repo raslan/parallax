@@ -7,7 +7,7 @@ import {
   EstimateCells,
   SelectionEstimate,
 } from "@/components/compress/CompressEstimates";
-import { CompressNotice } from "@/components/compress/CompressNotice";
+import { CompressHint } from "@/components/compress/CompressHint";
 import { CompressSettings } from "@/components/compress/CompressSettings";
 import { CompressTotals } from "@/components/compress/CompressTotals";
 import { DrawerPage } from "@/components/drawer/DrawerPage";
@@ -100,7 +100,7 @@ export function Compress() {
     [displayFiles, search],
   );
   const selection = useListSelection(shown);
-  const { selected, setSelected, selectNone, orderedIds, selectedFiles } = selection;
+  const { selected, setSelected, orderedIds, selectedFiles } = selection;
   const jobs = usePageJobs("compress");
   const busy = useBusyIds("video");
   const mode = useSelectMode(selection, { busy });
@@ -171,19 +171,21 @@ export function Compress() {
       onStart={mode.start}
       onStop={mode.stop}
       onAll={() => mode.pick(orderedIds)}
-      onNone={selectNone}
       onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
       allDisabled={free.length === 0 || selected.size === free.length}
       onSmart={() => setSmartOpen(true)}
+      hint={
+        <CompressHint
+          settings={settings}
+          selectedFiles={selectedFiles}
+          onLeaveOut={(ids) =>
+            setSelected((prev) => new Set([...prev].filter((id) => !ids.has(id))))
+          }
+        />
+      }
       notice={
         <>
-          <CompressNotice
-            settings={settings}
-            selectedFiles={selectedFiles}
-            onLeaveOut={(ids) =>
-              setSelected((prev) => new Set([...prev].filter((id) => !ids.has(id))))
-            }
-          />
+          {settings.nothingToDo && <p>Video and audio are both set to copy</p>}
           <PageJobNotes jobs={jobs} />
         </>
       }

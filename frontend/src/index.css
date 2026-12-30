@@ -17,18 +17,17 @@
     @slot;
   }
 }
-/* The files' row (`LibraryBrowse`) while files are being selected in too little room for all of
-   it. `tucked` is the name box, unless it is in use; `tight` is narrower still. */
+/* The files' row (`LibraryBrowse`) on a page with an action, in too little room for all of it. `tucked` is the name box, unless it is in use; `tight` is narrower still. */
 @custom-variant tucked {
-  @container row (width < 56rem) {
-    .group\/row:has([data-selecting]) &:not(:focus-within, :has(input:not(:placeholder-shown))) {
+  @container row (width < 46rem) {
+    .group\/row:has([data-actions]) &:not(:focus-within, :has(input:not(:placeholder-shown))) {
       @slot;
     }
   }
 }
 @custom-variant tight {
-  @container row (width < 44rem) {
-    .group\/row:has([data-selecting]) & {
+  @container row (width < 36rem) {
+    .group\/row:has([data-actions]) & {
       @slot;
     }
   }

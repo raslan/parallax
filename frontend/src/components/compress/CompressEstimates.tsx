@@ -70,7 +70,7 @@ export function SelectionEstimate({ totals }: { totals: Totals }) {
   const label = estimateLabel(totals.estimated, totals.size);
   const Icon = label.tone === "grow" ? TrendingUp : label.tone === "shrink" ? TrendingDown : Minus;
   return (
-    <span className="flex items-center gap-2 text-sm">
+    <span className="flex items-center gap-2">
       <SelectionResultLead />
       <span className="tabular-nums">{formatSize(totals.estimated)}</span>
       <TapHint

@@ -1,8 +1,8 @@
 import type { CompressSettingsState } from "@/hooks/useCompressSettings";
 import type { VideoFile } from "@/types/file";
 
-/** What is worth knowing about the selection before compressing it, with a one-click fix. */
-export function CompressNotice({
+/** The picked files that have the chosen codec already, and a link that unselects them. */
+export function CompressHint({
   settings,
   selectedFiles,
   onLeaveOut,
@@ -11,8 +11,7 @@ export function CompressNotice({
   selectedFiles: VideoFile[];
   onLeaveOut: (ids: ReadonlySet<number>) => void;
 }) {
-  const { codec, codecs, copying, nothingToDo } = settings;
-  if (nothingToDo) return "Video and audio are both set to copy";
+  const { codec, codecs, copying } = settings;
   const already = copying ? [] : selectedFiles.filter((f) => f.codec_name?.toLowerCase() === codec);
   if (already.length === 0 || already.length === selectedFiles.length) return null;
   const one = already.length === 1;
