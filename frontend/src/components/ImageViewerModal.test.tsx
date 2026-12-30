@@ -11,6 +11,12 @@ vi.mock("@/hooks/useLiveClips", () => ({
   }),
 }));
 
+vi.mock("@/hooks/useFileDetails", () => ({
+  useFileDetails: (kind: string, id: number) => ({
+    data: { path: `${kind} ${id}`, tools: { ffprobe: { data: null, error: `${kind} ${id}` } } },
+  }),
+}));
+
 import { ImageViewerModal } from "./ImageViewerModal";
 
 const img = { id: 7, path: "/p/a.heic", filename: "a.heic", width: 10, height: 10, size: 1 };
@@ -55,5 +61,22 @@ describe("ImageViewerModal as a dialog", () => {
     unmount();
     expect(document.activeElement).toBe(opener);
     opener.remove();
+  });
+});
+
+describe("ImageViewerModal file details", () => {
+  it("opens and closes the details of a library image", () => {
+    render(<ImageViewerModal img={img} onClose={() => {}} />);
+    const button = screen.getByRole("button", { name: "File details" });
+    expect(screen.queryByRole("region", { name: "File details" })).toBeNull();
+    fireEvent.click(button);
+    expect(screen.getByText("image 7")).toBeTruthy();
+    fireEvent.click(button);
+    expect(screen.queryByRole("region", { name: "File details" })).toBeNull();
+  });
+
+  it("offers none for a file outside the library", () => {
+    render(<ImageViewerModal img={img} src="/x.jpg" onClose={() => {}} />);
+    expect(screen.queryByRole("button", { name: "File details" })).toBeNull();
   });
 });

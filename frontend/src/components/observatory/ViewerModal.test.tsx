@@ -28,6 +28,12 @@ const slide = vi.hoisted(() => ({ slideIn: vi.fn(), SLIDE_MS: 220 }));
 vi.mock("@/lib/slide", () => slide);
 vi.mock("@/hooks/observatory/useSubtitleTracks", () => ({ useSubtitleTracks: () => [] }));
 
+vi.mock("@/hooks/useFileDetails", () => ({
+  useFileDetails: (kind: string, id: number) => ({
+    data: { path: `${kind} ${id}`, tools: { ffprobe: { data: null, error: `${kind} ${id}` } } },
+  }),
+}));
+
 import { ViewerModal } from "./ViewerModal";
 import { useMediaFocus } from "@/hooks/observatory/useMediaFocus";
 
@@ -744,5 +750,60 @@ describe("ViewerModal", () => {
         expect(screen.queryByRole("button", { name: "Play" })).toBeNull();
       });
     });
+  });
+});
+
+describe("ViewerModal file details", () => {
+  const row = (id: number) =>
+    ({ id, kind: "image", library_id: 1, rel_path: "a.jpg", name: "a.jpg" }) as ObsEntry["row"];
+  const withRows = [
+    { ...mk("a.jpg", "image"), row: row(11) },
+    { ...mk("b.jpg", "image"), row: row(12) },
+    { ...mk("gone.jpg", "image"), row: row(13), missing: true },
+  ];
+  const show = (index: number, onClose = vi.fn(), feed = false) =>
+    render(
+      <ViewerModal
+        rootId={1}
+        entries={withRows}
+        index={index}
+        feed={feed}
+        onIndexChange={() => {}}
+        onClose={onClose}
+      />,
+    );
+
+  it("stays open and follows the file when you step", () => {
+    const view = show(0);
+    fireEvent.click(screen.getByRole("button", { name: "File details" }));
+    expect(screen.getByText("image 11")).toBeTruthy();
+    view.rerender(
+      <ViewerModal
+        rootId={1}
+        entries={withRows}
+        index={1}
+        onIndexChange={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(screen.getByText("image 12")).toBeTruthy();
+  });
+
+  it("a click inside it does not close the viewer", () => {
+    const onClose = vi.fn();
+    show(0, onClose);
+    fireEvent.click(screen.getByRole("button", { name: "File details" }));
+    const text = screen.getByText("image 11");
+    fireEvent.mouseDown(text);
+    fireEvent.click(text);
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("is offered in Feed, and not for a file that is gone", () => {
+    const view = show(0, vi.fn(), true);
+    expect(screen.getByRole("button", { name: "File details" })).toBeTruthy();
+    view.unmount();
+    show(2);
+    expect(screen.queryByRole("button", { name: "File details" })).toBeNull();
   });
 });

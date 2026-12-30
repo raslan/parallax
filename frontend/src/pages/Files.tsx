@@ -119,6 +119,7 @@ export function Files() {
 
       {playing && (
         <VideoPlayerModal
+          catalogue="video"
           file={playing}
           streamUrl={api.streamUrl(playing.id)}
           subtitleTracksUrl={api.subtitleTracksUrl(playing.id)}

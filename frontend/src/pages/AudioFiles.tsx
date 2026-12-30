@@ -127,6 +127,7 @@ export function AudioFiles() {
 
       {playing && (
         <VideoPlayerModal
+          catalogue="audio"
           file={playing}
           streamUrl={audioFilesApi.streamUrl(playing.id)}
           isAudio

@@ -16,6 +16,7 @@ export function FeedChrome({
   titleId,
   folder,
   live,
+  details,
   onToggleFavorite,
   onFeedChange,
   onClose,
@@ -24,6 +25,7 @@ export function FeedChrome({
   titleId: string;
   folder: { label: string; onOpen: () => void } | null;
   live: ReactNode;
+  details: ReactNode;
   onToggleFavorite?: (entry: ObsEntry) => void;
   onFeedChange?: (on: boolean) => void;
   onClose: () => void;
@@ -57,6 +59,7 @@ export function FeedChrome({
       </div>
       <div className="pointer-events-auto absolute right-3 top-1/2 flex -translate-y-1/2 flex-col items-center gap-3 drop-shadow-md">
         {live}
+        {details}
         {onToggleFavorite && (
           <FavoriteStar
             favorite={entry.favorite}

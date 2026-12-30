@@ -11,6 +11,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { usePlayerKeys } from "@/hooks/usePlayerKeys";
 import { seekWithArrows } from "@/lib/arrowSeek";
+import { FileDetailsButton, FileDetailsPanel } from "@/components/FileDetails";
 import { FeedChrome } from "@/components/observatory/FeedChrome";
 import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/LivePhoto";
 import { PausedPlayButton } from "@/components/observatory/PausedPlayButton";
@@ -31,10 +32,11 @@ const CLOSE_MS = 180;
 // The player owns these keys and drags (seek, volume); the viewer must not also navigate.
 // `[data-ob-player]` wraps the video player: Video.js 10's skin carries no `.video-js` class.
 const OWN_KEYS = "input, [role='slider'], video, [data-ob-player]";
-const OWN_TOUCH = "[role='slider'], input, [data-ob-player]";
+const OWN_TOUCH = "[role='slider'], input, [data-ob-player], [data-file-details]";
 // On a touch screen the video fills the width, so a swipe across it must navigate: only the
 // player's own control surfaces (`[data-interactive]` is its control bar) keep their drags.
-const OWN_TOUCH_COARSE = "[role='slider'], [role^='menu'], input, [data-interactive]";
+const OWN_TOUCH_COARSE =
+  "[role='slider'], [role^='menu'], input, [data-interactive], [data-file-details]";
 const CONTROLS = "button, a, input, [role='slider'], [data-ob-player]";
 /** A press that moved this far is a drag or swipe, not a click. */
 const STILL_PX = 8;
@@ -146,6 +148,11 @@ function ViewerBody({
   const playing = clip !== null && livePlaying === entry.relPath;
   const setPlaying = useCallback((on: boolean) => setLivePlaying(on ? latest.current : null), []);
   const liveToggle = clip && <LiveToggle playing={playing} onToggle={() => setPlaying(!playing)} />;
+  const [showDetails, setShowDetails] = useState(false);
+  const row = entry.missing ? null : (entry.row ?? null);
+  const detailsButton = row && (
+    <FileDetailsButton open={showDetails} onToggle={() => setShowDetails(!showDetails)} />
+  );
   const [zoomedFor, setZoomedFor] = useState<string | null>(null);
   const zoomed = zoomedFor === entry.relPath;
   const onZoomedChange = useCallback((on: boolean) => setZoomedFor(on ? latest.current : null), []);
@@ -211,7 +218,7 @@ function ViewerBody({
     const onMedia = [...media].some((m) => m.contains(target));
     const onControl = target.closest(CONTROLS) !== null;
     // Feed is edge to edge: there is no backdrop (the X, Escape and the folder close it).
-    if (feed || onMedia || onControl || target.closest("[data-ob-overlay]")) {
+    if (feed || onMedia || onControl || target.closest("[data-ob-overlay], [data-file-details]")) {
       const onStage = target.closest("[data-ob-stage]") !== null && !onControl;
       if (overlay.touch && onStage && !held.current) overlay.show(!overlay.shown);
       return;
@@ -319,103 +326,115 @@ function ViewerBody({
             entry={entry}
             titleId={titleId}
             live={liveToggle}
+            details={detailsButton}
             onToggleFavorite={onToggleFavorite}
             onFeedChange={onFeedChange}
             onClose={close}
           />
         )}
 
-        <div
-          data-ob-stage
-          // With a mouse the arrows sit beside the media; on touch they lie over it. Feed takes
-          // every touch itself (it pages on a vertical swipe) and fills the screen, as does a photo,
-          // which zooms by pinch. That also turns off the browser's own pinch-zoom here.
-          className={cn(
-            "relative flex min-h-0 flex-1 items-center justify-center",
-            feed || entry.kind === "image" ? "touch-none" : "touch-pan-y",
-            !overlay.touch && !feed && "px-14",
-          )}
-        >
-          {!feed && (
-            <button
-              type="button"
-              aria-label="Previous"
-              data-ob-step
-              disabled={index === 0}
-              onClick={() => step(index - 1)}
-              className={`${arrow} left-3`}
-            >
-              <ChevronLeft className="h-5 w-5" />
-            </button>
-          )}
+        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
           <div
-            ref={panel}
-            className={
-              entry.kind === "video" && !feed
-                ? cn("w-full", !overlay.touch && "max-w-5xl")
-                : // A definite height: a content-sized wrapper makes the photo's max-height
-                  // resolve to none, so a tall photo overflowed above the title bar. Relative, so
-                  // Feed's video and its spinner can fill it.
-                  "relative flex h-full w-full items-center justify-center"
-            }
+            data-ob-stage
+            // With a mouse the arrows sit beside the media; on touch they lie over it. Feed takes
+            // every touch itself (it pages on a vertical swipe) and fills the screen, as does a photo,
+            // which zooms by pinch. That also turns off the browser's own pinch-zoom here.
+            className={cn(
+              "relative flex min-h-0 min-w-0 flex-1 items-center justify-center",
+              feed || entry.kind === "image" ? "touch-none" : "touch-pan-y",
+              !overlay.touch && !feed && "px-14",
+            )}
           >
-            {entry.kind === "video" ? (
-              <ViewerVideo
-                key={entry.relPath}
-                entry={entry}
-                rootId={rootId}
-                tapControls={overlay.tapControls}
-                fill={feed}
-                wheel={!feed}
-                onZoomedChange={onZoomedChange}
-              />
-            ) : (
-              <ZoomStage key={entry.relPath} wheel={!feed} onZoomedChange={onZoomedChange}>
-                {clip ? (
-                  <LivePhoto
-                    src={fileUrl(entry.relPath, rootId)}
-                    clipSrc={fileUrl(clip, rootId)}
-                    alt={entry.name}
-                    playing={playing}
-                    zoomed={zoomed}
-                    onPlayingChange={setPlaying}
-                  />
-                ) : (
-                  <img
-                    src={fileUrl(entry.relPath, rootId)}
-                    alt={entry.name}
-                    decoding="async"
-                    className="pointer-events-auto! max-h-full max-w-full object-contain"
-                  />
-                )}
-              </ZoomStage>
+            {!feed && (
+              <button
+                type="button"
+                aria-label="Previous"
+                data-ob-step
+                disabled={index === 0}
+                onClick={() => step(index - 1)}
+                className={`${arrow} left-3`}
+              >
+                <ChevronLeft className="h-5 w-5" />
+              </button>
+            )}
+            <div
+              ref={panel}
+              className={
+                entry.kind === "video" && !feed
+                  ? cn("w-full", !overlay.touch && "max-w-5xl")
+                  : // A definite height: a content-sized wrapper makes the photo's max-height
+                    // resolve to none, so a tall photo overflowed above the title bar. Relative, so
+                    // Feed's video and its spinner can fill it.
+                    "relative flex h-full w-full items-center justify-center"
+              }
+            >
+              {entry.kind === "video" ? (
+                <ViewerVideo
+                  key={entry.relPath}
+                  entry={entry}
+                  rootId={rootId}
+                  tapControls={overlay.tapControls}
+                  fill={feed}
+                  wheel={!feed}
+                  onZoomedChange={onZoomedChange}
+                />
+              ) : (
+                <ZoomStage key={entry.relPath} wheel={!feed} onZoomedChange={onZoomedChange}>
+                  {clip ? (
+                    <LivePhoto
+                      src={fileUrl(entry.relPath, rootId)}
+                      clipSrc={fileUrl(clip, rootId)}
+                      alt={entry.name}
+                      playing={playing}
+                      zoomed={zoomed}
+                      onPlayingChange={setPlaying}
+                    />
+                  ) : (
+                    <img
+                      src={fileUrl(entry.relPath, rootId)}
+                      alt={entry.name}
+                      decoding="async"
+                      className="pointer-events-auto! max-h-full max-w-full object-contain"
+                    />
+                  )}
+                </ZoomStage>
+              )}
+            </div>
+            {!feed && (
+              <button
+                type="button"
+                aria-label="Next"
+                data-ob-step
+                disabled={index === entries.length - 1}
+                onClick={() => step(index + 1)}
+                className={`${arrow} right-3`}
+              >
+                <ChevronRight className="h-5 w-5" />
+              </button>
+            )}
+            {feed && (
+              <>
+                <FeedChrome
+                  entry={entry}
+                  titleId={titleId}
+                  folder={getFolder?.(index) ?? null}
+                  live={liveToggle}
+                  details={detailsButton}
+                  onToggleFavorite={onToggleFavorite}
+                  onFeedChange={onFeedChange}
+                  onClose={close}
+                />
+                <PausedPlayButton root={panel} />
+              </>
             )}
           </div>
-          {!feed && (
-            <button
-              type="button"
-              aria-label="Next"
-              data-ob-step
-              disabled={index === entries.length - 1}
-              onClick={() => step(index + 1)}
-              className={`${arrow} right-3`}
-            >
-              <ChevronRight className="h-5 w-5" />
-            </button>
-          )}
-          {feed && (
-            <>
-              <FeedChrome
-                entry={entry}
-                titleId={titleId}
-                folder={getFolder?.(index) ?? null}
-                live={liveToggle}
-                onToggleFavorite={onToggleFavorite}
-                onFeedChange={onFeedChange}
-                onClose={close}
-              />
-              <PausedPlayButton root={panel} />
-            </>
+
+          {row && showDetails && (
+            <FileDetailsPanel
+              kind={row.kind}
+              id={row.id}
+              className="mx-2 h-1/2 shrink-0 md:mb-2 md:h-auto md:w-88"
+            />
           )}
         </div>
 

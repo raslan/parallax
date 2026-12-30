@@ -1,5 +1,6 @@
 import { Copy, Play } from "lucide-react";
 import { toast } from "sonner";
+import { copyText } from "@/lib/copyText";
 import type { RowAction } from "@/components/RowMenu";
 
 export function buildRowActions({
@@ -18,8 +19,7 @@ export function buildRowActions({
       label: "Copy path",
       icon: Copy,
       onSelect: () => {
-        navigator.clipboard
-          .writeText(path)
+        copyText(path)
           .then(() => toast.success("Path copied"))
           .catch(() => toast.error("Couldn't copy the path"));
       },

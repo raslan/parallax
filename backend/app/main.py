@@ -21,6 +21,7 @@ from app.api.catalogue import router as catalogue_router
 from app.api.compress import router as compress_router
 from app.api.credits import router as credits_router
 from app.api.downloads import router as downloads_router
+from app.api.file_details import router as file_details_router
 from app.api.files import router as files_router
 from app.api.folder_ops import folder_op_error_handler
 from app.api.folder_ops import router as folder_ops_router
@@ -401,6 +402,10 @@ _OPENAPI_TAGS = [
         "description": "Video libraries: add, scan, remove, plus duplicate and cleanup helpers.",
     },
     {
+        "name": "file-details",
+        "description": "Everything the media tools can read from one video, image or audio file.",
+    },
+    {
         "name": "library-folders",
         "description": "Folders added once and shared by the video, image and audio libraries.",
     },
@@ -527,6 +532,7 @@ app.include_router(audio_libraries_router, prefix="/api")
 app.include_router(files_router, prefix="/api")
 app.include_router(audio_files_router, prefix="/api")
 app.include_router(jobs_router, prefix="/api")
+app.include_router(file_details_router, prefix="/api")
 app.include_router(settings_router, prefix="/api")
 app.include_router(maintenance_router, prefix="/api")
 app.include_router(originals_router, prefix="/api")

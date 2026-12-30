@@ -328,6 +328,7 @@ export function MergeTab() {
     <div ref={pageRef} className="flex flex-col gap-6">
       {playingFile && (
         <VideoPlayerModal
+          catalogue="video"
           file={playingFile}
           streamUrl={api.streamUrl(playingFile.id)}
           subtitleTracksUrl={api.subtitleTracksUrl(playingFile.id)}

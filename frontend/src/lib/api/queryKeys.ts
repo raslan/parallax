@@ -36,6 +36,8 @@ export const qk = {
   catalogueHeavy: (folderId: number, kind: CatalogueKind, fields: string[], scope = "") =>
     ["catalogue", "heavy", folderId, kind, fields.join(","), scope] as const,
 
+  fileDetails: (kind: CatalogueKind, id: number) => ["file-details", kind, id] as const,
+
   libraries: () => ["libraries"] as const,
 
   imageLibraries: () => ["image-libraries"] as const,

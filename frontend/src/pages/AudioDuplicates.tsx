@@ -438,6 +438,7 @@ export function AudioDuplicates() {
 
       {playingFile && (
         <VideoPlayerModal
+          catalogue="audio"
           file={playingFile}
           streamUrl={audioFilesApi.streamUrl(playingFile.id)}
           isAudio

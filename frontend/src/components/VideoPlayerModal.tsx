@@ -12,6 +12,9 @@ import type { SubtitleTrack } from "@/types/subtitle";
 import { formatSize, formatDuration, formatBitrate } from "@/lib/format";
 import { ProgressBar } from "@/components/ProgressBar";
 import { TapHint } from "@/components/TapHint";
+import { FileDetailsButton, FileDetailsPanel } from "@/components/FileDetails";
+import { cn } from "@/lib/utils";
+import type { CatalogueKind } from "@/types/catalogue";
 
 // Video.js and its skin CSS load on first open so they stay out of the main bundle.
 const VideoJsPlayer = lazy(() => import("./VideoJsPlayer"));
@@ -31,11 +34,27 @@ interface PlayableFile {
   bitrate?: number | null;
 }
 
+/** What the player already knows about the file, on one line under the picture. */
+function FileFacts({ file }: { file: PlayableFile }) {
+  const bitrate = file.video_bitrate ?? file.bitrate;
+  return (
+    <p className="text-white/50 text-xs text-center shrink-0 wrap-anywhere">
+      {file.size ? formatSize(file.size) : ""}
+      {file.duration ? ` · ${formatDuration(file.duration)}` : ""}
+      {file.codec_name ? ` · ${file.codec_name.toUpperCase()}` : ""}
+      {bitrate ? ` · ${formatBitrate(bitrate)}` : ""}
+      {" · "}
+      {file.path}
+    </p>
+  );
+}
+
 export function VideoPlayerModal({
   file,
   streamUrl,
   subtitleTracksUrl,
   isAudio,
+  catalogue,
   prepareFn = streamApi.prepare,
   statusFn = streamApi.status,
   onClose,
@@ -44,6 +63,8 @@ export function VideoPlayerModal({
   streamUrl: string;
   subtitleTracksUrl?: string;
   isAudio?: boolean;
+  /** Which catalogue `file.id` belongs to; left out for a file that is in none. */
+  catalogue?: CatalogueKind;
   prepareFn?: (path: string) => Promise<StreamPrepareStatus>;
   /** Poll the prep started by `prepareFn`; pass both or neither. */
   statusFn?: (path: string) => Promise<StreamPrepareStatus>;
@@ -51,7 +72,7 @@ export function VideoPlayerModal({
 }) {
   const [tracks, setTracks] = useState<SubtitleTrack[]>([]);
   const [tracksReady, setTracksReady] = useState(false);
-  const bitrate = file.video_bitrate ?? file.bitrate;
+  const [showDetails, setShowDetails] = useState(false);
 
   // Some source files carry an audio codec (AC3/DTS/TrueHD 5.1 etc.) the
   // browser can't decode natively — video plays, audio is silent. The backend
@@ -124,7 +145,16 @@ export function VideoPlayerModal({
       {/* A click here is the mouse's Escape, so it is hidden from assistive tech. */}
       <div aria-hidden className="fixed inset-0 bg-black/85" onClick={onClose} />
       <div
-        className={`relative z-10 w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4 ${isAudio ? "max-w-lg" : "max-w-5xl"}`}
+        className={cn(
+          "relative z-10 w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4",
+          isAudio
+            ? showDetails
+              ? "max-w-4xl"
+              : "max-w-lg"
+            : showDetails
+              ? "max-w-7xl"
+              : "max-w-5xl",
+        )}
       >
         <div className="flex items-center justify-between shrink-0">
           <TapHint content={file.path}>
@@ -136,67 +166,77 @@ export function VideoPlayerModal({
               {file.filename}
             </p>
           </TapHint>
-          <button
-            onClick={onClose}
-            aria-label="Close player"
-            className="touch-target text-white/70 hover:text-white transition-colors shrink-0"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
-        <div ref={stage} data-media-player className="min-h-0 flex-1">
-          {(prepStatus === "checking" || prepStatus === "running") && (
-            <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
-              <Loader2 className="h-6 w-6 animate-spin text-white/70" />
-              <p className="text-white/80 text-sm max-w-sm">
-                This file's audio isn't supported by your browser — converting it for playback…
-              </p>
-              {prepStatus === "running" && (
-                <ProgressBar
-                  value={Math.max(2, prepProgress)}
-                  label="Converting audio for playback"
-                  className="w-48 h-1 bg-white/15"
-                  barClassName="bg-white/70"
-                />
-              )}
-            </div>
-          )}
-          {prepStatus === "error" && (
-            <TapHint content={prepError}>
-              <p className="text-white/60 text-xs text-center py-4" title={prepError ?? undefined}>
-                Couldn't convert this file's audio — playing original (audio may be silent).
-              </p>
-            </TapHint>
-          )}
-          {(prepStatus === "ready" || prepStatus === "error") && tracksReady && (
-            <Suspense
-              fallback={
-                <div className="flex justify-center py-24">
-                  <Loader2 className="h-6 w-6 animate-spin text-white/70" />
-                </div>
-              }
+          <div className="flex shrink-0 items-center gap-3">
+            {catalogue && (
+              <FileDetailsButton open={showDetails} onToggle={() => setShowDetails(!showDetails)} />
+            )}
+            <button
+              onClick={onClose}
+              aria-label="Close player"
+              className="touch-target text-white/70 hover:text-white transition-colors shrink-0"
             >
-              {isAudio ? (
-                <VideoJsAudioPlayer key={file.id} streamUrl={streamUrl} />
-              ) : (
-                <VideoJsPlayer
-                  key={file.id}
-                  streamUrl={streamUrl}
-                  hlsUrl={hlsUrl}
-                  tracks={tracks}
-                />
-              )}
-            </Suspense>
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
+          <div ref={stage} data-media-player className="min-h-0 min-w-0 flex-1">
+            {(prepStatus === "checking" || prepStatus === "running") && (
+              <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
+                <Loader2 className="h-6 w-6 animate-spin text-white/70" />
+                <p className="text-white/80 text-sm max-w-sm">
+                  This file's audio isn't supported by your browser — converting it for playback…
+                </p>
+                {prepStatus === "running" && (
+                  <ProgressBar
+                    value={Math.max(2, prepProgress)}
+                    label="Converting audio for playback"
+                    className="w-48 h-1 bg-white/15"
+                    barClassName="bg-white/70"
+                  />
+                )}
+              </div>
+            )}
+            {prepStatus === "error" && (
+              <TapHint content={prepError}>
+                <p
+                  className="text-white/60 text-xs text-center py-4"
+                  title={prepError ?? undefined}
+                >
+                  Couldn't convert this file's audio — playing original (audio may be silent).
+                </p>
+              </TapHint>
+            )}
+            {(prepStatus === "ready" || prepStatus === "error") && tracksReady && (
+              <Suspense
+                fallback={
+                  <div className="flex justify-center py-24">
+                    <Loader2 className="h-6 w-6 animate-spin text-white/70" />
+                  </div>
+                }
+              >
+                {isAudio ? (
+                  <VideoJsAudioPlayer key={file.id} streamUrl={streamUrl} />
+                ) : (
+                  <VideoJsPlayer
+                    key={file.id}
+                    streamUrl={streamUrl}
+                    hlsUrl={hlsUrl}
+                    tracks={tracks}
+                  />
+                )}
+              </Suspense>
+            )}
+          </div>
+          {catalogue && showDetails && (
+            <FileDetailsPanel
+              kind={catalogue}
+              id={file.id}
+              className="max-h-[45dvh] md:max-h-[80dvh] md:w-88"
+            />
           )}
         </div>
-        <p className="text-white/50 text-xs text-center shrink-0 wrap-anywhere">
-          {file.size ? formatSize(file.size) : ""}
-          {file.duration ? ` · ${formatDuration(file.duration)}` : ""}
-          {file.codec_name ? ` · ${file.codec_name.toUpperCase()}` : ""}
-          {bitrate ? ` · ${formatBitrate(bitrate)}` : ""}
-          {" · "}
-          {file.path}
-        </p>
+        <FileFacts file={file} />
       </div>
     </div>
   );

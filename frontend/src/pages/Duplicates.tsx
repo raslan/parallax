@@ -518,6 +518,7 @@ export function Duplicates() {
 
       {playingFile && (
         <VideoPlayerModal
+          catalogue="video"
           file={playingFile}
           streamUrl={api.streamUrl(playingFile.id)}
           subtitleTracksUrl={api.subtitleTracksUrl(playingFile.id)}

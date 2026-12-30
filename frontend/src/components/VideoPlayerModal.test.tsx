@@ -8,6 +8,12 @@ vi.mock("@/lib/api", () => ({
 vi.mock("./VideoJsPlayer", () => ({ default: () => <div data-testid="player" /> }));
 vi.mock("./VideoJsAudioPlayer", () => ({ default: () => <div data-testid="audio-player" /> }));
 
+vi.mock("@/hooks/useFileDetails", () => ({
+  useFileDetails: (kind: string, id: number) => ({
+    data: { path: `${kind} ${id}`, tools: { ffprobe: { data: null, error: `${kind} ${id}` } } },
+  }),
+}));
+
 import { streamApi } from "@/lib/api";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import type { StreamPrepareStatus } from "@/types/stream";
@@ -101,5 +107,26 @@ describe("VideoPlayerModal as a dialog", () => {
     expect(video.currentTime).toBe(25);
     fireEvent.keyDown(video, { key: "ArrowLeft" });
     expect(video.currentTime).toBe(20);
+  });
+});
+
+describe("VideoPlayerModal file details", () => {
+  it("reads the details of a catalogue file", () => {
+    render(
+      <VideoPlayerModal
+        file={{ ...file, id: 4 }}
+        catalogue="audio"
+        isAudio
+        streamUrl="/x"
+        onClose={() => {}}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "File details" }));
+    expect(screen.getByText("audio 4")).toBeTruthy();
+  });
+
+  it("offers none for a file that is in no catalogue", () => {
+    render(<VideoPlayerModal file={file} streamUrl="/x" onClose={() => {}} />);
+    expect(screen.queryByRole("button", { name: "File details" })).toBeNull();
   });
 });

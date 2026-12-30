@@ -256,6 +256,7 @@ export function AudioCompress() {
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {playing && (
         <VideoPlayerModal
+          catalogue="audio"
           file={playing}
           streamUrl={audioFilesApi.streamUrl(playing.id)}
           isAudio

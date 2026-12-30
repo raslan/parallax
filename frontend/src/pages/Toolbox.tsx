@@ -190,6 +190,7 @@ export function Toolbox() {
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
       {playingFile && (
         <VideoPlayerModal
+          catalogue="video"
           file={playingFile}
           streamUrl={api.streamUrl(playingFile.id)}
           subtitleTracksUrl={api.subtitleTracksUrl(playingFile.id)}

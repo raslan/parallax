@@ -10,6 +10,7 @@ export function ViewerTitleBar({
   entry,
   titleId,
   live,
+  details,
   onToggleFavorite,
   onFeedChange,
   onClose,
@@ -17,6 +18,7 @@ export function ViewerTitleBar({
   entry: ObsEntry;
   titleId: string;
   live: ReactNode;
+  details: ReactNode;
   onToggleFavorite?: (entry: ObsEntry) => void;
   onFeedChange?: (on: boolean) => void;
   onClose: () => void;
@@ -34,6 +36,7 @@ export function ViewerTitleBar({
       </TapHint>
       <div className="flex shrink-0 items-center gap-3">
         {live}
+        {details}
         {onToggleFavorite && (
           <FavoriteStar
             favorite={entry.favorite}
