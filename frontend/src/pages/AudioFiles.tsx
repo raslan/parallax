@@ -12,7 +12,7 @@ import { useDeleteAudioFiles } from "@/hooks/useDeleteAudioFiles";
 import { useFolderOps } from "@/hooks/useFolderOps";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
 import { useShellSort } from "@/hooks/useSort";
@@ -26,17 +26,16 @@ import { sumSizeOf } from "@/lib/format";
 import type { AudioFile } from "@/types/audio";
 
 export function AudioFiles() {
-  const sort = useShellSort(AUDIO_SORTS);
+  const sort = useShellSort("audio", AUDIO_SORTS);
   const { sortKey, sortDir } = sort;
-  const [search, setSearch] = useState("");
   // Folders only: audio files have no thumbnails, so they are always a list.
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
   const [playing, setPlaying] = useState<AudioFile | null>(null);
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(audioFields);
+  const { builder, search, setSearch } = useShellPlace("audio", audioFields);
   const { evaluate } = builder;
-  const { shell, libraryId, files } = useShellAudioFiles("audio-files");
+  const { shell, libraryId, files } = useShellAudioFiles();
   const items = useMemo(
     () =>
       sortByValue(

@@ -4,6 +4,7 @@ import { ParallaxLogo } from "@/components/ParallaxLogo";
 import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
 import { Separator } from "@/components/ui/separator";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
+import { usePlaceLink } from "@/hooks/usePlaceLink";
 import { SECTIONS, useSectionNav } from "./nav-config";
 import { JobsMenu } from "./JobsMenu";
 import { SlidingTabs } from "./SlidingTabs";
@@ -32,6 +33,8 @@ export function Header({
 }: { onOpenPalette?: () => void; onOpenSettings?: () => void } = {}) {
   const { activeTab } = useSectionNav();
   const desktop = useIsDesktop();
+  const placeLink = usePlaceLink();
+  const tabs = SECTION_TABS.map((t) => ({ ...t, to: placeLink(t.to) }));
   const onSettingsPage = useLocation().pathname === "/settings";
   return (
     <header className="app-header flex shrink-0 items-center gap-3 border-b bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))]">
@@ -47,7 +50,7 @@ export function Header({
         className="mx-1 hidden h-6 bg-[hsl(var(--sidebar-border))] md:block"
       />
 
-      <SlidingTabs tabs={SECTION_TABS} activeId={activeTab} label="Sections" iconOnlyBelowLg />
+      <SlidingTabs tabs={tabs} activeId={activeTab} label="Sections" iconOnlyBelowLg />
 
       <div className="ml-auto flex items-center gap-1">
         {onOpenPalette && (

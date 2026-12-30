@@ -96,8 +96,14 @@ export function evaluateClauses<T>(
   return result;
 }
 
-export function useQueryBuilder<T>(registry: FieldDef<T>[]) {
-  const [clauses, setClauses] = useState<Clause[]>([]);
+/** `state` holds the clauses outside this hook, for pages that share them. */
+export function useQueryBuilder<T>(
+  registry: FieldDef<T>[],
+  state?: { clauses: Clause[]; setClauses: (update: (prev: Clause[]) => Clause[]) => void },
+) {
+  const own = useState<Clause[]>([]);
+  const clauses = state?.clauses ?? own[0];
+  const setClauses = state?.setClauses ?? own[1];
 
   const fieldsByKey = useMemo(
     () => Object.fromEntries(registry.map((f) => [f.key, f])) as Record<string, FieldDef<T>>,
@@ -121,16 +127,19 @@ export function useQueryBuilder<T>(registry: FieldDef<T>[]) {
       ]);
       return id;
     },
-    [fieldsByKey],
+    [fieldsByKey, setClauses],
   );
 
-  const removeClause = useCallback((id: string) => {
-    setClauses((prev) => prev.filter((c) => c.id !== id));
-  }, []);
+  const removeClause = useCallback(
+    (id: string) => setClauses((prev) => prev.filter((c) => c.id !== id)),
+    [setClauses],
+  );
 
-  const updateClause = useCallback((id: string, patch: Partial<Clause>) => {
-    setClauses((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)));
-  }, []);
+  const updateClause = useCallback(
+    (id: string, patch: Partial<Clause>) =>
+      setClauses((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c))),
+    [setClauses],
+  );
 
   const evaluate = useCallback(
     (row: T, scoreMaps: Record<string, Map<number, number>> = {}) =>

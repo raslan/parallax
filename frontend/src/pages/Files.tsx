@@ -12,7 +12,7 @@ import { useDeleteVideoFiles } from "@/hooks/useDeleteVideoFiles";
 import { useFolderOps } from "@/hooks/useFolderOps";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
 import { useShellSort } from "@/hooks/useSort";
@@ -24,15 +24,13 @@ import { videoFields } from "@/lib/videoFields";
 import type { VideoFile } from "@/types/file";
 
 export function Files() {
-  const sort = useShellSort(VIDEO_SORTS);
+  const sort = useShellSort("video", VIDEO_SORTS);
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
-  const [search, setSearch] = useState("");
   const [playing, setPlaying] = useState<VideoFile | null>(null);
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(videoFields);
+  const { builder, search, setSearch } = useShellPlace("video", videoFields);
   const { shell, view, items, loading, videoLibraryId } = useVideoFiles(
-    "video-files",
     search,
     sort.sortKey,
     sort.sortDir,

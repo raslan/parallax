@@ -21,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { useBulkJob } from "@/hooks/useBulkJob";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
 import { useShellAudioFiles } from "@/hooks/useShellFiles";
@@ -50,9 +50,9 @@ const AUDIO_FIX_DEFAULTS: AudioFixValues = {
 export function AudioToolbox() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(audioFields);
+  const { builder, search, setSearch } = useShellPlace("audio", audioFields);
   const { evaluate } = builder;
-  const { shell, libraryId, files } = useShellAudioFiles("audio-toolbox");
+  const { shell, libraryId, files } = useShellAudioFiles();
 
   const [activeFixes, setActiveFixes] = useState<Set<AudioFixKey>>(() => new Set());
   const [fixValues, setFixValues] = useState<AudioFixValues>(AUDIO_FIX_DEFAULTS);
@@ -66,10 +66,9 @@ export function AudioToolbox() {
       return next;
     });
 
-  const sort = useShellSort(AUDIO_SORTS);
+  const sort = useShellSort("audio", AUDIO_SORTS);
   const { sortKey, sortDir } = sort;
   const [playing, setPlaying] = useState<AudioFile | null>(null);
-  const [search, setSearch] = useState("");
   // Folders only: audio files have no thumbnails, so they are always a list.
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);

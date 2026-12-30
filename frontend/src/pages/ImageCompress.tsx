@@ -124,17 +124,14 @@ export function ImageCompress() {
 
   const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
     useSelection<number>();
-  const sort = useShellSort(SORTS);
+  const sort = useShellSort("image", SORTS);
   const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<ImageFile | null>(null);
   const [scroller, pageRef] = useScrollParent();
-  const { shell, view, files, matching, libraryId, builder, error, scanBar } = useImageBrowse(
-    "image-compress",
-    search,
-  );
+  const { shell, view, files, matching, libraryId, builder, error, search, setSearch, scanBar } =
+    useImageBrowse();
   useLiveCatalogue("image", libraryId);
 
   const { data: resolutions = [] } = useQuery({

@@ -696,11 +696,12 @@ describe("ImageCompress", () => {
     renderPage();
     await screen.findByText("a.jpg");
     const before = JSON.stringify({ ...localStorage });
+    const visit = JSON.stringify({ ...sessionStorage });
     openSettings();
     fireEvent.click(screen.getByRole("button", { name: "JPEG" }));
     fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
     fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
     expect(JSON.stringify({ ...localStorage })).toBe(before);
-    expect(JSON.stringify({ ...sessionStorage })).toBe("{}");
+    expect(JSON.stringify({ ...sessionStorage })).toBe(visit);
   });
 });

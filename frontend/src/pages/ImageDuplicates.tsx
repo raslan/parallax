@@ -163,7 +163,6 @@ function ClusterCard({
 export function ImageDuplicates() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<ImageFile | null>(null);
   const [criteria, setCriteria] = useState<DuplicateCriteria>(() =>
     loadCriteria(localStorage, CRITERIA_KEY, imageDefaultCriteria),
@@ -175,11 +174,8 @@ export function ImageDuplicates() {
   // The extraction and a delete write image rows, and the live stream reports those a tick
   // or two later. They are not changes from outside, so the stream is ignored until then.
   const quietUntil = useRef(0);
-  const { shell, browse, view, matching, libraryId, builder, error, scanBar } = useImageBrowse(
-    "image-duplicates",
-    search,
-    DUPLICATE_HEAVY,
-  );
+  const { shell, browse, view, matching, libraryId, builder, error, search, setSearch, scanBar } =
+    useImageBrowse(DUPLICATE_HEAVY);
 
   // A file still queued or failed has no fingerprint to compare.
   const files = useMemo(() => (matching ?? []).filter((f) => f.status === "scanned"), [matching]);

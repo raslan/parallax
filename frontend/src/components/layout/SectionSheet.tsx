@@ -11,6 +11,7 @@ import {
   type SectionId,
 } from "./nav-config";
 import { NavGroupHeading } from "./NavGroupHeading";
+import { usePlaceLink } from "@/hooks/usePlaceLink";
 import { cn } from "@/lib/utils";
 import { SettingsLinks } from "./SettingsLinks";
 
@@ -39,6 +40,7 @@ export function SectionSheet({
 }) {
   const { hasVideoLibraries, hasImageLibraries, hasAudioLibraries } = useSectionNav();
   const onSettingsPage = useLocation().pathname === "/settings";
+  const placeLink = usePlaceLink();
   const settings = sectionId === "settings";
   const section = sectionId ? SECTIONS.find((s) => s.id === sectionId) : null;
   const items =
@@ -65,7 +67,7 @@ export function SectionSheet({
               {run.map((item) => (
                 <NavLink
                   key={item.to}
-                  to={item.to}
+                  to={placeLink(item.to)}
                   onClick={close}
                   className={({ isActive }) => rowClass(isActive)}
                 >

@@ -13,7 +13,7 @@ import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
 import { videoSortValue } from "@/lib/videoRows";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useBulkJob } from "@/hooks/useBulkJob";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
@@ -48,9 +48,9 @@ const FIX_DEFAULTS: FixValues = {
 export function Toolbox() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(videoFields);
+  const { builder, search, setSearch } = useShellPlace("video", videoFields);
   const { evaluate } = builder;
-  const { shell, libraryId, files } = useShellVideoFiles("toolbox");
+  const { shell, libraryId, files } = useShellVideoFiles();
 
   const [activeFixes, setActiveFixes] = useState<Set<FixKey>>(() => new Set());
   const [fixValues, setFixValues] = useState<FixValues>(FIX_DEFAULTS);
@@ -67,11 +67,9 @@ export function Toolbox() {
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const sort = useShellSort(VIDEO_SORTS);
+  const sort = useShellSort("video", VIDEO_SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
-
-  const [search, setSearch] = useState("");
 
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("video", libraryId);

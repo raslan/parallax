@@ -18,7 +18,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDeleteAudioFiles } from "@/hooks/useDeleteAudioFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { useShellAudioFiles } from "@/hooks/useShellFiles";
@@ -155,7 +155,7 @@ function GroupCard({
 export function AudioDuplicates() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(audioFields);
+  const { builder, search, setSearch } = useShellPlace("audio", audioFields);
   const { evaluate } = builder;
   const {
     shell,
@@ -163,8 +163,7 @@ export function AudioDuplicates() {
     libraryId: selectedId,
     files: scoped,
     heavyQ,
-  } = useShellAudioFiles("audio-duplicates", DUPLICATE_HEAVY);
-  const [search, setSearch] = useState("");
+  } = useShellAudioFiles(DUPLICATE_HEAVY);
   const [playingFile, setPlayingFile] = useState<AudioFile | null>(null);
   const [criteria, setCriteria] = useState<AudioDuplicateCriteria>(loadAudioCriteria);
   const [resultsStale, setResultsStale] = useState(false);

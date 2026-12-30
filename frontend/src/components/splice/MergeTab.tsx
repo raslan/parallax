@@ -13,7 +13,7 @@ import { searchByName, sortByValue } from "@/lib/fileRows";
 import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
 import { videoSortValue } from "@/lib/videoRows";
 import { CompressProgress } from "@/components/compress/CompressProgress";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
 import { videoFields } from "@/lib/videoFields";
@@ -48,9 +48,9 @@ const MERGE_LABELS = {
 export function MergeTab() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(videoFields);
+  const { builder, search, setSearch } = useShellPlace("video", videoFields);
   const { evaluate } = builder;
-  const { shell, libraryId, files } = useShellVideoFiles("splice");
+  const { shell, libraryId, files } = useShellVideoFiles();
   const { selected, setSelected } = useSelection();
   const marqueeBase = useRef<ReadonlySet<number>>(new Set());
   const [order, setOrder] = useState<number[]>([]);
@@ -71,10 +71,9 @@ export function MergeTab() {
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const sort = useShellSort(VIDEO_SORTS);
+  const sort = useShellSort("video", VIDEO_SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
-  const [search, setSearch] = useState("");
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
 

@@ -6,7 +6,7 @@ import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { buildRowActions } from "@/lib/rowActions";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
 import { scopeOptions } from "@/lib/libraryScope";
@@ -213,7 +213,7 @@ const DUPLICATE_HEAVY: HeavyField[] = ["phash", "phash_frames", "byte_hash", "sh
 export function Duplicates() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(videoFields);
+  const { builder, search, setSearch } = useShellPlace("video", videoFields);
   const { evaluate } = builder;
   const {
     shell,
@@ -221,8 +221,7 @@ export function Duplicates() {
     libraryId: selectedId,
     files: scoped,
     heavyQ,
-  } = useShellVideoFiles("duplicates", DUPLICATE_HEAVY);
-  const [search, setSearch] = useState("");
+  } = useShellVideoFiles(DUPLICATE_HEAVY);
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
   const [criteria, setCriteria] = useState<DuplicateCriteria>(loadCriteria);
   const [resultsStale, setResultsStale] = useState(false);

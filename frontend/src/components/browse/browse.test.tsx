@@ -74,10 +74,16 @@ describe("ScopePill", () => {
   it("changes scope on click and with the arrow keys", () => {
     const onChange = vi.fn();
     render(<ScopePill value="folder" onChange={onChange} />);
-    fireEvent.click(screen.getByRole("radio", { name: "Recurse" }));
-    expect(onChange).toHaveBeenLastCalledWith("recurse");
-    fireEvent.keyDown(screen.getByRole("radio", { name: "Folder" }), { key: "ArrowLeft" });
+    // Each step to the right shows less.
+    expect(screen.getAllByRole("radio").map((r) => r.textContent)).toEqual([
+      "All",
+      "Recurse",
+      "Folder",
+    ]);
+    fireEvent.click(screen.getByRole("radio", { name: "All" }));
     expect(onChange).toHaveBeenLastCalledWith("all");
+    fireEvent.keyDown(screen.getByRole("radio", { name: "Folder" }), { key: "ArrowLeft" });
+    expect(onChange).toHaveBeenLastCalledWith("recurse");
     expect(screen.getByRole("radio", { name: "Folder" }).getAttribute("aria-checked")).toBe("true");
   });
 });

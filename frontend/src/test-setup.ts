@@ -6,6 +6,14 @@ if (typeof window !== "undefined") {
   const { configure } = await import("@testing-library/react");
   configure({ asyncUtilTimeout: 5000 });
 
+  // The open folder, filters and sort outlive a page on purpose; they must not outlive a test.
+  const { beforeEach } = await import("vitest");
+  const { reloadPlace } = await import("@/lib/place");
+  beforeEach(() => {
+    sessionStorage.clear();
+    reloadPlace();
+  });
+
   if (!("matchMedia" in window)) {
     // Minimal stub — auto-animate only reads `.matches` for prefers-reduced-motion.
     Object.defineProperty(window, "matchMedia", {

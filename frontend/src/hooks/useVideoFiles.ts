@@ -12,13 +12,12 @@ import type { VideoFile } from "@/types/file";
  * `view` is undefined while the catalogue loads.
  */
 export function useVideoFiles(
-  pageKey: string,
   search: string,
   sortBy: FileSort,
   sortDir: SortDir,
   matches: (item: VideoFile) => boolean,
 ) {
-  const { shell, browse, view, libraryId, files } = useShellVideoFiles(pageKey);
+  const { shell, browse, view, libraryId, files } = useShellVideoFiles();
 
   const items = useMemo(() => {
     if (!files) return [];

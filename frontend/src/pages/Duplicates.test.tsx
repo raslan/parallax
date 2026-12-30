@@ -109,7 +109,7 @@ afterEach(cleanup);
 
 describe("Duplicates on the shell", () => {
   it("offers each copy's actions on a button and asks for the hash values", async () => {
-    localStorage.setItem("parallax-browse-scope:duplicates", "all");
+    localStorage.setItem("parallax-browse-scope:video", "all");
     renderPage("/duplicates");
     expect(await screen.findAllByRole("button", { name: "More actions" })).toHaveLength(2);
     expect(calls.heavy).toHaveBeenCalledWith(1, "video", [
@@ -121,14 +121,14 @@ describe("Duplicates on the shell", () => {
   });
 
   it("marks an Observatory favorite in its duplicate group", async () => {
-    localStorage.setItem("parallax-browse-scope:duplicates", "all");
+    localStorage.setItem("parallax-browse-scope:video", "all");
     renderPage("/duplicates");
     await screen.findAllByRole("button", { name: "More actions" });
     expect(screen.getAllByRole("img", { name: "Observatory favorite" })).toHaveLength(1);
   });
 
   it("extracts for the open folder and scope", async () => {
-    localStorage.setItem("parallax-browse-scope:duplicates", "folder");
+    localStorage.setItem("parallax-browse-scope:video", "folder");
     renderPage("/duplicates?path=sub");
     await screen.findAllByRole("button", { name: "More actions" });
     const [extract] = screen.getAllByRole("button", { name: /^Extract/ });

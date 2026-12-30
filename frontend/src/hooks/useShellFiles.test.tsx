@@ -63,7 +63,7 @@ function render(qc = client()) {
       <QueryClientProvider client={qc}>{children}</QueryClientProvider>
     </MemoryRouter>
   );
-  return renderHook(() => useShellVideoFiles("t"), { wrapper });
+  return renderHook(() => useShellVideoFiles(), { wrapper });
 }
 
 describe("useShellFiles favorites", () => {

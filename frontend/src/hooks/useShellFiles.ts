@@ -32,7 +32,7 @@ const LIBRARIES: Record<
  * its catalogue rows cut to the open folder and scope (`view`, undefined while they load), and the
  * library id and root path of that kind inside the open folder.
  */
-export function useShellFiles(pageKey: string, kind: CatalogueKind) {
+export function useShellFiles(kind: CatalogueKind) {
   const foldersQ = useQuery({
     queryKey: qk.libraryFolders(),
     queryFn: () => api.getLibraryFolders(),
@@ -47,7 +47,6 @@ export function useShellFiles(pageKey: string, kind: CatalogueKind) {
     [foldersQ.data, kind],
   );
   const browse = useLibraryBrowse(
-    pageKey,
     kind,
     useMemo(() => folders?.map((f) => f.id), [folders]),
   );
@@ -104,12 +103,11 @@ export function useShellFiles(pageKey: string, kind: CatalogueKind) {
 const NO_HEAVY: HeavyField[] = [];
 
 function useShellKindFiles<T>(
-  pageKey: string,
   kind: CatalogueKind,
   heavy: HeavyField[],
   toFile: (row: CatalogueRow, root: string, heavy?: CatalogueHeavy, favorite?: boolean) => T,
 ) {
-  const shell = useShellFiles(pageKey, kind);
+  const shell = useShellFiles(kind);
   const folderId = shell.browse.library;
   const heavyQ = useQuery({
     queryKey: qk.catalogueHeavy(folderId ?? 0, kind, heavy),
@@ -150,16 +148,16 @@ function useShellKindFiles<T>(
  * The shell's video files in the shape the video pages read.
  * `heavy` names the page-specific values to fetch for the whole library and join in by id.
  */
-export function useShellVideoFiles(pageKey: string, heavy: HeavyField[] = NO_HEAVY) {
-  return useShellKindFiles(pageKey, "video", heavy, catalogueToVideoFile);
+export function useShellVideoFiles(heavy: HeavyField[] = NO_HEAVY) {
+  return useShellKindFiles("video", heavy, catalogueToVideoFile);
 }
 
 /** The audio twin of `useShellVideoFiles`. */
-export function useShellAudioFiles(pageKey: string, heavy: HeavyField[] = NO_HEAVY) {
-  return useShellKindFiles(pageKey, "audio", heavy, catalogueToAudioFile);
+export function useShellAudioFiles(heavy: HeavyField[] = NO_HEAVY) {
+  return useShellKindFiles("audio", heavy, catalogueToAudioFile);
 }
 
 /** The image twin of `useShellVideoFiles`. */
-export function useShellImageFiles(pageKey: string, heavy: HeavyField[] = NO_HEAVY) {
-  return useShellKindFiles(pageKey, "image", heavy, catalogueToImageFile);
+export function useShellImageFiles(heavy: HeavyField[] = NO_HEAVY) {
+  return useShellKindFiles("image", heavy, catalogueToImageFile);
 }

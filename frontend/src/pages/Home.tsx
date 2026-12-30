@@ -18,6 +18,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { ActivityHeatmap } from "@/components/dashboard/ActivityHeatmap";
 import { OperationBars } from "@/components/dashboard/OperationBars";
+import { usePlaceLink } from "@/hooks/usePlaceLink";
 import { QuickStart, type QuickStartItem } from "@/components/dashboard/QuickStart";
 import { RightNow, type LibraryCount } from "@/components/dashboard/RightNow";
 import { SavedHero } from "@/components/dashboard/SavedHero";
@@ -128,6 +129,7 @@ function Panel({
 }
 
 export function Home() {
+  const placeLink = usePlaceLink();
   const [rangeKey, setRangeKey] = useState<RangeKey>(loadRange);
   useEffect(() => {
     try {
@@ -283,7 +285,7 @@ export function Home() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <Panel title="Start something" className="lg:col-span-7">
-          <QuickStart items={QUICK_START} />
+          <QuickStart items={QUICK_START.map((q) => ({ ...q, to: placeLink(q.to) }))} />
         </Panel>
         <div className="space-y-6 lg:col-span-5">
           {isDesktop && rightNow}

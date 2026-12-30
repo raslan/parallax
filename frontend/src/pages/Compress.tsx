@@ -5,7 +5,7 @@ import { GridSkeleton } from "@/components/Skeletons";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { videoFields } from "@/lib/videoFields";
@@ -151,9 +151,9 @@ const COMPRESS_HEAVY: HeavyField[] = ["audio_tracks"];
 export function Compress() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(videoFields);
+  const { builder, search, setSearch } = useShellPlace("video", videoFields);
   const { evaluate } = builder;
-  const { shell, current, files, heavyQ } = useShellVideoFiles("compress", COMPRESS_HEAVY);
+  const { shell, current, files, heavyQ } = useShellVideoFiles(COMPRESS_HEAVY);
 
   const [codec, setCodec] = useState("hevc");
   const [crf, setCrf] = useState(28);
@@ -164,11 +164,9 @@ export function Compress() {
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const sort = useShellSort(SORTS);
+  const sort = useShellSort("video", SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
-
-  const [search, setSearch] = useState("");
 
   const { data: codecs = [] } = useQuery({
     queryKey: qk.compressCodecs(),

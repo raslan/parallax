@@ -5,8 +5,8 @@ import { PICKED } from "@/lib/choiceStyles";
 
 const OPTIONS: { id: Scope; label: string; hint: string }[] = [
   { id: "all", label: "All", hint: "Every file in the library, with no folders" },
-  { id: "folder", label: "Folder", hint: "This folder's own files and its subfolders" },
   { id: "recurse", label: "Recurse", hint: "This folder and everything below it" },
+  { id: "folder", label: "Folder", hint: "This folder's own files and its subfolders" },
 ];
 
 /**

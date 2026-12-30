@@ -62,11 +62,10 @@ export function ImageUpscale() {
   const keepOriginal = originals !== "overwrite";
   const confirm = useConfirm();
 
-  const sort = useShellSort(IMAGE_SORTS);
+  const sort = useShellSort("image", IMAGE_SORTS);
   const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
-  const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<ImageFile | null>(null);
   // Kept with the library it came from, so another library's page does not show it.
   const [skipped, setSkipped] = useState<{ library: number | null; list: UpscaleSkipped[] }>({
@@ -74,10 +73,8 @@ export function ImageUpscale() {
     list: [],
   });
   const [scroller, pageRef] = useScrollParent();
-  const { shell, view, files, matching, libraryId, builder, error, scanBar } = useImageBrowse(
-    "image-upscale",
-    search,
-  );
+  const { shell, view, files, matching, libraryId, builder, error, search, setSearch, scanBar } =
+    useImageBrowse();
   useLiveCatalogue("image", libraryId);
 
   const { data: tierData } = useQuery({

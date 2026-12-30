@@ -25,17 +25,14 @@ import { imageSortValue } from "@/lib/imageRows";
 import type { ImageFile } from "@/types/image";
 
 export function Images() {
-  const sort = useShellSort(IMAGE_SORTS);
+  const sort = useShellSort("image", IMAGE_SORTS);
   const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(180);
-  const [search, setSearch] = useState("");
   const [viewing, setViewing] = useState<ImageFile | null>(null);
   const [scroller, pageRef] = useScrollParent();
-  const { shell, view, matching, libraryId, builder, error, scanBar } = useImageBrowse(
-    "image-files",
-    search,
-  );
+  const { shell, view, matching, libraryId, builder, error, search, setSearch, scanBar } =
+    useImageBrowse();
   useLiveCatalogue("image", libraryId);
   const folderOps = useFolderOps(shell.current);
   const items = useMemo(

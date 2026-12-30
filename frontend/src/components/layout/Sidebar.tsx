@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import { NavLink, useLocation } from "react-router";
+import { usePlaceLink } from "@/hooks/usePlaceLink";
 import { cn } from "@/lib/utils";
 import { groupedItems, useSectionNav } from "./nav-config";
 import { NavGroupHeading } from "./NavGroupHeading";
@@ -16,6 +17,7 @@ function navClass(isActive: boolean) {
 
 export function Sidebar({ className }: { className?: string }) {
   const { items } = useSectionNav();
+  const placeLink = usePlaceLink();
   const onSettings = useLocation().pathname === "/settings";
 
   return (
@@ -37,7 +39,11 @@ export function Sidebar({ className }: { className?: string }) {
               <Fragment key={group ?? ""}>
                 {group && <NavGroupHeading>{group}</NavGroupHeading>}
                 {run.map(({ to, icon: Icon, label }) => (
-                  <NavLink key={to} to={to} className={({ isActive }) => navClass(isActive)}>
+                  <NavLink
+                    key={to}
+                    to={placeLink(to)}
+                    className={({ isActive }) => navClass(isActive)}
+                  >
                     <Icon className="h-4 w-4 shrink-0" />
                     {label}
                   </NavLink>

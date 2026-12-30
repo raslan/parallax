@@ -49,12 +49,9 @@ describe("useVideoFiles", () => {
       </MemoryRouter>
     );
 
-    const { result } = renderHook(
-      () => useVideoFiles("video-files", "", "name", "asc", () => true),
-      {
-        wrapper,
-      },
-    );
+    const { result } = renderHook(() => useVideoFiles("", "name", "asc", () => true), {
+      wrapper,
+    });
 
     await waitFor(() => expect(result.current.items).toHaveLength(1));
     expect(result.current.items[0]?.path).toBe("/mnt/real/a.mp4");

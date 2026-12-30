@@ -12,6 +12,7 @@ import {
   CommandSeparator,
 } from "@/components/ui/command";
 import { ObservatoryMark } from "@/components/observatory/ObservatoryMark";
+import { usePlaceLink } from "@/hooks/usePlaceLink";
 import { useTheme } from "@/hooks/useTheme";
 import { THEME_META } from "@/themes/registry";
 import { SECTIONS, filterSectionItems, groupedItems, useSectionNav } from "./nav-config";
@@ -30,6 +31,7 @@ export function CommandPalette({
 }) {
   const navigate = useNavigate();
   const { setTheme } = useTheme();
+  const placeLink = usePlaceLink();
   const { hasVideoLibraries, hasImageLibraries, hasAudioLibraries } = useSectionNav();
 
   useEffect(() => {
@@ -73,7 +75,7 @@ export function CommandPalette({
                     <CommandItem
                       key={item.to}
                       value={`${section.label} ${item.label}`}
-                      onSelect={() => run(() => navigate(item.to))}
+                      onSelect={() => run(() => navigate(placeLink(item.to)))}
                     >
                       <item.icon />
                       {item.label}

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
 import { useScanMissing } from "@/hooks/useScanMissing";
 import { useShellImageFiles } from "@/hooks/useShellFiles";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { searchByName } from "@/lib/fileRows";
 import { imageFields } from "@/lib/imageFields";
 import { countUnmeasured, scopeLabel } from "@/lib/unmeasured";
@@ -13,8 +13,8 @@ const NO_HEAVY: HeavyField[] = [];
  * What the image pages on the browse shell share: the open folder's files, the image filters and
  * name box applied to them, and the scan bar for a filter that needs a scan.
  */
-export function useImageBrowse(pageKey: string, search: string, heavy: HeavyField[] = NO_HEAVY) {
-  const builder = useQueryBuilder(imageFields);
+export function useImageBrowse(heavy: HeavyField[] = NO_HEAVY) {
+  const { builder, search, setSearch } = useShellPlace("image", imageFields);
   const { clauses, fieldsByKey, evaluate } = builder;
 
   // Detections are fetched only while a filter reads them.
@@ -23,7 +23,7 @@ export function useImageBrowse(pageKey: string, search: string, heavy: HeavyFiel
     () => (filtersDetections ? [...heavy, "detections"] : heavy),
     [heavy, filtersDetections],
   );
-  const { shell, browse, view, files, libraryId, heavyQ } = useShellImageFiles(pageKey, fetched);
+  const { shell, browse, view, files, libraryId, heavyQ } = useShellImageFiles(fetched);
   const loaded = files !== undefined && (fetched.length === 0 || heavyQ.data !== undefined);
   /** The files in view, unsorted; undefined while they load. */
   const matching = useMemo(() => {
@@ -49,6 +49,8 @@ export function useImageBrowse(pageKey: string, search: string, heavy: HeavyFiel
     matching,
     libraryId,
     builder,
+    search,
+    setSearch,
     error:
       fetched.length > 0 && heavyQ.error
         ? { error: heavyQ.error, retry: () => void heavyQ.refetch() }

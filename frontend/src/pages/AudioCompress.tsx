@@ -19,7 +19,7 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useBulkJob } from "@/hooks/useBulkJob";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useQueryBuilder } from "@/hooks/useQueryBuilder";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
 import { useShellAudioFiles } from "@/hooks/useShellFiles";
@@ -41,19 +41,18 @@ const SORTS: SortOption<SortKey>[] = [...AUDIO_SORTS, { value: "estimated", labe
 export function AudioCompress() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
-  const builder = useQueryBuilder(audioFields);
+  const { builder, search, setSearch } = useShellPlace("audio", audioFields);
   const { evaluate } = builder;
-  const { shell, libraryId, files } = useShellAudioFiles("audio-compress");
+  const { shell, libraryId, files } = useShellAudioFiles();
 
   const [codec, setCodec] = useState("opus");
   const [bitrate, setBitrate] = useState(128);
   const [keepOriginal, setKeepOriginal] = useState(true);
   const [m4a, setM4a] = useState(false);
 
-  const sort = useShellSort(SORTS);
+  const sort = useShellSort("audio", SORTS);
   const { sortKey, sortDir } = sort;
   const [playing, setPlaying] = useState<AudioFile | null>(null);
-  const [search, setSearch] = useState("");
   // Folders only: audio files have no thumbnails, so they are always a list.
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);

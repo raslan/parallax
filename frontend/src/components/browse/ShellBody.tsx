@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
@@ -13,6 +13,7 @@ import { RenameDialog } from "@/components/organize/RenameDialog";
 import type { useFolderOps } from "@/hooks/useFolderOps";
 import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import type { SortDir } from "@/components/FileSelectGrid";
+import { useBrowsePlace } from "@/hooks/useBrowsePlace";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { FieldDef, useQueryBuilder } from "@/hooks/useQueryBuilder";
 import type { useShellFiles } from "@/hooks/useShellFiles";
@@ -84,14 +85,7 @@ export function ShellBody<T, S extends string>({
   const { foldersQ, folders, cards, current, browse, view, folderSort } = shell;
   const catalogue = browse.catalogue;
 
-  // The name box finds the folder to open, so it starts empty inside it.
-  const place = `${browse.library}|${browse.folder}`;
-  const searchedIn = useRef(place);
-  useEffect(() => {
-    if (searchedIn.current === place) return;
-    searchedIn.current = place;
-    onSearch("");
-  }, [place, onSearch]);
+  useBrowsePlace(shell, scroller, onSearch);
 
   if (foldersQ.isLoading) return <GridSkeleton />;
   if (foldersQ.error) {
