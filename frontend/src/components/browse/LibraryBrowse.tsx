@@ -38,6 +38,7 @@ export function LibraryBrowse({
   search,
   covers,
   filters,
+  actions,
   onRename,
   onMerge,
   children,
@@ -62,6 +63,8 @@ export function LibraryBrowse({
   covers?: ReadonlyMap<string, CatalogueRow>;
   /** The page's name box, View & Filter button and filter chips; they stay in view. */
   filters?: ReactNode;
+  /** The page's selection and actions, under the filters. */
+  actions?: ReactNode;
   /** The folder cards' own buttons (the Files pages). */
   onRename?: (folder: FolderNodeInfo) => void;
   onMerge?: (folder: FolderNodeInfo) => void;
@@ -112,8 +115,10 @@ export function LibraryBrowse({
         collapse={view && view.files.length > 0 ? { showAll, onShowAll: setShowAll } : undefined}
       />
       {filters && (
-        <div className="sticky top-0 z-20 -mx-4 bg-background px-4 py-2 md:-mx-8 md:px-8">
+        // One wrapping row: on a phone the two mix, so Select stands beside View & Filter.
+        <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 bg-background px-4 py-2 md:-mx-8 md:px-8">
           {filters}
+          {actions}
         </div>
       )}
       {children}

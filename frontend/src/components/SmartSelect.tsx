@@ -21,13 +21,20 @@ export interface SmartSelectOption {
  * files, how big, and (on pages that can estimate) what they'd shrink to. The
  * choice stays with the user — this only puts the numbers next to it.
  */
-export function SmartSelect({ options }: { options: SmartSelectOption[] }) {
+export function SmartSelect({
+  options,
+  wrap = false,
+}: {
+  options: SmartSelectOption[];
+  /** Onto more lines, in a dialog, where a row that scrolls sideways would hide some. */
+  wrap?: boolean;
+}) {
   const shown = options.filter((o) => o.count > 0);
   if (shown.length === 0) return null;
   return (
     <div
       // Never wider than its row: the shortcuts scroll inside it, not the page.
-      className="flex max-w-full shrink-0 gap-2 overflow-x-auto pb-1"
+      className={cn("flex max-w-full shrink-0 gap-2", wrap ? "flex-wrap" : "overflow-x-auto pb-1")}
       role="group"
       aria-label="Quick selections"
     >

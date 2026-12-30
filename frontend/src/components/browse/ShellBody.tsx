@@ -41,6 +41,7 @@ export function ShellBody<T, S extends string>({
   sheetChildren,
   error,
   folderActions,
+  actions,
   children,
 }: {
   shell: Pick<
@@ -79,6 +80,8 @@ export function ShellBody<T, S extends string>({
   error?: { error: unknown; retry: () => void } | null;
   /** Rename and merge buttons on the folder cards, with their dialogs (the Files pages). */
   folderActions?: ReturnType<typeof useFolderOps>;
+  /** The page's `ActionRow`, in view under the filters. */
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const { foldersQ, folders, cards, current, browse, view, folderSort } = shell;
@@ -154,6 +157,7 @@ export function ShellBody<T, S extends string>({
           {sheetChildren}
         </FilterRow>
       }
+      actions={actions}
       onRename={folderActions?.onRename}
       onMerge={folderActions?.onMerge}
     >

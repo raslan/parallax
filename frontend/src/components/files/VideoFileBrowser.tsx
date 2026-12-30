@@ -69,8 +69,11 @@ export function VideoFileBrowser({
   trailing,
   sort,
   onDelete,
+  selecting,
 }: {
   sort?: ListSort;
+  /** The page's select mode, on or off; left out where a click always selects. */
+  selecting?: boolean;
   /** Adds Delete to each file's menu. Only the Files page deletes from here. */
   onDelete?: (file: VideoFile) => void;
   /**
@@ -114,6 +117,7 @@ export function VideoFileBrowser({
           <FileGridCard
             file={f}
             selected={selected.has(f.id)}
+            selecting={selecting}
             onToggle={() => onToggle(f.id)}
             onPlay={() => onPlay(f)}
             badge={cardBadge?.(f)}
@@ -149,6 +153,7 @@ export function VideoFileBrowser({
       listHeader={listHeader}
       cells={cells}
       trailing={trailing}
+      selecting={selecting}
     />
   );
 }

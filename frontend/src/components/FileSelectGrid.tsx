@@ -8,10 +8,53 @@ import { RowContextMenu, RowMoreMenu, type RowAction } from "@/components/RowMen
 import { buildRowActions } from "@/lib/rowActions";
 import { Checkbox } from "@/components/ui/checkbox";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
+import { useFileClick } from "@/hooks/useFileClick";
 import { cn } from "@/lib/utils";
 import { formatSize, formatDuration } from "@/lib/format";
 
 export type SortDir = "asc" | "desc";
+
+/**
+ * On a page with a select mode: whether it is on. A click then selects, and otherwise opens the
+ * file, a finger held on it selects it, and its mark shows on hover. Left out, a click selects.
+ */
+type Selecting = boolean | undefined;
+
+const MARK_ON_HOVER =
+  "opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-hover/row:opacity-100 touch:hidden";
+
+function SelectMark({
+  name,
+  selected,
+  onToggle,
+  className,
+}: {
+  name: string;
+  selected: boolean;
+  onToggle: () => void;
+  className?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={`Select ${name}`}
+      aria-pressed={selected}
+      onClick={(e) => {
+        e.stopPropagation();
+        onToggle();
+      }}
+      className={cn(
+        "absolute top-1.5 left-1.5 z-10 h-4 w-4 rounded border-2 flex items-center justify-center transition-colors",
+        // Further in on touch, so the card's clipped edge does not cut the hit area.
+        "touch-target pointer-coarse:top-3 pointer-coarse:left-3 pointer-coarse:h-5 pointer-coarse:w-5",
+        selected ? "bg-primary border-primary" : "bg-black/50 border-white/70",
+        className,
+      )}
+    >
+      {selected && <Check className="h-2.5 w-2.5 text-white" />}
+    </button>
+  );
+}
 
 export function FileGridCard({
   file,
@@ -24,6 +67,7 @@ export function FileGridCard({
   footer,
   playable = true,
   selectable = true,
+  selecting,
   className,
 }: {
   file: {
@@ -46,6 +90,7 @@ export function FileGridCard({
   footer?: ReactNode;
   playable?: boolean;
   selectable?: boolean;
+  selecting?: Selecting;
   /** Merged onto the card root (e.g. enter/exit animation classes). */
   className?: string;
 }) {
@@ -54,16 +99,19 @@ export function FileGridCard({
     path: file.path,
     extra: actions,
   });
+  const { onClick, hold } = useFileClick({ selecting, selectable, playable, onToggle, onPlay });
   return (
     <RowContextMenu actions={menuActions}>
       <Card
         className={cn(
           "overflow-hidden group transition-shadow",
-          selectable && "cursor-pointer hover:ring-1",
-          selected ? "ring-2 ring-primary" : selectable && "hover:ring-primary",
+          onClick && "cursor-pointer hover:ring-1",
+          selected ? "ring-2 ring-primary" : onClick && "hover:ring-primary",
+          selecting !== undefined && "touch:select-none touch:[-webkit-touch-callout:none]",
           className,
         )}
-        onClick={selectable ? onToggle : undefined}
+        onClick={onClick}
+        {...hold}
       >
         <div className="aspect-4/3 bg-muted relative flex items-center justify-center">
           {thumbnail ?? (
@@ -76,23 +124,12 @@ export function FileGridCard({
           )}
 
           {selectable && (
-            <button
-              type="button"
-              aria-label={`Select ${file.filename}`}
-              aria-pressed={selected}
-              onClick={(e) => {
-                e.stopPropagation();
-                onToggle();
-              }}
-              className={cn(
-                "absolute top-1.5 left-1.5 z-10 h-4 w-4 rounded border-2 flex items-center justify-center transition-colors",
-                // Further in on touch, so the card's clipped edge does not cut the hit area.
-                "touch-target pointer-coarse:top-3 pointer-coarse:left-3 pointer-coarse:h-5 pointer-coarse:w-5",
-                selected ? "bg-primary border-primary" : "bg-black/50 border-white/70",
-              )}
-            >
-              {selected && <Check className="h-2.5 w-2.5 text-white" />}
-            </button>
+            <SelectMark
+              name={file.filename}
+              selected={selected}
+              onToggle={onToggle}
+              className={selecting === false ? MARK_ON_HOVER : undefined}
+            />
           )}
 
           {badge && <div className="absolute top-1.5 right-1.5">{badge}</div>}
@@ -219,6 +256,54 @@ export function FileRowName({ filename, path }: { filename: string; path: string
   );
 }
 
+/** A row's picture, which plays the file unless there is nothing to play. */
+function RowThumb({ thumbnail, onPlay }: { thumbnail: ReactNode; onPlay?: () => void }) {
+  if (!onPlay) {
+    return (
+      <div className="relative h-8 w-14">
+        {thumbnail ?? <div className="h-8 w-14 rounded bg-muted" />}
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onPlay();
+      }}
+      title="Play"
+      className="touch-target relative group/thumb block h-8 w-14"
+    >
+      {thumbnail ? (
+        <>
+          {thumbnail}
+          {/* hover overlay — the thumbnail already reads as content, so the
+                play glyph only appears on hover */}
+          <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
+            <Play className="h-3.5 w-3.5 text-white fill-white" />
+          </div>
+        </>
+      ) : (
+        // no real thumbnail (audio) — a softly mottled placeholder (layered
+        // radial gradients, no hard lines) with the play glyph always visible
+        <div
+          className="h-8 w-14 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground/70 group-hover/thumb:text-foreground transition-colors"
+          style={{
+            backgroundImage: [
+              "radial-gradient(130% 150% at 12% 18%, color-mix(in srgb, var(--px-text-muted) 16%, transparent) 0%, transparent 58%)",
+              "radial-gradient(120% 130% at 88% 82%, color-mix(in srgb, var(--px-text-muted) 11%, transparent) 0%, transparent 55%)",
+              "radial-gradient(90% 100% at 60% 40%, color-mix(in srgb, var(--px-bg-elevated) 55%, transparent) 0%, transparent 60%)",
+            ].join(", "),
+          }}
+        >
+          <Play className="h-3.5 w-3.5 fill-current" />
+        </div>
+      )}
+    </button>
+  );
+}
+
 export function FileListRow({
   file,
   role,
@@ -235,6 +320,7 @@ export function FileListRow({
   actions,
   playable = true,
   bordered = false,
+  selecting,
 }: {
   file: {
     id: number;
@@ -269,11 +355,21 @@ export function FileListRow({
   playable?: boolean;
   /** A row that is its own card, framed on every side, not divided from its neighbours. */
   bordered?: boolean;
+  selecting?: Selecting;
 }) {
   const menuActions = buildRowActions({
     onPlay: playable ? onPlay : undefined,
     path: file.path,
     extra: actions,
+  });
+  const { onClick, hold } = useFileClick({
+    selecting,
+    // Without a select mode the page's own handler decides, whether or not there is a checkbox.
+    selectable: selectable || selecting === undefined,
+    playable,
+    clickAction,
+    onToggle,
+    onPlay,
   });
   return (
     // The row's `stacked:` layout asks this wrapper's width. It is also the list's real child, so
@@ -285,8 +381,7 @@ export function FileListRow({
       onClick={(e) => {
         // The row's menu is a portal: its clicks reach here through React but are not in the row.
         if (!e.currentTarget.contains(e.target as Node)) return;
-        if (clickAction === "play" && playable) onPlay();
-        else onToggle();
+        onClick?.();
       }}
     >
       <RowContextMenu actions={menuActions}>
@@ -301,57 +396,18 @@ export function FileListRow({
             selected && "bg-primary/5",
             className,
           )}
+          {...hold}
         >
           {selectable && (
             <Checkbox
               checked={selected}
               onCheckedChange={onToggle}
               onClick={(e) => e.stopPropagation()}
-              className="touch-target shrink-0"
+              className={cn("touch-target shrink-0", selecting === false && MARK_ON_HOVER)}
             />
           )}
           <div className="relative shrink-0">
-            {!playable ? (
-              <div className="relative h-8 w-14">
-                {thumbnail ?? <div className="h-8 w-14 rounded bg-muted" />}
-              </div>
-            ) : (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onPlay();
-                }}
-                title="Play"
-                className="touch-target relative group/thumb block h-8 w-14"
-              >
-                {thumbnail ? (
-                  <>
-                    {thumbnail}
-                    {/* hover overlay — the thumbnail already reads as content, so the
-                play glyph only appears on hover */}
-                    <div className="absolute inset-0 flex items-center justify-center rounded bg-black/40 opacity-0 group-hover/thumb:opacity-100 transition-opacity">
-                      <Play className="h-3.5 w-3.5 text-white fill-white" />
-                    </div>
-                  </>
-                ) : (
-                  // no real thumbnail (audio) — a softly mottled placeholder (layered
-                  // radial gradients, no hard lines) with the play glyph always visible
-                  <div
-                    className="h-8 w-14 overflow-hidden rounded bg-muted flex items-center justify-center text-muted-foreground/70 group-hover/thumb:text-foreground transition-colors"
-                    style={{
-                      backgroundImage: [
-                        "radial-gradient(130% 150% at 12% 18%, color-mix(in srgb, var(--px-text-muted) 16%, transparent) 0%, transparent 58%)",
-                        "radial-gradient(120% 130% at 88% 82%, color-mix(in srgb, var(--px-text-muted) 11%, transparent) 0%, transparent 55%)",
-                        "radial-gradient(90% 100% at 60% 40%, color-mix(in srgb, var(--px-bg-elevated) 55%, transparent) 0%, transparent 60%)",
-                      ].join(", "),
-                    }}
-                  >
-                    <Play className="h-3.5 w-3.5 fill-current" />
-                  </div>
-                )}
-              </button>
-            )}
+            <RowThumb thumbnail={thumbnail} onPlay={playable ? onPlay : undefined} />
             {/* Outside the Play button, whose accessible name it would otherwise join. */}
             {file.favorite && (
               <span className="pointer-events-none absolute -right-1 -top-1 z-10 rounded-full bg-card p-0.5 leading-none">

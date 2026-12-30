@@ -66,6 +66,7 @@ export function FileList<T extends ListFile>({
   listHeader,
   cells,
   trailing,
+  selecting,
 }: {
   items: T[];
   scrollElement: HTMLElement | null;
@@ -91,6 +92,8 @@ export function FileList<T extends ListFile>({
   listHeader?: ReactNode;
   cells?: (file: T) => ReactNode;
   trailing?: (file: T) => ReactNode;
+  /** The page's select mode, on or off; left out where a click always selects. */
+  selecting?: boolean;
 }) {
   const [stacked, listRef] = useStackedList(0);
   const plain = listHeader !== undefined && cells === undefined;
@@ -191,6 +194,7 @@ export function FileList<T extends ListFile>({
             role="row"
             file={f}
             selected={selected.has(f.id)}
+            selecting={selecting}
             onToggle={() => onToggle(f.id)}
             onPlay={() => onOpen(f)}
             thumbnail={thumbnail?.(f)}

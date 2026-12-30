@@ -1,145 +1,50 @@
-import { useState, useEffect, useMemo, useRef } from "react";
-import { Film, Zap, Loader2, TrendingDown, TrendingUp, Minus, SearchX } from "lucide-react";
-import { EmptyState } from "@/components/EmptyState";
-import { GridSkeleton } from "@/components/Skeletons";
+import { useMemo, useState } from "react";
+import { Film, Loader2, SearchX, Zap } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { ActionRow } from "@/components/ActionRow";
 import { ShellBody } from "@/components/browse/ShellBody";
+import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
+import {
+  EstimateBadge,
+  EstimateCells,
+  SelectionEstimate,
+} from "@/components/compress/CompressEstimates";
+import { CompressNotice } from "@/components/compress/CompressNotice";
+import { CompressSettings } from "@/components/compress/CompressSettings";
+import { CompressTotals } from "@/components/compress/CompressTotals";
+import { DrawerPage } from "@/components/drawer/DrawerPage";
+import { EmptyState } from "@/components/EmptyState";
+import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
+import { PageTitle } from "@/components/PageTitle";
+import { GridSkeleton } from "@/components/Skeletons";
+import { SmartSelectDialog } from "@/components/SmartSelectDialog";
+import { Button } from "@/components/ui/button";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { VideoPlayerModal } from "@/components/VideoPlayerModal";
+import { useBulkJob } from "@/hooks/useBulkJob";
+import { useCompressSettings } from "@/hooks/useCompressSettings";
+import { useDrawer } from "@/hooks/useDrawer";
+import { useGridSize } from "@/hooks/useGridSize";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useListSelection } from "@/hooks/useSelection";
+import { useSelectMode } from "@/hooks/useSelectMode";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
 import { useShellPlace } from "@/hooks/useShellPlace";
-import { useScrollParent } from "@/hooks/useScrollParent";
-import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { videoFields } from "@/lib/videoFields";
-import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
-import { compressApi, api, qk } from "@/lib/api";
-import { getErrorMessage } from "@/lib/api/client";
-import { useBulkJob } from "@/hooks/useBulkJob";
-import { useListSelection } from "@/hooks/useSelection";
 import { useShellSort } from "@/hooks/useSort";
-import type { VideoFile } from "@/types/file";
-import type { HeavyField } from "@/types/catalogue";
-import type { CompressAudioOptions, CompressCodec, EncoderFamilies } from "@/types/compress";
-import { estimateLabel, estimateVideoSize } from "@/lib/compressEstimate";
-import { DEFAULT_AUDIO_PICK, estimateAudioBytes, type AudioPick } from "@/lib/compressAudio";
-import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { useGridSize } from "@/hooks/useGridSize";
-import { CompressEstimatePanel } from "@/components/compress/CompressEstimatePanel";
-import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
-import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
-import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { TapHint } from "@/components/TapHint";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
-import { formatSize } from "@/lib/format";
-import { canRetryCpu } from "@/lib/retryCpu";
-import { FileListHeader, ColHeader } from "@/components/FileSelectGrid";
+import { api, compressApi } from "@/lib/api";
+import { getErrorMessage } from "@/lib/api/client";
+import { estimateFile, savingsPct, totalsOf } from "@/lib/compressFile";
+import { compressSettingsLine } from "@/lib/compressLine";
+import { compressSmartSets } from "@/lib/compressSmartSets";
 import { searchByName, sortByValue } from "@/lib/fileRows";
 import { VIDEO_SORTS, type FileSort, type SortOption } from "@/lib/fileSort";
+import { canRetryCpu } from "@/lib/retryCpu";
+import { videoFields } from "@/lib/videoFields";
 import { videoSortValue } from "@/lib/videoRows";
-import { PageTitle } from "@/components/PageTitle";
-
-// Resolution-name convention: the number names the SHORT side in landscape
-// orientation (1080p = height 1080, the short side; 4K = height 2160, the
-// short side) — applied to whichever side is actually shorter so portrait
-// sources are capped correctly too. Follows backend `_scale_filter` in compressor.py.
-function exceedsMaxResolution(f: VideoFile, maxShortSide: number | null): boolean {
-  if (!maxShortSide || !f.file_width || !f.file_height) return false;
-  return Math.min(f.file_width, f.file_height) > maxShortSide;
-}
-
-type EncodeSettings = {
-  codec: string;
-  crf: number;
-  speed: string;
-  maxShortSide: number | null;
-  audio: AudioPick;
-  audioOptions: CompressAudioOptions | undefined;
-  /** The encoder family per output codec; undefined until loaded. */
-  families: EncoderFamilies | undefined;
-  /** The files whose audio tracks become one; empty unless the option is ticked. */
-  combineIds: Set<number>;
-};
-
-// Added here, not by the server: Splice reads the same codec list and cannot copy.
-const COPY_VIDEO: CompressCodec = {
-  id: "copy",
-  label: "Copy video",
-  encoder: "",
-  default_crf: 23,
-  crf_min: 0,
-  crf_max: 51,
-  description:
-    "Leaves the picture exactly as it is, so only the audio settings apply. .webm, .flv, .avi and .wmv files still become .mkv.",
-};
-
-// The video part of a file is estimated from its bitrate density and the active encoder
-// (`estimateVideoSize`); its audio is taken out first and added back at what the audio pick makes
-// of it (`estimateAudioBytes`). `rough` means the flat per-codec table was used instead.
-function estimate(f: VideoFile, enc: EncodeSettings): { bytes: number; rough: boolean } {
-  const audio = estimateAudioBytes(
-    f.audio_tracks,
-    f.duration,
-    enc.audio,
-    enc.audioOptions,
-    enc.combineIds.has(f.id),
-  );
-  if (enc.codec === COPY_VIDEO.id) {
-    return { bytes: f.size - audio.before + audio.after, rough: false };
-  }
-  return estimateVideoSize(
-    {
-      size: f.size,
-      codecName: f.codec_name,
-      videoBitrate: f.video_bitrate,
-      width: f.file_width,
-      height: f.file_height,
-      fps: f.file_fps,
-      duration: f.duration,
-      targetCodec: enc.codec,
-      crf: enc.crf,
-      speed: enc.speed,
-      maxShortSide: enc.maxShortSide,
-      audioBefore: audio.before,
-      audioAfter: audio.after,
-    },
-    enc.families,
-  );
-}
-
-function sumEstimates(files: VideoFile[], enc: EncodeSettings): { bytes: number; rough: number } {
-  let bytes = 0;
-  let rough = 0;
-  for (const f of files) {
-    const est = estimate(f, enc);
-    bytes += est.bytes;
-    if (est.rough) rough += 1;
-  }
-  return { bytes, rough };
-}
-
-function estimateSize(f: VideoFile, enc: EncodeSettings): number {
-  return estimate(f, enc).bytes;
-}
-
-function savingsPct(f: VideoFile, enc: EncodeSettings): number {
-  const est = estimateSize(f, enc);
-  return f.size > 0 ? Math.round((1 - est / f.size) * 100) : 0;
-}
-
-const TONE_CLASS = {
-  grow: "text-red-400",
-  shrink: "text-green-400",
-  same: "text-muted-foreground",
-  none: "text-muted-foreground",
-} as const;
-const BADGE_TONE = {
-  grow: "text-red-400 bg-red-400/10",
-  shrink: "text-green-400 bg-green-400/10",
-  same: "text-muted-foreground",
-  none: "text-muted-foreground",
-} as const;
-const ROUGH_HINT =
-  "Rough estimate: Parallax has no measured model for this file or encoder, so it uses a flat guess per codec.";
+import type { HeavyField } from "@/types/catalogue";
+import type { VideoFile } from "@/types/file";
 
 type SortKey = FileSort | "savings";
 
@@ -148,6 +53,8 @@ const SORTS: SortOption<SortKey>[] = [...VIDEO_SORTS, { value: "savings", label:
 // The estimate reads each file's audio tracks, which the slim catalogue row does not carry.
 const COMPRESS_HEAVY: HeavyField[] = ["audio_tracks"];
 
+const OPEN_SECTIONS = ["codec", "crf"];
+
 export function Compress() {
   const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
@@ -155,263 +62,77 @@ export function Compress() {
   const { evaluate } = builder;
   const { shell, current, files, heavyQ } = useShellVideoFiles(COMPRESS_HEAVY);
 
-  const [codec, setCodec] = useState("hevc");
-  const [crf, setCrf] = useState(28);
-  const [speed, setSpeed] = useState("medium");
-  const [keepOriginal, setKeepOriginal] = useState(true);
-  const [maxResolution, setMaxResolution] = useState<string>("original");
-  const [audioPick, setAudioPick] = useState<AudioPick>(DEFAULT_AUDIO_PICK);
+  const settings = useCompressSettings(files, heavyQ.dataUpdatedAt);
+  const { enc } = settings;
+  const drawer = useDrawer("compress", OPEN_SECTIONS);
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
   const sort = useShellSort("video", SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
-
-  const { data: codecs = [] } = useQuery({
-    queryKey: qk.compressCodecs(),
-    queryFn: () => compressApi.codecs(),
-  });
-  const { data: resolutions = [] } = useQuery({
-    queryKey: qk.compressResolutions(),
-    queryFn: () => compressApi.resolutions(),
-  });
-  const { data: audioOptions } = useQuery({
-    queryKey: qk.compressAudioOptions(),
-    queryFn: () => compressApi.audioOptions(),
-  });
-  const { data: families } = useQuery({
-    queryKey: qk.compressEncoderFamilies(),
-    queryFn: () => compressApi.encoderFamilies(),
-    staleTime: Infinity,
-  });
-  const copying = codec === COPY_VIDEO.id;
-  const nothingToDo =
-    copying && audioPick.mode === "copy" && !audioPick.combine && !audioPick.repair;
-  const maxShortSide = useMemo(
-    () =>
-      copying ? null : (resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null),
-    [copying, resolutions, maxResolution],
-  );
-  const fileIds = files?.map((f) => f.id) ?? [];
-  const combineQ = useQuery({
-    queryKey: qk.compressCombinePreview(fileIds, heavyQ.dataUpdatedAt),
-    queryFn: () => compressApi.combinePreview(fileIds),
-    enabled: audioPick.combine && fileIds.length > 0,
-    placeholderData: keepPreviousData,
-  });
-  const preview = audioPick.combine ? combineQ.data : undefined;
-  const combineIds = useMemo(() => new Set(preview?.combine_ids), [preview]);
-  const enc = useMemo<EncodeSettings>(
-    () => ({
-      codec,
-      crf,
-      speed,
-      maxShortSide,
-      audio: audioPick,
-      audioOptions,
-      families,
-      combineIds,
-    }),
-    [codec, crf, speed, maxShortSide, audioPick, audioOptions, families, combineIds],
-  );
-  // The speed presets only change an NVENC or software encode; QSV and VAAPI have none.
-  const showSpeed = !copying && !["qsv", "vaapi"].includes(families?.[codec] ?? "");
-  const codecChoices = useMemo(() => [...codecs, COPY_VIDEO], [codecs]);
-
-  // Seed codec + CRF from the codec list once (prefers hevc). A `useQuery`
-  // refetch changes the array identity — guard so it doesn't clobber the
-  // user's later codec/CRF choice.
-  const codecSeeded = useRef(false);
-  useEffect(() => {
-    if (codecs.length === 0 || codecSeeded.current) return;
-    codecSeeded.current = true;
-    const first = codecs.find((x) => x.id === "hevc") ?? codecs[0]!;
-    setCodec(first.id);
-    setCrf(first.default_crf);
-  }, [codecs]);
+  const [smartOpen, setSmartOpen] = useState(false);
 
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("video", current?.libraries.find((l) => l.kind === "video")?.id);
-
-  const handleCodecChange = (id: string) => {
-    setCodec(id);
-    const def = codecs.find((c) => c.id === id)?.default_crf ?? 23;
-    setCrf(def);
-  };
-
-  const crfRange = useMemo(() => {
-    const c = codecs.find((x) => x.id === codec);
-    return c ? { min: c.crf_min, max: c.crf_max } : { min: 0, max: 51 };
-  }, [codec, codecs]);
 
   const displayFiles = useMemo(
     () =>
       files
         ? sortByValue(
             files.filter((f) => evaluate(f)),
-            (f) => (sortKey === "savings" ? savingsPct(f, enc) : videoSortValue(f, sortKey)),
+            (f) =>
+              sortKey === "savings"
+                ? savingsPct(f.size, estimateFile(f, enc).bytes)
+                : videoSortValue(f, sortKey),
             sortDir,
           )
         : null,
     [files, evaluate, sortKey, sortDir, enc],
   );
-  const filteredFiles = useMemo(
+  const shown = useMemo(
     () => (displayFiles ? searchByName(displayFiles, search) : null),
     [displayFiles, search],
   );
-  const {
-    selected,
-    toggle: toggleFile,
-    selectAll: selectAllIds,
-    selectNone,
-    orderedIds,
-    selectedFiles,
-    marqueeProps,
-  } = useListSelection(filteredFiles);
+  const selection = useListSelection(shown);
+  const { selected, setSelected, selectNone, orderedIds, selectedFiles } = selection;
+  const mode = useSelectMode(selection);
 
-  // Each quick selection with its totals; the estimate depends on the settings, so
-  // this recomputes on a settings change but not on every selection change.
-  const smartSets = useMemo(() => {
-    const all = filteredFiles ?? [];
-    const set = (id: string, label: string, hint: string, pick: (f: VideoFile) => boolean) => {
-      const picked = all.filter(pick);
-      return {
-        id,
-        label,
-        hint,
-        ids: picked.map((f) => f.id),
-        count: picked.length,
-        bytes: picked.reduce((s, f) => s + f.size, 0),
-        estBytes: picked.reduce((s, f) => s + estimateSize(f, enc), 0),
-      };
-    };
-    const codecLabel = codecs.find((c) => c.id === codec)?.label ?? codec.toUpperCase();
-    const capLabel = resolutions.find((r) => r.id === maxResolution)?.label ?? maxResolution;
-    return [
-      ...(copying
-        ? []
-        : [
-            set(
-              "codec",
-              `not ${codecLabel}`,
-              `Files not already encoded as ${codecLabel}`,
-              (f) => f.codec_name?.toLowerCase() !== codec,
-            ),
-          ]),
-      ...(maxShortSide != null
-        ? [
-            set("res", `above ${capLabel}`, `Files larger than ${capLabel}`, (f) =>
-              exceedsMaxResolution(f, maxShortSide),
-            ),
-          ]
-        : []),
-      set("big", "over 1 GB", "Files larger than 1 GB", (f) => f.size > 1024 ** 3),
-    ];
-  }, [filteredFiles, codecs, codec, copying, enc, maxShortSide, resolutions, maxResolution]);
-  const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
+  // Depends on the settings through the estimates, so not redone on every selection change.
+  const { codecs, resolutions, maxResolution } = settings;
+  const smartSets = useMemo(
+    () => compressSmartSets(shown ?? [], { codecs, resolutions, maxResolution, enc }),
+    [shown, codecs, resolutions, maxResolution, enc],
+  );
+  const smartOptions = smartSets.map(({ ids, ...s }) => ({
     ...s,
     active: ids.length > 0 && ids.length === selected.size && ids.every((id) => selected.has(id)),
-    onSelect: () => selectAllIds(ids),
+    onSelect: () => mode.pick(ids),
   }));
 
-  const totalSourceSize = selectedFiles.reduce((s, f) => s + f.size, 0);
-  const { bytes: totalEstSize, rough: totalRoughFiles } = sumEstimates(selectedFiles, enc);
-  const totalSavingsPct =
-    totalSourceSize > 0
-      ? Math.round(((totalSourceSize - totalEstSize) / totalSourceSize) * 100)
-      : 0;
+  const viewTotals = useMemo(() => totalsOf(shown ?? [], enc), [shown, enc]);
+  const picked = totalsOf(selectedFiles, enc);
 
-  const totalLabel = estimateLabel(totalEstSize, totalSourceSize);
-  const TotalIcon =
-    totalLabel.tone === "grow" ? TrendingUp : totalLabel.tone === "shrink" ? TrendingDown : Minus;
-
-  const skippedIds = new Set(preview?.skipped_ids);
-  const counted = selectedFiles.length > 0 ? selectedFiles : (filteredFiles ?? []);
-  const combineCounts = preview
+  const { combine } = settings;
+  const counted = selectedFiles.length > 0 ? selectedFiles : (shown ?? []);
+  const combineCounts = combine
     ? {
-        combined: counted.filter((f) => combineIds.has(f.id)).length,
-        skipped: counted.filter((f) => skippedIds.has(f.id)).length,
+        combined: counted.filter((f) => combine.ids.has(f.id)).length,
+        skipped: counted.filter((f) => combine.skipped.has(f.id)).length,
       }
     : null;
-
-  // Stats for every file in view (scope and filters applied), not just the selected ones
-  const viewTotalSize = useMemo(
-    () => (filteredFiles ?? []).reduce((s, f) => s + f.size, 0),
-    [filteredFiles],
-  );
-  const { bytes: viewEstSize, rough: viewRoughFiles } = useMemo(
-    () => sumEstimates(filteredFiles ?? [], enc),
-    [filteredFiles, enc],
-  );
-  const viewSavingsPct =
-    viewTotalSize > 0 ? Math.round(((viewTotalSize - viewEstSize) / viewTotalSize) * 100) : 0;
 
   const bulk = useBulkJob("compress", (done) => {
     if (done.status === "completed") {
       void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
     }
   });
-
   const handleStart = () => {
     if (selectedFiles.length === 0) return;
-    void bulk.launch(() =>
-      compressApi.start({
-        file_ids: selectedFiles.map((f) => f.id),
-        codec,
-        crf,
-        speed,
-        keep_original: keepOriginal,
-        max_resolution: copying || maxResolution === "original" ? null : maxResolution,
-        audio_mode: audioPick.mode,
-        audio_quality: audioPick.quality,
-        audio_stereo: audioPick.stereo,
-        combine_audio: audioPick.combine,
-        repair_audio: audioPick.repair,
-      }),
-    );
+    void bulk.launch(() => compressApi.start(settings.request(selectedFiles.map((f) => f.id))));
   };
 
-  const estimateBadge = (f: VideoFile) => {
-    const est = estimate(f, enc);
-    const label = estimateLabel(est.bytes, f.size);
-    return (
-      <span
-        title={est.rough ? ROUGH_HINT : undefined}
-        className={cn(
-          "text-3xs font-semibold px-1.5 py-0.5 rounded bg-black/60 font-mono",
-          TONE_CLASS[label.tone],
-        )}
-      >
-        {est.rough && label.tone !== "none" ? "~" : ""}
-        {label.text}
-      </span>
-    );
-  };
-
-  const estimateCells = (f: VideoFile) => {
-    const est = estimate(f, enc);
-    const label = estimateLabel(est.bytes, f.size);
-    return (
-      <>
-        <span
-          className={cn(
-            "text-xs shrink-0 w-16 text-right font-mono stacked:before:content-['→_']",
-            label.tone === "grow" ? "text-red-400" : "text-muted-foreground",
-          )}
-        >
-          {formatSize(est.bytes)}
-        </span>
-        <span
-          title={est.rough ? ROUGH_HINT : undefined}
-          className={cn("text-xs shrink-0 w-24 text-right font-semibold", TONE_CLASS[label.tone])}
-        >
-          {est.rough && label.tone !== "none" ? "~" : ""}
-          {label.text}
-        </span>
-      </>
-    );
-  };
+  const estimateOf = (f: VideoFile) => ({ size: f.size, ...estimateFile(f, enc) });
 
   const sortHeader = (label: string, key: SortKey, className: string) => (
     <ColHeader
@@ -436,57 +157,55 @@ export function Compress() {
     </FileListHeader>
   );
 
-  const body = (
-    <ShellBody
-      shell={shell}
-      scroller={scroller}
-      icon={Film}
-      layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-      sort={sort.control}
-      search={search}
-      onSearch={setSearch}
-      registry={videoFields}
-      builder={builder}
-      error={heavyQ.error ? { error: heavyQ.error, retry: () => void heavyQ.refetch() } : null}
+  const actions = (
+    <ActionRow
+      count={selected.size}
+      bytes={picked.size}
+      summary={<SelectionEstimate totals={picked} />}
+      selecting={mode.selecting}
+      onStart={mode.start}
+      onStop={mode.stop}
+      onAll={() => mode.pick(orderedIds)}
+      onNone={selectNone}
+      onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
+      allDisabled={orderedIds.length === 0 || selected.size === orderedIds.length}
+      onSmart={() => setSmartOpen(true)}
+      notice={
+        <CompressNotice
+          settings={settings}
+          selectedFiles={selectedFiles}
+          onLeaveOut={(ids) =>
+            setSelected((prev) => new Set([...prev].filter((id) => !ids.has(id))))
+          }
+        />
+      }
+      settings={{
+        label: "Settings",
+        value: compressSettingsLine(settings),
+        onOpen: () => drawer.setOpen(true),
+        hidden: drawer.docked && drawer.open,
+      }}
     >
-      {!filteredFiles || heavyQ.isLoading ? (
-        <GridSkeleton />
-      ) : (
-        <div className="space-y-3">
-          <SmartSelect options={smartOptions} />
-          {filteredFiles.length === 0 ? (
-            <EmptyState
-              icon={files && files.length > 0 ? SearchX : Film}
-              title="No files found"
-              description={
-                files && files.length > 0
-                  ? "No files match your filters."
-                  : "No files in this folder."
-              }
-              size="sm"
-            />
-          ) : (
-            <VideoFileBrowser
-              items={filteredFiles}
-              viewMode={viewMode}
-              cardSize={gridSize}
-              scrollElement={scroller}
-              selected={selected}
-              onToggle={toggleFile}
-              onPlay={setPlayingFile}
-              marquee={marqueeProps}
-              cardBadge={estimateBadge}
-              listHeader={listHeader}
-              trailing={estimateCells}
-            />
-          )}
-        </div>
-      )}
-    </ShellBody>
+      <Button
+        size="sm"
+        onClick={handleStart}
+        disabled={selected.size === 0 || bulk.isRunning || bulk.starting || settings.nothingToDo}
+        className="pointer-coarse:h-11"
+      >
+        {bulk.starting ? (
+          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+        ) : (
+          <Zap className="h-4 w-4 mr-2" />
+        )}
+        {selected.size > 0
+          ? `Compress ${selected.size.toLocaleString()} video${selected.size === 1 ? "" : "s"}`
+          : "Compress"}
+      </Button>
+    </ActionRow>
   );
 
   return (
-    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
+    <div ref={pageRef} className="p-4 md:p-8">
       {playingFile && (
         <VideoPlayerModal
           catalogue="video"
@@ -496,107 +215,102 @@ export function Compress() {
           onClose={() => setPlayingFile(null)}
         />
       )}
-
-      <div>
-        <PageTitle>Compress</PageTitle>
-        <p className="text-sm text-muted-foreground mt-1">
-          Re-encode library files with modern codecs to reduce storage. Originals saved to{" "}
-          <code className="font-mono text-xs">_originals/</code> when enabled.
-        </p>
-      </div>
-
-      <CompressEstimatePanel
-        codecs={codecChoices}
-        codec={codec}
-        onCodecChange={handleCodecChange}
-        speed={speed}
-        onSpeedChange={setSpeed}
-        showSpeed={showSpeed}
-        crf={crf}
-        onCrfChange={setCrf}
-        crfRange={crfRange}
-        keepOriginal={keepOriginal}
-        onKeepOriginalChange={setKeepOriginal}
-        resolutions={resolutions}
-        maxResolution={maxResolution}
-        onMaxResolutionChange={setMaxResolution}
-        audioOptions={audioOptions}
-        audio={audioPick}
-        onAudioChange={setAudioPick}
-        combineCounts={combineCounts}
-        combineError={
-          combineQ.error
-            ? getErrorMessage(combineQ.error, "Could not check which files can be combined")
-            : null
-        }
-        files={filteredFiles}
-        selectedCount={selected.size}
-        viewTotalSize={viewTotalSize}
-        viewEstSize={viewEstSize}
-        viewSavingsPct={viewSavingsPct}
-        totalSourceSize={totalSourceSize}
-        totalEstSize={totalEstSize}
-        totalSavingsPct={totalSavingsPct}
-        viewRoughFiles={viewRoughFiles}
-        totalRoughFiles={totalRoughFiles}
+      <SmartSelectDialog
+        open={smartOpen}
+        onOpenChange={setSmartOpen}
+        options={smartOptions}
+        rows={shown ?? []}
+        registry={videoFields}
+        estimate={(f) => estimateFile(f, enc).bytes}
+        hasSelection={selected.size > 0}
+        onSelect={(ids, add) => mode.pick(add ? [...selected, ...ids] : ids)}
       />
 
-      <BulkJobProgress
-        job={bulk}
-        jobId={bulk.jobId}
-        canRetry={canRetryCpu(bulk.job)}
-        onRetried={bulk.start}
-      />
-
-      {body}
-
-      <SelectionBar
-        count={selected.size}
-        bytes={totalSourceSize}
-        onClear={selectNone}
-        onSelectAll={() => selectAllIds(orderedIds)}
-        selectAllDisabled={selected.size === orderedIds.length}
-        summary={
-          <span className="flex items-center gap-2 text-sm">
-            <SelectionResultLead />
-            <span className="tabular-nums">{formatSize(totalEstSize)}</span>
-            <TapHint
-              content={`Estimate. The real size can differ by about 20%.${
-                totalRoughFiles > 0 ? " Some files use a rough guess." : ""
-              }`}
-              tooltip
-            >
-              <Badge
-                variant="secondary"
-                className={cn("touch-target font-mono text-xs", BADGE_TONE[totalLabel.tone])}
-              >
-                <TotalIcon aria-hidden className="h-3 w-3 mr-1" />
-                {totalRoughFiles > 0 ? "~" : ""}
-                {totalLabel.text}
-                {totalRoughFiles > 0 && <span className="sr-only"> (rough estimate)</span>}
-              </Badge>
-            </TapHint>
-          </span>
-        }
-      >
-        {nothingToDo && (
-          <span className="text-xs text-muted-foreground">
-            Video and audio are both set to copy
-          </span>
-        )}
-        <Button
-          size="sm"
-          onClick={handleStart}
-          disabled={bulk.isRunning || bulk.starting || nothingToDo}
+      <TooltipProvider delayDuration={150}>
+        <DrawerPage
+          drawer={drawer}
+          title="Encoding settings"
+          settings={
+            <CompressSettings
+              settings={settings}
+              drawer={drawer}
+              combineCounts={combineCounts}
+              combineError={
+                settings.combineError
+                  ? getErrorMessage(
+                      settings.combineError,
+                      "Could not check which files can be combined",
+                    )
+                  : null
+              }
+            />
+          }
+          footer={shown && <CompressTotals view={viewTotals} selected={picked} />}
         >
-          {bulk.starting ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Zap className="h-4 w-4 mr-2" />
-          )}
-          Compress
-        </Button>
-      </SelectionBar>
+          <div className="space-y-6">
+            <div>
+              <PageTitle>Compress</PageTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Re-encode library files with modern codecs to reduce storage. Originals saved to{" "}
+                <code className="font-mono text-xs">_originals/</code> when enabled.
+              </p>
+            </div>
+
+            <BulkJobProgress
+              job={bulk}
+              jobId={bulk.jobId}
+              canRetry={canRetryCpu(bulk.job)}
+              onRetried={bulk.start}
+            />
+
+            <ShellBody
+              shell={shell}
+              scroller={scroller}
+              icon={Film}
+              layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+              sort={sort.control}
+              search={search}
+              onSearch={setSearch}
+              registry={videoFields}
+              builder={builder}
+              error={
+                heavyQ.error ? { error: heavyQ.error, retry: () => void heavyQ.refetch() } : null
+              }
+              actions={actions}
+            >
+              {!shown || heavyQ.isLoading ? (
+                <GridSkeleton />
+              ) : shown.length === 0 ? (
+                <EmptyState
+                  icon={files && files.length > 0 ? SearchX : Film}
+                  title="No files found"
+                  description={
+                    files && files.length > 0
+                      ? "No files match your filters."
+                      : "No files in this folder."
+                  }
+                  size="sm"
+                />
+              ) : (
+                <VideoFileBrowser
+                  items={shown}
+                  viewMode={viewMode}
+                  cardSize={gridSize}
+                  scrollElement={scroller}
+                  selected={selected}
+                  selecting={mode.selecting}
+                  onToggle={mode.toggle}
+                  onPlay={setPlayingFile}
+                  marquee={mode.marqueeProps}
+                  cardBadge={(f) => <EstimateBadge {...estimateOf(f)} />}
+                  listHeader={listHeader}
+                  trailing={(f) => <EstimateCells {...estimateOf(f)} />}
+                />
+              )}
+            </ShellBody>
+          </div>
+        </DrawerPage>
+      </TooltipProvider>
     </div>
   );
 }

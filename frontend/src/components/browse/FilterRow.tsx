@@ -22,7 +22,7 @@ export function FilterRow<T, S extends string, F extends string>(
   };
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="contents md:flex md:basis-full md:flex-wrap md:items-center md:gap-2">
       {desktop && (
         <ToolbarSearch
           value={search}

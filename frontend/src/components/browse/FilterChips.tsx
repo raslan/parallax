@@ -60,7 +60,11 @@ export function FilterChips<T>({
   const named = name.trim() !== "";
   if (clauses.length === 0 && !named) return null;
   return (
-    <div role="group" aria-label="Active filters" className="flex flex-wrap items-center gap-1.5">
+    <div
+      role="group"
+      aria-label="Active filters"
+      className="flex flex-wrap items-center gap-1.5 max-md:order-3 max-md:basis-full"
+    >
       {named && (
         <Chip
           text={`Name: ${name.trim()}`}

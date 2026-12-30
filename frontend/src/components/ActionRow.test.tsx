@@ -1,0 +1,213 @@
+// @vitest-environment jsdom
+import { useState } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+
+const media = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useMediaQuery: (q: string) => (q.includes("min-width") ? media.desktop : false),
+}));
+
+import { ActionRow } from "@/components/ActionRow";
+import { FileGridCard, FileListRow } from "@/components/FileSelectGrid";
+import { useListSelection } from "@/hooks/useSelection";
+import { useSelectMode } from "@/hooks/useSelectMode";
+
+const FILES = [1, 2, 3].map((id) => ({
+  id,
+  filename: `f${id}.mp4`,
+  path: `/f${id}.mp4`,
+  size: 1024,
+}));
+
+function Page({
+  list = false,
+  onPlay = () => {},
+  hiddenSettings = false,
+  files = FILES,
+}: {
+  list?: boolean;
+  onPlay?: (id: number) => void;
+  hiddenSettings?: boolean;
+  files?: typeof FILES;
+}) {
+  const selection = useListSelection(files);
+  const mode = useSelectMode(selection);
+  const [ran, setRan] = useState<number[]>([]);
+  const File = list ? FileListRow : FileGridCard;
+  return (
+    <>
+      <ActionRow
+        count={selection.selected.size}
+        bytes={selection.selected.size * 1024}
+        summary={<span>half the size</span>}
+        selecting={mode.selecting}
+        onStart={mode.start}
+        onStop={mode.stop}
+        onAll={() => mode.pick(selection.orderedIds)}
+        onNone={selection.selectNone}
+        onInvert={() => mode.pick(selection.orderedIds.filter((id) => !selection.selected.has(id)))}
+        allDisabled={selection.selected.size === files.length}
+        settings={{
+          label: "Settings",
+          value: "HEVC",
+          onOpen: () => {},
+          hidden: hiddenSettings,
+        }}
+      >
+        <button
+          disabled={selection.selected.size === 0}
+          onClick={() => setRan([...selection.selected])}
+        >
+          Run
+        </button>
+      </ActionRow>
+      <input aria-label="A field" />
+      <p data-testid="ran">{ran.join(",")}</p>
+      {files.map((f) => (
+        <File
+          key={f.id}
+          file={f}
+          selected={selection.selected.has(f.id)}
+          selecting={mode.selecting}
+          onToggle={() => mode.toggle(f.id)}
+          onPlay={() => onPlay(f.id)}
+        />
+      ))}
+    </>
+  );
+}
+const button = (name: string | RegExp) => screen.getByRole("button", { name });
+const gone = (name: string | RegExp) => expect(screen.queryByRole("button", { name })).toBeNull();
+const file = (n: number) => screen.getByTitle(new RegExp(`f${n}.mp4$`));
+
+afterEach(() => {
+  cleanup();
+  media.desktop = true;
+  vi.useRealTimers();
+});
+
+describe.each([
+  ["cards", false],
+  ["rows", true],
+])("select mode on %s", (_, list) => {
+  it("a click opens a file, and selects it only while selecting", () => {
+    const onPlay = vi.fn();
+    render(<Page list={list} onPlay={onPlay} />);
+    fireEvent.click(file(1));
+    expect(onPlay).toHaveBeenCalledWith(1);
+    fireEvent.click(button("Select"));
+    fireEvent.click(file(2));
+    expect(onPlay).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toContain("1 selected · 1.0 KB");
+  });
+
+  it("holding a finger on a file selects it, and lifting it does not open the file", () => {
+    vi.useFakeTimers();
+    const onPlay = vi.fn();
+    render(<Page list={list} onPlay={onPlay} />);
+    fireEvent.pointerDown(file(2), { pointerType: "touch", clientX: 5, clientY: 5 });
+    act(() => void vi.advanceTimersByTime(500));
+    expect(screen.getByRole("status").textContent).toContain("1 selected");
+    fireEvent.pointerUp(file(2), { pointerType: "touch" });
+    fireEvent.click(file(2));
+    expect(onPlay).not.toHaveBeenCalled();
+    expect(screen.getByRole("status").textContent).toContain("1 selected");
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("a finger that moves is scrolling, and a mouse held down does nothing", () => {
+    vi.useFakeTimers();
+    render(<Page list={list} />);
+    fireEvent.pointerDown(file(2), { pointerType: "touch", clientX: 5, clientY: 5 });
+    fireEvent.pointerMove(file(2), { pointerType: "touch", clientX: 5, clientY: 40 });
+    act(() => void vi.advanceTimersByTime(500));
+    fireEvent.pointerDown(file(3), { pointerType: "mouse" });
+    act(() => void vi.advanceTimersByTime(500));
+    gone("Done");
+  });
+
+  it("keeps the ⋯ menu's button in both states", () => {
+    render(<Page list={list} />);
+    expect(screen.getAllByRole("button", { name: "More actions" })).toHaveLength(3);
+    fireEvent.click(button("Select"));
+    expect(screen.getAllByRole("button", { name: "More actions" })).toHaveLength(3);
+  });
+});
+
+describe("ActionRow", () => {
+  it("runs only what is selected, and nothing when nothing is", () => {
+    render(<Page />);
+    expect(button("Run").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(button("Select f3.mp4"));
+    fireEvent.click(button("Run"));
+    expect(screen.getByTestId("ran").textContent).toBe("3");
+  });
+
+  it("All, Invert and None change the picks and stay in the mode", () => {
+    render(<Page />);
+    fireEvent.click(button("Select all"));
+    expect(screen.getByRole("status").textContent).toContain("3 selected");
+    expect(button("All").hasAttribute("disabled")).toBe(true);
+    fireEvent.click(button("Select f1.mp4"));
+    fireEvent.click(button("Invert"));
+    expect(button("Select f1.mp4").getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("status").textContent).toContain("1 selected");
+    fireEvent.click(button("None"));
+    expect(screen.getByRole("status").textContent).toContain("0 selected");
+    expect(button("Done")).toBeTruthy();
+  });
+
+  it("stays in the mode when a filter hides the last pick", () => {
+    const view = render(<Page />);
+    fireEvent.click(button("Select f1.mp4"));
+    view.rerender(<Page files={FILES.slice(1)} />);
+    expect(screen.getByRole("status").textContent).toContain("0 selected");
+  });
+
+  it("Done and Escape end the mode and clear the picks", () => {
+    render(<Page />);
+    for (const end of [
+      () => fireEvent.click(button("Done")),
+      () => fireEvent.keyDown(document.body, { key: "Escape" }),
+    ]) {
+      fireEvent.click(button("Select f1.mp4"));
+      end();
+      gone("Done");
+      expect(button("Select f1.mp4").getAttribute("aria-pressed")).toBe("false");
+    }
+  });
+
+  it("Escape belongs to a field or an open menu first", () => {
+    render(<Page />);
+    fireEvent.click(button("Select f1.mp4"));
+    fireEvent.keyDown(screen.getByRole("textbox"), { key: "Escape" });
+    expect(button("Done")).toBeTruthy();
+    const menu = document.createElement("div");
+    menu.setAttribute("role", "menu");
+    document.body.append(menu);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+    expect(button("Done")).toBeTruthy();
+    menu.remove();
+  });
+
+  it("hides the settings button, and the estimate the drawer shows, while the drawer is open", () => {
+    const view = render(<Page />);
+    fireEvent.click(button("Select f1.mp4"));
+    expect(button(/^Settings\s*HEVC$/)).toBeTruthy();
+    expect(screen.getByText("half the size")).toBeTruthy();
+    view.rerender(<Page hiddenSettings />);
+    gone(/^Settings\s*HEVC$/);
+    expect(screen.queryByText("half the size")).toBeNull();
+  });
+
+  it("on a phone starts with Select alone, and has every control once selecting", () => {
+    media.desktop = false;
+    render(<Page />);
+    gone("Select all");
+    expect(button(/^Settings\s*HEVC$/)).toBeTruthy();
+    expect(button("Run")).toBeTruthy();
+    fireEvent.click(button("Select"));
+    for (const name of ["All", "None", "Invert", "Done"]) expect(button(name)).toBeTruthy();
+  });
+});
