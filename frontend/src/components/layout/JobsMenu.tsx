@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useAutoAnimate } from "@formkit/auto-animate/react";
-import { Square } from "lucide-react";
+import { Square, X } from "lucide-react";
 import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/popover";
 import { JobRadialIcon } from "./JobRadialIcon";
 import { useJobsFeed } from "@/hooks/useJobsFeed";
@@ -10,6 +10,7 @@ import { api, qk } from "@/lib/api";
 import type { Job } from "@/types/job";
 import { RelativeTime } from "@/components/RelativeTime";
 import { jobLabel } from "@/lib/jobs";
+import { jobWords } from "@/lib/jobWords";
 import { StatusDot } from "@/components/StatusDot";
 import { cn } from "@/lib/utils";
 
@@ -37,6 +38,7 @@ export function JobsMenu() {
     queryFn: () => api.getJobs(),
   });
   const active = jobs.filter((j) => isActive(j.status));
+  const words = jobWords(active);
   const recent = jobs.filter((j) => !isActive(j.status)).slice(0, 8);
 
   const openJob = (id: number) => {
@@ -61,10 +63,16 @@ export function JobsMenu() {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger
-        aria-label={`Jobs${activeCount ? ` (${activeCount} active)` : ""}`}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground hover:text-foreground"
+        aria-label={`Jobs${activeCount ? ` (${activeCount} active)` : ""}${words ? `: ${words.long}` : ""}`}
+        className="inline-flex min-h-11 min-w-11 items-center justify-center gap-2.5 rounded-md px-2 text-muted-foreground transition-colors hover:text-foreground"
       >
         <JobRadialIcon progress={aggregateProgress} count={activeCount} />
+        {words && (
+          <span aria-hidden className="animate-fade-in whitespace-nowrap text-xs tabular-nums">
+            <span className="lg:hidden">{words.short}</span>
+            <span className="max-lg:hidden">{words.long}</span>
+          </span>
+        )}
       </PopoverTrigger>
       {/* The padding keeps it a rem off the screen edge on a phone, where it is nearly as wide. */}
       <PopoverContent collisionPadding={16} className="w-[min(20rem,calc(100vw-2rem))]">
@@ -103,12 +111,16 @@ export function JobsMenu() {
               </button>
               <button
                 type="button"
-                title="Stop this job"
-                aria-label="Stop this job"
+                title={j.status === "pending" ? "Remove this job" : "Stop this job"}
+                aria-label={j.status === "pending" ? "Remove this job" : "Stop this job"}
                 onClick={() => void cancel(j.id)}
                 className="touch-target shrink-0 rounded p-1 text-muted-foreground hover:text-destructive"
               >
-                <Square className="h-3.5 w-3.5" />
+                {j.status === "pending" ? (
+                  <X className="h-3.5 w-3.5" />
+                ) : (
+                  <Square className="h-3.5 w-3.5" />
+                )}
               </button>
             </div>
           ))}

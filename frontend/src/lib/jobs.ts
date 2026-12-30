@@ -34,6 +34,9 @@ const TYPE_LABEL: Record<string, string> = {
   delete: "Cleanup",
 };
 
+/** @public For the test that every type has its words. */
+export const JOB_TYPES = Object.keys(TYPE_LABEL);
+
 /**
  * Human label for a job type; falls back to the raw type string. `settings` is the job's JSON
  * parameters: an Observatory scan queued by "Refresh data" carries `refresh: true` and reads

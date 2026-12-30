@@ -71,8 +71,10 @@ describe("JobsMenu", () => {
     ]);
     renderMenu();
     fireEvent.click(await screen.findByRole("button", { name: /jobs/i }));
-    expect(await screen.findByText(/Compress/)).toBeDefined();
-    expect(screen.getByText(/Scan/)).toBeDefined();
+    expect(await screen.findByText("Compress")).toBeDefined();
+    expect(screen.getByText("Scan")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Stop this job" })).toBeDefined();
+    expect(screen.getByText("Compressing 143 of 380")).toBeDefined();
   });
 
   it("navigates to the focused job on row click", async () => {
