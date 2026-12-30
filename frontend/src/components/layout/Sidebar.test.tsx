@@ -1,12 +1,15 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { qk } from "@/lib/api";
 import { Sidebar } from "./Sidebar";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  localStorage.clear();
+});
 
 const at = (path: string, { video = 1, image = 1 } = {}) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -75,5 +78,22 @@ describe("Sidebar", () => {
     expect(screen.getByRole("link", { name: /Files/ })).toBeDefined();
     expect(screen.queryByRole("link", { name: /Libraries/ })).toBeNull();
     expect(screen.queryByRole("link", { name: /Compress/ })).toBeNull();
+  });
+
+  it("narrows to icons that keep their names, and stays that way", () => {
+    at("/files");
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    const expand = () => screen.getByRole("button", { name: "Expand sidebar" });
+    expect(expand().getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByRole("link", { name: "Compress" }).getAttribute("href")).toBe("/compress");
+    cleanup();
+    at("/settings?tab=ai");
+    expect(screen.getByRole("link", { name: "AI Models" }).getAttribute("aria-current")).toBe(
+      "page",
+    );
+    fireEvent.click(expand());
+    cleanup();
+    at("/files");
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeDefined();
   });
 });
