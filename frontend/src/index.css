@@ -17,6 +17,22 @@
     @slot;
   }
 }
+/* The files' row (`LibraryBrowse`) while files are being selected in too little room for all of
+   it. `tucked` is the name box, unless it is in use; `tight` is narrower still. */
+@custom-variant tucked {
+  @container row (width < 56rem) {
+    .group\/row:has([data-selecting]) &:not(:focus-within, :has(input:not(:placeholder-shown))) {
+      @slot;
+    }
+  }
+}
+@custom-variant tight {
+  @container row (width < 44rem) {
+    .group\/row:has([data-selecting]) & {
+      @slot;
+    }
+  }
+}
 /* A file list's stacked rows (`components/FileSelectGrid.tsx`): on a phone, and wherever the list
    itself is too narrow to give the columns and still leave the name room (a tablet, a small
    window). The width asked is that of the nearest `@container/filelist`. */

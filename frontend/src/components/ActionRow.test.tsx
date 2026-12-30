@@ -146,7 +146,9 @@ describe("ActionRow", () => {
 
   it("All, Invert and None change the picks and stay in the mode", () => {
     render(<Page />);
-    fireEvent.click(button("Select all"));
+    gone("All");
+    fireEvent.click(button("Select"));
+    fireEvent.click(button("All"));
     expect(screen.getByRole("status").textContent).toContain("3 selected");
     expect(button("All").hasAttribute("disabled")).toBe(true);
     fireEvent.click(button("Select f1.mp4"));
@@ -204,7 +206,7 @@ describe("ActionRow", () => {
   it("on a phone starts with Select alone, and has every control once selecting", () => {
     media.desktop = false;
     render(<Page />);
-    gone("Select all");
+    gone("All");
     expect(button(/^Settings\s*HEVC$/)).toBeTruthy();
     expect(button("Run")).toBeTruthy();
     fireEvent.click(button("Select"));

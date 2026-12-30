@@ -63,7 +63,7 @@ export function FilterChips<T>({
     <div
       role="group"
       aria-label="Active filters"
-      className="flex flex-wrap items-center gap-1.5 max-md:order-3 max-md:basis-full"
+      className="flex flex-wrap items-center gap-1.5 order-3 basis-full"
     >
       {named && (
         <Chip

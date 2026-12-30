@@ -223,7 +223,8 @@ describe("selecting on Compress", () => {
     ]);
     renderPage("/compress");
     await screen.findByText("deep.mp4");
-    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
     expect(screen.getByText(/1 is already HEVC\./)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Leave it out" }));
     expect(screen.queryByText(/already HEVC/)).toBeNull();
@@ -312,7 +313,8 @@ describe("jobs on the files", () => {
     expect(screen.queryByRole("button", { name: "Select top.mp4" })).toBeNull();
 
     // The rest can still be queued, with other settings, and All leaves the busy one out.
-    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
     fireEvent.click(screen.getByRole("button", { name: "Add 1 to queue" }));
     await waitFor(() => expect(calls.start).toHaveBeenCalledTimes(2));
     expect(calls.start.mock.calls[1]![0]).toMatchObject({ file_ids: [2] });

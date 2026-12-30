@@ -63,7 +63,7 @@ export function LibraryBrowse({
   covers?: ReadonlyMap<string, CatalogueRow>;
   /** The page's name box, View & Filter button and filter chips; they stay in view. */
   filters?: ReactNode;
-  /** The page's selection and actions, under the filters. */
+  /** The page's selection and actions, on the filters' row. */
   actions?: ReactNode;
   /** The folder cards' own buttons (the Files pages). */
   onRename?: (folder: FolderNodeInfo) => void;
@@ -115,8 +115,9 @@ export function LibraryBrowse({
         collapse={view && view.files.length > 0 ? { showAll, onShowAll: setShowAll } : undefined}
       />
       {filters && (
-        // One wrapping row: on a phone the two mix, so Select stands beside View & Filter.
-        <div className="sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 bg-background px-4 py-2 md:-mx-8 md:px-8">
+        // One row, and what belongs under it. A container on desktop only: it would hold the
+        // phone's fixed action strip.
+        <div className="group/row md:@container/row sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 bg-background px-4 py-2 md:-mx-8 md:px-8">
           {filters}
           {actions}
         </div>

@@ -200,11 +200,7 @@ export function Compress() {
         disabled={selected.size === 0 || jobs.starting || settings.nothingToDo}
         className="pointer-coarse:h-11"
       >
-        {jobs.starting ? (
-          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-        ) : (
-          <Zap className="h-4 w-4 mr-2" />
-        )}
+        {jobs.starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
         {startLabel(selected.size, jobs.anyActive)}
       </Button>
     </ActionRow>

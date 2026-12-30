@@ -4,7 +4,7 @@ import { FilterChips } from "@/components/browse/FilterChips";
 import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 
-/** The name box, View & Filter, and a chip for each filter in force, over a page's files. */
+/** The name box, View & Filter, and under them a chip for each filter in force. */
 export function FilterRow<T, S extends string, F extends string>(
   props: Omit<
     ComponentProps<typeof ViewFilterSheet<T, S, F>>,
@@ -22,13 +22,13 @@ export function FilterRow<T, S extends string, F extends string>(
   };
 
   return (
-    <div className="contents md:flex md:basis-full md:flex-wrap md:items-center md:gap-2">
+    <>
       {desktop && (
         <ToolbarSearch
           value={search}
           onChange={onSearch}
           placeholder="Filter by name…"
-          className="w-56"
+          className="w-56 shrink-0 transition-[width] duration-200 ease-out tucked:w-8 tucked:[&_input]:pr-0 tucked:[&_input]:placeholder:text-transparent"
         />
       )}
       <ViewFilterSheet
@@ -36,6 +36,7 @@ export function FilterRow<T, S extends string, F extends string>(
         open={open}
         onOpenChange={(v) => (v ? show(null) : setOpen(false))}
         editClause={editClause}
+        triggerClassName="shrink-0 [&>svg]:mr-0 tight:w-9 tight:px-0 tight:[&>span:first-of-type]:hidden"
       />
       <FilterChips
         builder={builder}
@@ -44,6 +45,6 @@ export function FilterRow<T, S extends string, F extends string>(
         onEditName={() => show(null)}
         onClearName={() => onSearch("")}
       />
-    </div>
+    </>
   );
 }
