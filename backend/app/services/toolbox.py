@@ -6,7 +6,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import threading
 from collections.abc import Callable
 from functools import partial
 
@@ -59,6 +58,7 @@ from app.services.encoder import (
     hw_upload_filter,
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
+from app.services.job_files import InFlight
 from app.services.originals import keep_aside
 from app.services.reencode import codec_like
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, software_encoder
@@ -812,8 +812,7 @@ def run_toolbox_job(
         # concurrent files; total in-flight files scales with GPU count.
         per_device = max(1, int(get_setting(db, "max_concurrent_transcodes", "1")))
 
-        fracs: dict[str, float] = {}
-        fracs_lock = threading.Lock()
+        in_flight_files = InFlight(job_id)
         log_q: _queue.SimpleQueue = _queue.SimpleQueue()
         completed = failed = 0
         outcomes = FileOutcomes()
@@ -833,13 +832,6 @@ def run_toolbox_job(
             else per_device
         )
 
-        def make_progress_cb(path: str) -> Callable[[float], None]:
-            def cb(frac: float) -> None:
-                with fracs_lock:
-                    fracs[path] = frac
-
-            return cb
-
         def do_one(path: str) -> tuple[str, bool, str | None]:
             fname = os.path.basename(path)
             log_q.put(("info", f"Fixing: {fname}"))
@@ -847,25 +839,22 @@ def run_toolbox_job(
                 path,
                 settings,
                 job_id,
-                progress_cb=make_progress_cb(path),
+                progress_cb=in_flight_files.start(path),
                 note_cb=lambda msg, level="info": log_q.put((level, msg)),
                 keep_original=keep_original,
                 gpu_pools=gpu_pools,
                 force_cpu=bool(settings.get("force_cpu")),
             )
-            with fracs_lock:
-                fracs.pop(path, None)
-                if gpu_failed:
-                    gpu_failed_paths.append(path)
+            if gpu_failed:
+                gpu_failed_paths.append(path)
             if ok:
                 _rescan_after_job(path, final_path)
+            in_flight_files.finish(path, ok, err, final_path)
             return path, ok, err
 
         def flush_to_db() -> None:
             write_queued_logs(db, job_id, log_q)
-            with fracs_lock:
-                in_flight = sum(fracs.values())
-                active_names = [os.path.basename(p) for p in fracs.keys()]
+            in_flight, active_names = in_flight_files.now()
             processed = completed + failed
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
@@ -897,6 +886,7 @@ def run_toolbox_job(
                     except Exception as exc:  # noqa: BLE001
                         # One file blowing up costs only itself (see run_compress_job).
                         path, ok, err = future_map[fut], False, str(exc) or type(exc).__name__
+                        in_flight_files.finish(path, ok, err, None)
                     outcomes.record(path, ok, err, log_q)
                     completed, failed = outcomes.completed, outcomes.failed
 

@@ -1,5 +1,5 @@
 {
-  "backend/app/services/compressor.py": 1045,
+  "backend/app/services/compressor.py": 1035,
   "backend/app/services/gallery_dl.py": 804,
-  "backend/app/services/toolbox.py": 931
+  "backend/app/services/toolbox.py": 921
 }

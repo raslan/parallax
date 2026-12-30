@@ -15,7 +15,6 @@ import queue as _queue
 import re
 import subprocess
 import tempfile
-import threading
 from collections.abc import Callable, Sequence
 from functools import partial
 
@@ -40,6 +39,7 @@ from app.services.common import (
     temp_sibling_path,
     unwritable_folder,
 )
+from app.services.job_files import InFlight
 from app.services.originals import keep_aside
 
 logger = logging.getLogger(__name__)
@@ -481,19 +481,11 @@ def run_audio_toolbox_job(
 
         total = len(paths)
         results: list[dict] = []
-        fracs: dict[str, float] = {}
-        fracs_lock = threading.Lock()
+        in_flight_files = InFlight(job_id)
         # Filled by the worker threads, written to the job log by the runner's own session.
         notes: _queue.SimpleQueue[tuple[str, str]] = _queue.SimpleQueue()
 
         arm_cancel(job_id)
-
-        def make_progress_cb(path: str) -> Callable[[float], None]:
-            def cb(frac: float) -> None:
-                with fracs_lock:
-                    fracs[path] = frac
-
-            return cb
 
         def do_one(path: str) -> dict:
             fname = os.path.basename(path)
@@ -503,11 +495,11 @@ def run_audio_toolbox_job(
                 settings,
                 keep_original,
                 job_id,
-                progress_cb=make_progress_cb(path),
+                progress_cb=in_flight_files.start(path),
                 note_cb=lambda note: notes.put(("warning", f"{fname}: {note}")),
             )
-            with fracs_lock:
-                fracs.pop(path, None)
+            final = os.path.splitext(path)[0] + ".m4a" if settings.get("to_m4a") else path
+            in_flight_files.finish(path, ok, err, final)
             return {"path": path, "ok": ok, "error": err}
 
         def write_notes() -> None:
@@ -517,9 +509,7 @@ def run_audio_toolbox_job(
 
         def flush_to_db() -> None:
             write_notes()
-            with fracs_lock:
-                in_flight = sum(fracs.values())
-                active_names = [os.path.basename(p) for p in fracs]
+            in_flight, active_names = in_flight_files.now()
             processed = len(results)
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
@@ -555,6 +545,7 @@ def run_audio_toolbox_job(
                                 "ok": False,
                                 "error": str(exc) or type(exc).__name__,
                             }
+                            in_flight_files.finish(result["path"], False, result["error"], None)
                         results.append(result)
                         fname = os.path.basename(result["path"])
                         if result["ok"]:

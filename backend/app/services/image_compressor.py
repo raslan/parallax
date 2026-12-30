@@ -26,6 +26,7 @@ from app.services import (
     image_compress_io,
     image_compress_plan,
     image_replace,
+    job_files,
     live_photo,
     stats,
 )
@@ -244,7 +245,9 @@ class _Batch:
                 self.running[fid] = name
                 _progress(self.job_id, current_file=" · ".join(self.running.values()))
             _log(self.job_id, f"Compressing: {name}")
+            job_files.set_progress(self.job_id, s.path, 0)
             result = self.compress(s)
+            job_files.finish_image(self.job_id, s.path, result)
         _log_outcome(self.job_id, name, result)
         with self.lock:
             self.running.pop(fid, None)

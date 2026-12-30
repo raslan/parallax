@@ -6,7 +6,6 @@ import re
 import shutil
 import subprocess
 import tempfile
-import threading
 from collections.abc import Callable
 from functools import partial
 from typing import NamedTuple
@@ -51,6 +50,7 @@ from app.services.encoder import (
     hw_upload_filter,
 )
 from app.services.gpu_pool import GPUDevice, GpuPool, is_hwaccel_failure
+from app.services.job_files import InFlight
 from app.services.originals import keep_aside
 from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed
 from app.services.scanner import _int_or_none, is_cover_art, rescan_file
@@ -880,8 +880,7 @@ def run_compress_job(
         per_device = max(1, int(get_setting(db, "max_concurrent_transcodes", "1")))
 
         # Shared state — accessed from worker threads under lock
-        fracs: dict[str, float] = {}
-        fracs_lock = threading.Lock()
+        in_flight_files = InFlight(job_id)
         log_q: _queue.SimpleQueue = _queue.SimpleQueue()
         completed = failed = 0
         outcomes = FileOutcomes()
@@ -899,13 +898,6 @@ def run_compress_job(
             per_device * len(gpu_pool._devices) if gpu_pool and gpu_pool._devices else per_device
         )
 
-        def make_progress_cb(path: str) -> Callable[[float], None]:
-            def cb(frac: float) -> None:
-                with fracs_lock:
-                    fracs[path] = frac
-
-            return cb
-
         def do_one(path: str) -> tuple[str, bool, str | None]:
             fname = os.path.basename(path)
             log_q.put(("info", f"Compressing: {fname}"))
@@ -921,7 +913,7 @@ def run_compress_job(
                     crf,
                     speed,
                     job_id,
-                    progress_cb=make_progress_cb(path),
+                    progress_cb=in_flight_files.start(path),
                     keep_original=keep_original,
                     gpu=gpu,
                     max_resolution=max_resolution,
@@ -948,7 +940,7 @@ def run_compress_job(
                         crf,
                         speed,
                         job_id,
-                        progress_cb=make_progress_cb(path),
+                        progress_cb=in_flight_files.start(path),
                         keep_original=keep_original,
                         gpu=gpu,
                         max_resolution=max_resolution,
@@ -959,23 +951,20 @@ def run_compress_job(
                 # Whatever happens, a held slot goes back, or the next file waits for it forever.
                 if gpu is not None:
                     gpu_pool.release(gpu)
-            with fracs_lock:
-                fracs.pop(path, None)
-                if gpu_failed:
-                    gpu_failed_paths.append(path)
+            if gpu_failed:
+                gpu_failed_paths.append(path)
             if ok and final_path:
                 _rescan_after_job(path, final_path)
                 try:
                     note_bytes(job_id, src_size, os.path.getsize(final_path))
                 except OSError:
                     pass
+            in_flight_files.finish(path, ok, err, final_path)
             return path, ok, err
 
         def flush_to_db() -> None:
             write_queued_logs(db, job_id, log_q)
-            with fracs_lock:
-                in_flight = sum(fracs.values())
-                active_names = [os.path.basename(p) for p in fracs.keys()]
+            in_flight, active_names = in_flight_files.now()
             processed = completed + failed
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
@@ -1011,6 +1000,7 @@ def run_compress_job(
                         # this loop, and the pool would then run every queued file before the
                         # job could fail, with nothing left to see a cancel.
                         path, ok, err = future_map[fut], False, str(exc) or type(exc).__name__
+                        in_flight_files.finish(path, ok, err, None)
                     outcomes.record(path, ok, err, log_q)
                     completed, failed = outcomes.completed, outcomes.failed
 

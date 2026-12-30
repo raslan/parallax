@@ -99,7 +99,7 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
 class JobFile(BaseModel):
     id: int
     path: str
-    state: Literal["queued", "running", "done", "failed"]
+    state: Literal["queued", "running", "done", "skipped", "failed"]
     size: int
     codec: str | None
     result_path: str | None
@@ -114,7 +114,8 @@ class JobFiles(BaseModel):
 
 @router.get("/{job_id}/files", response_model=JobFiles, summary="Get the files of a job")
 def get_job_files(job_id: int, db: Session = Depends(get_db)):
-    """The files a job holds and what became of each one. Empty for a job that does not work on
+    """The files a job holds and what became of each one. `error` says why a file failed, or why
+    it was left as it was. Empty for a job that does not work on
     chosen files, and for a job that ended before the last restart."""
     if not db.get(Job, job_id):
         raise HTTPException(404, "Job not found")

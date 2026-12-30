@@ -24,6 +24,7 @@ from app.services import (  # noqa: F401  (image_formats registers HEIC/HEIF wit
     file_props,
     fs_watcher,
     image_formats,
+    job_files,
     upscale_plan,
     upscale_runtime,
 )
@@ -257,27 +258,31 @@ def run_image_upscale_job(
 
         # Tiles per file drive the progress bar; unknown sizes are read header-only.
         total_tiles = 0
+        tiles_of: dict[str, int] = {}
         for s in sources:
             if not (s.width and s.height):
                 size = header_size(s.path)
                 s.width, s.height = size if size else (None, None)
             if s.width and s.height:
                 sw, sh = upscale_plan.prescaled_size(s.width, s.height, prescale)
-                total_tiles += len(upscale_plan.plan_tiles(sh, sw))
+                tiles_of[s.path] = len(upscale_plan.plan_tiles(sh, sw))
+                total_tiles += tiles_of[s.path]
         total_tiles = max(total_tiles, 1)
 
         arm_cancel(job_id)
-        done_tiles = 0
+        done_tiles = file_tiles = 0
         last_write = 0.0
         results: list[dict] = []
-        current = ""
+        current = path = ""
 
         def is_cancelled() -> bool:
             return should_cancel(job_id)
 
         def on_tile() -> None:
-            nonlocal done_tiles, last_write
+            nonlocal done_tiles, file_tiles, last_write
             done_tiles += 1
+            file_tiles += 1
+            job_files.set_progress(job_id, path, min(file_tiles / tiles_of.get(path, 1), 1.0))
             t = time.monotonic()
             if t - last_write >= _PROGRESS_INTERVAL:
                 last_write = t
@@ -293,7 +298,9 @@ def run_image_upscale_job(
                 if is_cancelled():
                     cancelled = True
                     break
-                current = os.path.basename(s.path)
+                path, file_tiles = s.path, 0
+                current = os.path.basename(path)
+                job_files.set_progress(job_id, path, 0)
                 _set_job(job_id, current_file=current)
                 res = _upscale_one(
                     s, tier, scale, prescale, replace, keep_original, dev, is_cancelled, on_tile
@@ -302,6 +309,7 @@ def run_image_upscale_job(
                     cancelled = True
                     break
                 results.append(res)
+                job_files.finish_image(job_id, path, res)
                 _set_job(job_id, processed_files=len(results))
         finally:
             clear_cancel(job_id)

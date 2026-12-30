@@ -14,7 +14,6 @@ import os
 import queue as _queue
 import subprocess
 import tempfile
-import threading
 from collections.abc import Callable
 from functools import partial
 
@@ -29,6 +28,7 @@ from app.services import (
     audio_scanner,
     audio_tags,
     file_props,
+    job_files,
     media_length,
 )
 from app.services.common import (
@@ -45,6 +45,7 @@ from app.services.common import (
     temp_sibling_path,
     unwritable_folder,
 )
+from app.services.job_files import InFlight
 from app.services.originals import keep_aside
 from app.services.stats import note_bytes
 
@@ -392,8 +393,7 @@ def run_audio_compress_job(
         ext = ".m4a" if m4a and codec == "opus" else codec_meta["ext"]
 
         # Shared state — touched from worker threads under lock.
-        fracs: dict[str, float] = {}
-        fracs_lock = threading.Lock()
+        in_flight_files = InFlight(job_id)
         log_q: _queue.SimpleQueue = _queue.SimpleQueue()
         completed = 0
         failures: list[tuple[str, str]] = []
@@ -402,13 +402,6 @@ def run_audio_compress_job(
         was_cancelled = False
 
         arm_cancel(job_id)
-
-        def make_progress_cb(path: str) -> Callable[[float], None]:
-            def cb(frac: float) -> None:
-                with fracs_lock:
-                    fracs[path] = frac
-
-            return cb
 
         def do_one(path: str) -> tuple[str, str, str | None]:
             """Returns (path, outcome, err); outcome ∈ {ok, skipped, error, cancelled}."""
@@ -420,6 +413,7 @@ def run_audio_compress_job(
             src_codec, src_bitrate = meta.get("codec_name"), meta.get("bitrate")
             if is_already_at_target(src_codec, src_bitrate, codec, bitrate_kbps):
                 log_q.put(("info", f"Skipped (already at target): {fname}"))
+                job_files.skip_file(job_id, path, "Already at target")
                 return path, "skipped", None
 
             log_q.put(("info", f"Compressing: {fname}"))
@@ -434,18 +428,18 @@ def run_audio_compress_job(
                 bitrate_kbps,
                 job_id,
                 duration=meta.get("duration") or 0.0,
-                progress_cb=make_progress_cb(path),
+                progress_cb=in_flight_files.start(path),
                 keep_original=keep_original,
                 note_cb=lambda note: log_q.put(("warning", f"{fname}: {note}")),
             )
-            with fracs_lock:
-                fracs.pop(path, None)
+            final = os.path.splitext(path)[0] + ext
+            in_flight_files.finish(path, ok, err, final)
             if ok:
                 try:
                     note_bytes(
                         job_id,
                         src_size,
-                        os.path.getsize(os.path.splitext(path)[0] + ext),
+                        os.path.getsize(final),
                         meta.get("duration") or 0.0,
                     )
                 except OSError:
@@ -462,9 +456,7 @@ def run_audio_compress_job(
                     log(db, job_id, msg, level)
                 except _queue.Empty:
                     break
-            with fracs_lock:
-                in_flight = sum(fracs.values())
-                active_names = [os.path.basename(p) for p in fracs.keys()]
+            in_flight, active_names = in_flight_files.now()
             processed = completed + len(failures) + len(skipped)
             pct = (processed + in_flight) / total * 100 if total else 100.0
             job.progress = min(pct, 99.0)
@@ -500,6 +492,7 @@ def run_audio_compress_job(
                             "error",
                             str(exc) or type(exc).__name__,
                         )
+                        in_flight_files.finish(path, False, err, None)
                     fname = os.path.basename(path)
                     if outcome == "ok":
                         completed += 1

@@ -5,7 +5,7 @@ In memory only: a restart cancels every job (`main.py`), so there is nothing to 
 
 import os
 import threading
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.models.job import Job
 
 Kind = Literal["video", "audio", "image"]
-State = Literal["queued", "running", "done", "failed"]
+State = Literal["queued", "running", "done", "skipped", "failed"]
 
 _KEEP_FINISHED = 50
 
@@ -115,13 +115,74 @@ def finish_file(job_id: int, path: str, error: str | None, result_path: str | No
             size = os.path.getsize(result_path)
         except OSError:
             size = None
+    _finish(job_id, path, "done" if error is None else "failed", error, result_path, size)
+
+
+def skip_file(job_id: int, path: str, reason: str) -> None:
+    """The job left the file as it was, on purpose. The snapshot's `error` says why."""
+    _finish(job_id, path, "skipped", reason)
+
+
+def finish_image(job_id: int, path: str, result: dict) -> None:
+    """Take one of the image runners' own results: an `output`, or why there is none."""
+    if result["output"]:
+        finish_file(job_id, path, None, result["output"])
+    elif result["skipped"]:
+        skip_file(job_id, path, result["skipped"])
+    else:
+        finish_file(job_id, path, result["error"] or "Unknown error")
+
+
+def _finish(
+    job_id: int,
+    path: str,
+    state: State,
+    error: str | None,
+    result_path: str | None = None,
+    result_size: int | None = None,
+) -> None:
     with _lock:
         entry = _entry(job_id, path)
         if entry:
-            entry.state = "done" if error is None else "failed"
+            entry.state = state
             entry.error = error
             entry.result_path = result_path
-            entry.result_size = size
+            entry.result_size = result_size
+
+
+class InFlight:
+    """The files a pool runner is working on right now and how far along each one is."""
+
+    def __init__(self, job_id: int) -> None:
+        self._job_id = job_id
+        self._lock = threading.Lock()
+        self._fractions: dict[str, float] = {}
+
+    def start(self, path: str) -> Callable[[float], None]:
+        """The callback that takes the file's progress, from 0 to 1."""
+        set_progress(self._job_id, path, 0)
+
+        def report(fraction: float) -> None:
+            with self._lock:
+                self._fractions[path] = fraction
+            set_progress(self._job_id, path, fraction)
+
+        return report
+
+    def finish(self, path: str, ok: bool, error: str | None, result_path: str | None) -> None:
+        """A cancelled file gets no result: nothing happened to it."""
+        with self._lock:
+            self._fractions.pop(path, None)
+        if ok:
+            finish_file(self._job_id, path, None, result_path)
+        elif error != "Cancelled":
+            finish_file(self._job_id, path, error or "Unknown error")
+
+    def now(self) -> tuple[float, list[str]]:
+        """The sum of the fractions, and the names of the files."""
+        with self._lock:
+            names = [os.path.basename(p) for p in self._fractions]
+            return sum(self._fractions.values()), names
 
 
 def _entry(job_id: int, path: str) -> _Entry | None:

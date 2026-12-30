@@ -10,6 +10,7 @@ from dataclasses import dataclass, replace
 
 from app.database import SessionLocal
 from app.models.job import Job, JobStatus
+from app.services import job_files
 from app.services.audio_mix import normalize_language, track_title, written_language
 from app.services.common import (
     arm_cancel,
@@ -731,6 +732,8 @@ def run_splice_job(job_id: int, ids: list[int], paths: list[str], settings: dict
         def progress(frac: float) -> None:
             job.progress = min(frac * 100, 99.0)
             db.commit()
+            for path in paths:
+                job_files.set_progress(job_id, path, frac)
 
         try:
             final = perform_merge(
@@ -752,8 +755,13 @@ def run_splice_job(job_id: int, ids: list[int], paths: list[str], settings: dict
             job.error = str(e)
             job.finished_at = now()
             db.commit()
+            for path in paths:
+                job_files.finish_file(job_id, path, str(e))
             log(db, job_id, f"Merge failed — {e}", "error")
             return
+
+        for path in paths:
+            job_files.finish_file(job_id, path, None, final)
 
         try:  # immediate library refresh: prunes the moved sources, ingests the output
             from app.services import fs_watcher
