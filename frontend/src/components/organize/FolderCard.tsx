@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link, type To } from "react-router";
 import { Folder, GitMerge, Pencil, Trash2 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -87,6 +87,7 @@ export function FolderCard({
   onRename,
   onMerge,
   redact = false,
+  cover,
 }: {
   folder: FolderNodeInfo;
   parentTotal: Counts;
@@ -100,6 +101,8 @@ export function FolderCard({
   onRename?: (folder: FolderNodeInfo) => void;
   onMerge?: (folder: FolderNodeInfo) => void;
   redact?: boolean;
+  /** A picture behind the grid card's text, dark enough itself for the text to be read. */
+  cover?: ReactNode;
 }) {
   const exit = leaving
     ? "pointer-events-none scale-95 opacity-0 transition-[transform,opacity] duration-150 ease-in motion-reduce:scale-100"
@@ -195,8 +198,9 @@ export function FolderCard({
       <Link
         to={to}
         draggable={false}
-        className="flex h-full w-full flex-col gap-2 rounded-lg border bg-px-elevated p-3 text-left transition-[transform,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 focus-visible:-translate-y-0.5 focus-visible:border-primary/60 focus-visible:outline-hidden"
+        className="relative isolate flex h-full w-full flex-col gap-2 rounded-lg border bg-px-elevated p-3 text-left transition-[transform,border-color] duration-150 ease-out hover:-translate-y-0.5 hover:border-primary/50 focus-visible:-translate-y-0.5 focus-visible:border-primary/60 focus-visible:outline-hidden"
       >
+        {cover}
         <div className="flex items-start gap-2 pr-16 pointer-coarse:pr-20">
           <Folder className="mt-0.5 h-4 w-4 shrink-0 text-primary/80 transition-transform duration-150 group-hover:scale-110" />
           <Tip label={name}>

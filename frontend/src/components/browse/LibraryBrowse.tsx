@@ -2,10 +2,13 @@ import { useMemo, type ReactNode } from "react";
 import type { To } from "react-router";
 import type { ViewMode } from "@/components/DataToolbar";
 import type { SortDir } from "@/components/FileSelectGrid";
+import { FolderCover } from "@/components/browse/FolderCover";
 import { ScopePill } from "@/components/browse/ScopePill";
 import { FolderBrowser } from "@/components/organize/FolderBrowser";
+import { useShowAllFolders } from "@/hooks/useShowAllFolders";
 import { cleanFolder, type FolderView, type Scope } from "@/lib/libraryScope";
 import type { FolderSortKey } from "@/lib/organizeSort";
+import type { CatalogueRow } from "@/types/catalogue";
 import type { FolderNodeInfo, OrganizeFolder } from "@/types/organize";
 
 /** The breadcrumb path that stands for the list of libraries (no real folder path starts with NUL). */
@@ -33,7 +36,8 @@ export function LibraryBrowse({
   sortDir,
   onSort,
   search,
-  actions,
+  covers,
+  filters,
   onRename,
   onMerge,
   children,
@@ -54,8 +58,10 @@ export function LibraryBrowse({
   onSort: (key: FolderSortKey) => void;
   /** The page's name box: it narrows the folder cards too. */
   search?: string;
-  /** The page's controls at the right of the scope pill (its View & Filter button). */
-  actions?: ReactNode;
+  /** The file whose picture each folder card shows (`folderCovers`). */
+  covers?: ReadonlyMap<string, CatalogueRow>;
+  /** The page's name box, View & Filter button and filter chips; they stay in view. */
+  filters?: ReactNode;
   /** The folder cards' own buttons (the Files pages). */
   onRename?: (folder: FolderNodeInfo) => void;
   onMerge?: (folder: FolderNodeInfo) => void;
@@ -80,12 +86,11 @@ export function LibraryBrowse({
     };
   }, [view, scope, folder, hasLibraryList, libraryName]);
 
+  const [showAll, setShowAll] = useShowAllFolders(`${libraryName}|${folder}`);
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <ScopePill value={scope} onChange={onScope} />
-        <div className="ml-auto">{actions}</div>
-      </div>
+      <ScopePill value={scope} onChange={onScope} />
       <FolderBrowser
         folder={open}
         viewMode={viewMode}
@@ -99,7 +104,18 @@ export function LibraryBrowse({
         emptyDescription="Nothing in this folder yet."
         onRename={onRename}
         onMerge={onMerge}
+        cover={(f) => {
+          const row = covers?.get(f.path);
+          return row && <FolderCover key={row.id} row={row} />;
+        }}
+        // With no files of its own to reach below them, the folders are what the page is for.
+        collapse={view && view.files.length > 0 ? { showAll, onShowAll: setShowAll } : undefined}
       />
+      {filters && (
+        <div className="sticky top-0 z-20 -mx-4 bg-background px-4 py-2 md:-mx-8 md:px-8">
+          {filters}
+        </div>
+      )}
       {children}
     </div>
   );

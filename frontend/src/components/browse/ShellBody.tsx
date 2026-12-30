@@ -1,22 +1,22 @@
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
-import { ToolbarSearch, type ViewMode } from "@/components/DataToolbar";
+import type { ViewMode } from "@/components/DataToolbar";
 import { EmptyState } from "@/components/EmptyState";
 import { QueryError } from "@/components/QueryError";
 import { GridSkeleton } from "@/components/Skeletons";
+import { FilterRow } from "@/components/browse/FilterRow";
 import { LibraryBrowse } from "@/components/browse/LibraryBrowse";
 import { LibraryCards } from "@/components/browse/LibraryCards";
 import { MergeFolderDialog } from "@/components/browse/MergeFolderDialog";
 import { RenameDialog } from "@/components/organize/RenameDialog";
 import type { useFolderOps } from "@/hooks/useFolderOps";
-import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import type { SortDir } from "@/components/FileSelectGrid";
 import { useBrowsePlace } from "@/hooks/useBrowsePlace";
-import { useIsDesktop } from "@/hooks/useIsDesktop";
 import type { FieldDef, useQueryBuilder } from "@/hooks/useQueryBuilder";
 import type { useShellFiles } from "@/hooks/useShellFiles";
+import { folderCovers } from "@/lib/folderCovers";
 
 type Shell = ReturnType<typeof useShellFiles>;
 
@@ -25,7 +25,7 @@ const DEFAULT_CARD_SIZE = 180;
 /**
  * Everything a page on the library shell draws around its files: the loading, error and empty
  * states, the library cards, and for an open library the scope pill, breadcrumb, folder cards and
- * the View & Filter button. `children` is the page's own file grid or list, shown once the rows
+ * the filter row. `children` is the page's own file grid or list, shown once the rows
  * are in. `error` is a page's own extra read that failed (Compress's heavy values).
  */
 export function ShellBody<T, S extends string>({
@@ -81,11 +81,14 @@ export function ShellBody<T, S extends string>({
   folderActions?: ReturnType<typeof useFolderOps>;
   children: ReactNode;
 }) {
-  const desktop = useIsDesktop();
   const { foldersQ, folders, cards, current, browse, view, folderSort } = shell;
   const catalogue = browse.catalogue;
 
   useBrowsePlace(shell, scroller, onSearch);
+  const covers = useMemo(
+    () => (catalogue.data ? folderCovers(catalogue.data, browse.folder) : undefined),
+    [catalogue.data, browse.folder],
+  );
 
   if (foldersQ.isLoading) return <GridSkeleton />;
   if (foldersQ.error) {
@@ -137,28 +140,19 @@ export function ShellBody<T, S extends string>({
       sortDir={folderSort.sortDir}
       onSort={folderSort.toggleSort}
       search={search}
-      actions={
-        <div className="flex items-center gap-2">
-          {desktop && (
-            <ToolbarSearch
-              value={search}
-              onChange={onSearch}
-              placeholder="Filter by name…"
-              className="w-56"
-            />
-          )}
-          <ViewFilterSheet
-            layout={layout}
-            folderSort={folderSort.control}
-            sort={sort}
-            search={search}
-            onSearch={onSearch}
-            registry={registry}
-            builder={builder}
-          >
-            {sheetChildren}
-          </ViewFilterSheet>
-        </div>
+      covers={covers}
+      filters={
+        <FilterRow
+          layout={layout}
+          folderSort={folderSort.control}
+          sort={sort}
+          search={search}
+          onSearch={onSearch}
+          registry={registry}
+          builder={builder}
+        >
+          {sheetChildren}
+        </FilterRow>
       }
       onRename={folderActions?.onRename}
       onMerge={folderActions?.onMerge}

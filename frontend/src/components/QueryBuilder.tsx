@@ -11,13 +11,8 @@ import { ChoiceGroup } from "@/components/ChoiceGroup";
 import { LabeledSlider } from "@/components/LabeledSlider";
 import { Input } from "@/components/ui/input";
 import { Calendar } from "@/components/ui/calendar";
-import {
-  formatDateValue,
-  isAbsoluteDate,
-  parseIsoDate,
-  toIsoDate,
-  type DateValue,
-} from "@/lib/dateValue";
+import { formatClauseValue, OPERATOR_LABEL, OPERATOR_PHRASE } from "@/lib/clauseText";
+import { isAbsoluteDate, parseIsoDate, toIsoDate, type DateValue } from "@/lib/dateValue";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -41,39 +36,6 @@ const CATEGORY_LABEL: Record<string, string> = {
   numeric: "File Properties",
   label: "Detection Labels",
   search: "Search",
-};
-
-const OPERATOR_LABEL: Record<Operator, string> = {
-  gt: ">",
-  lt: "<",
-  gte: "≥",
-  lte: "≤",
-  eq: "=",
-  neq: "≠",
-  contains: "contains",
-  not_contains: "doesn't contain",
-  fuzzy_contains: "~contains",
-  starts_with: "starts with",
-  ends_with: "ends with",
-  regex: "regex",
-};
-
-// Word phrasing for the expanded editor, so operator + value read as one
-// sentence ("is under 2160"). Fields with a different real-world meaning
-// for gt/lt (e.g. date offsets) pass their own override map.
-const OPERATOR_PHRASE: Record<Operator, string> = {
-  gt: "is over",
-  lt: "is under",
-  gte: "is at least",
-  lte: "is at most",
-  eq: "is",
-  neq: "is not",
-  contains: "contains",
-  not_contains: "doesn't contain",
-  fuzzy_contains: "roughly matches",
-  starts_with: "starts with",
-  ends_with: "ends with",
-  regex: "matches regex",
 };
 
 const DATE_OPERATOR_PHRASE: Partial<Record<Operator, string>> = {
@@ -357,18 +319,6 @@ function ValueEditor<T>({
   );
 }
 
-function formatValue<T>(field: FieldDef<T>, operator: Operator, value: unknown): string {
-  if (field.valueType === "number") return String(value);
-  if (field.valueType === "percent") return `${value}%`;
-  if (field.valueType === "date_offset") return formatDateValue(value as DateValue);
-  if (field.valueType === "select") {
-    return field.options?.find((o) => o.value === value)?.label ?? String(value);
-  }
-  if (field.valueType === "boolean") return "";
-  const v = value as { text: string; threshold?: number };
-  return operator === "fuzzy_contains" ? `"${v.text}" ~${v.threshold ?? 40}%` : `"${v.text}"`;
-}
-
 function ExpandedClause<T>({
   field,
   clause,
@@ -470,6 +420,7 @@ export function QueryBuilder<T>({
   onAdd,
   onRemove,
   onUpdate,
+  startOpen = null,
 }: {
   registry: FieldDef<T>[];
   clauses: Clause[];
@@ -477,8 +428,10 @@ export function QueryBuilder<T>({
   onAdd: (fieldKey: string) => string | null;
   onRemove: (id: string) => void;
   onUpdate: (id: string, patch: Partial<Clause>) => void;
+  /** The condition whose editor is open when the builder appears. */
+  startOpen?: string | null;
 }) {
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState(startOpen);
   const [menuOpen, setMenuOpen] = useState(false);
 
   const sectionColor: Record<string, string> = {};
@@ -549,7 +502,7 @@ export function QueryBuilder<T>({
                           textValue ? "min-w-0 wrap-anywhere" : "shrink-0",
                         )}
                       >
-                        {formatValue(field, clause.operator, clause.value)}
+                        {formatClauseValue(field, clause.operator, clause.value)}
                       </span>
                     </>
                   )}

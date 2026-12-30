@@ -95,6 +95,9 @@ export function ViewFilterSheet<T, S extends string, F extends string = string>(
   children,
   className,
   triggerClassName,
+  open,
+  onOpenChange,
+  editClause,
 }: {
   /** The View part's layout and sort. A page with neither (Duplicates) leaves the part out. */
   layout?: {
@@ -123,6 +126,11 @@ export function ViewFilterSheet<T, S extends string, F extends string = string>(
   /** Added to the sheet's body, and to the trigger: for a section with its own control shapes. */
   className?: string;
   triggerClassName?: string;
+  /** Given together by a caller that opens the sheet itself (from a filter chip). */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** The condition to open the editor of. */
+  editClause?: string | null;
 }) {
   const phone = !useIsDesktop();
   const active = activeFilterCount(search, builder.clauses.length + extraActive);
@@ -131,7 +139,7 @@ export function ViewFilterSheet<T, S extends string, F extends string = string>(
   const pinned = phone && naming;
 
   return (
-    <Sheet>
+    <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger asChild>
         <Button
           type="button"
@@ -243,6 +251,7 @@ export function ViewFilterSheet<T, S extends string, F extends string = string>(
               onAdd={builder.addClause}
               onRemove={builder.removeClause}
               onUpdate={builder.updateClause}
+              startOpen={editClause}
             />
             {builder.clauses.length > 0 && (
               <Button

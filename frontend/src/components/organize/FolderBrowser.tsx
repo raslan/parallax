@@ -1,19 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { Link, type To } from "react-router";
 import { ChevronRight, FolderTree, Trash2 } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { IconButton } from "@/components/IconButton";
 import type { ViewMode } from "@/components/DataToolbar";
 import { ColHeader, type SortDir } from "@/components/FileSelectGrid";
+import { FolderGrid, type FolderCollapse } from "@/components/organize/FolderGrid";
 import { SectionHeader } from "@/components/SectionHeader";
 import { GridSkeleton, ListSkeleton } from "@/components/Skeletons";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
-import {
-  FOLDER_CARD_HEIGHT,
-  FOLDER_ROW_HEIGHT,
-  FolderCard,
-  type ShareBy,
-} from "@/components/organize/FolderCard";
+import { FOLDER_ROW_HEIGHT, FolderCard, type ShareBy } from "@/components/organize/FolderCard";
 import { searchNames } from "@/lib/fileRows";
 import { folderCardWidth } from "@/lib/organizeGrid";
 import { REDACTED_FOLDER } from "@/lib/organizeRedact";
@@ -85,6 +81,8 @@ export function FolderBrowser({
   redact = false,
   search = "",
   emptyDescription,
+  cover,
+  collapse,
 }: {
   folder: OrganizeFolder | undefined;
   viewMode: ViewMode;
@@ -106,6 +104,10 @@ export function FolderBrowser({
   search?: string;
   /** Replaces the Organize wording of the empty-folder message. */
   emptyDescription?: string;
+  /** The picture of a grid card. */
+  cover?: (folder: FolderNodeInfo) => ReactNode;
+  /** Keep a long grid of cards short (one row, two on a phone) until all are asked for. */
+  collapse?: FolderCollapse;
 }) {
   const cardWidth = folderCardWidth(cardSize);
 
@@ -167,7 +169,7 @@ export function FolderBrowser({
         </nav>
       </div>
 
-      {folder && folder.subfolders.length > 0 && (
+      {folder && folder.subfolders.length > 0 && (viewMode === "list" || sorted.length === 0) && (
         <SectionHeader>Folders · {sorted.length.toLocaleString()}</SectionHeader>
       )}
 
@@ -186,28 +188,21 @@ export function FolderBrowser({
           }
         />
       ) : viewMode === "grid" ? (
-        <VirtualizedGrid
-          items={sorted}
-          getKey={(f) => f.path}
-          mode="grid"
-          itemHeight={FOLDER_CARD_HEIGHT}
-          minColumnWidth={cardWidth}
+        <FolderGrid
+          folders={sorted}
+          parentTotal={folder.total}
+          shareBy={shareBy}
+          cardWidth={cardWidth}
           scrollElement={scrollElement}
-          renderItem={(f) => (
-            <FolderCard
-              folder={f}
-              parentTotal={folder.total}
-              shareBy={shareBy}
-              layout="grid"
-              index={sorted.indexOf(f)}
-              leaving={leaving?.has(f.path)}
-              to={linkTo(f.path)}
-              onDelete={onDelete}
-              onRename={onRename}
-              onMerge={onMerge}
-              redact={redact}
-            />
-          )}
+          linkTo={linkTo}
+          onDelete={onDelete}
+          onRename={onRename}
+          onMerge={onMerge}
+          leaving={leaving}
+          redact={redact}
+          cover={cover}
+          // The name box already narrows the cards.
+          collapse={search.trim() === "" ? collapse : undefined}
         />
       ) : (
         // The rows and the header stack by this width (`stacked:`).
