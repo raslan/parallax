@@ -272,10 +272,11 @@ two sitting in one repository.
 - **No one-off, inline animation definitions in component code.** That's a
   smell whether it's a literal keyframe, an inline style, or a magic
   duration constant — framework/library built-ins are the exception.
-- **Animate transform and opacity, not layout box properties**
-  (`width`/`height`/`top`/`left`). Use a list-diff/animation helper for
-  layout moves (reordering, insertion, removal) rather than animating layout
-  properties directly.
+- **Motion is satisfying and purposeful, never overblown.** It answers what the
+  person did and shows what changed. Any property may be animated where it
+  stays smooth, height included; prefer transform and opacity in anything
+  repeated many times. Use a list-diff/animation helper for reordering,
+  insertion and removal.
 - **Pick a small, consistent timing scale** (e.g. fast for micro-interactions,
   slightly slower for enter/exit, slower still for continuous loops) and one
   easing curve each for entering and exiting, applied consistently rather
