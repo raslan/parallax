@@ -9,6 +9,7 @@ from app.models.audio_file import AudioFile
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
 from app.services.audio_toolbox import CHANNEL_OPS, run_audio_toolbox_job
+from app.services.job_files import ClaimedFile, commit_with_files
 
 router = APIRouter(prefix="/audio-toolbox", tags=["audio-toolbox"])
 
@@ -61,10 +62,8 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
         settings=json.dumps(settings),
         total_files=len(files),
     )
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    job_id = job.id
+    held = [ClaimedFile(f.id, f.path, f.size or 0, f.codec_name) for f in files]
+    job_id = commit_with_files(db, job, "audio", held)
 
     await enqueue(job_id, run_audio_toolbox_job, job_id, req.file_ids, settings, req.keep_original)
     return {"job_id": job_id}

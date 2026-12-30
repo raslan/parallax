@@ -127,10 +127,9 @@ def test_two_different_originals_with_identical_settings_both_retry(client, seed
         "codec": "hevc",
         "crf": 28,
         "speed": "medium",
-        "gpu_failed": [str(tmp / "a.mkv")],
     }
-    a = _job(Session, settings=settings)
-    b = _job(Session, settings=settings)
+    a = _job(Session, settings={**settings, "gpu_failed": [str(tmp / "a.mkv")]})
+    b = _job(Session, settings={**settings, "gpu_failed": [str(tmp / "b.mkv")]})
     assert client.post(f"/api/jobs/{a}/retry-cpu").status_code == 200
     assert client.post(f"/api/jobs/{b}/retry-cpu").status_code == 200
 

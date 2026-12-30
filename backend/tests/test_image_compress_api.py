@@ -8,6 +8,7 @@ from app.api import image_compress as api
 from app.models.image import ImageFile, ImageStatus
 from app.models.image_library import ImageLibrary
 from app.models.job import Job, JobStatus, JobType
+from app.services import job_files
 from app.services.image_compressor import run_image_compress_job
 from app.services.live_photo import ClipInfo
 
@@ -151,7 +152,7 @@ def test_enqueue_gets_runner_and_runnable_ids(client, seeded, fakes):
 
 def test_two_starts_both_succeed(client, seeded):
     first = _post(client, [seeded.a])
-    second = _post(client, [seeded.a])
+    second = _post(client, [seeded.b])
     assert first.status_code == 200
     assert second.status_code == 200
     assert first.json()["job_id"] != second.json()["job_id"]
@@ -191,7 +192,7 @@ def test_keep_clip_with_a_png_source_and_same_format_is_422(client, seeded, fake
 
 def test_same_requests_without_live_photo_are_fine(client, seeded):
     assert _post(client, [seeded.a], strip_metadata=True).status_code == 200
-    assert _post(client, [seeded.a], format="webp").status_code == 200
+    assert _post(client, [seeded.b], format="webp").status_code == 200
 
 
 def test_keep_clip_with_jpeg_and_metadata_on_live_photo_is_fine(client, seeded, fakes):
@@ -202,5 +203,6 @@ def test_keep_clip_with_jpeg_and_metadata_on_live_photo_is_fine(client, seeded, 
 def test_other_live_photo_options_allow_strip_and_webp(client, seeded, fakes):
     _live(fakes, seeded.a_path)
     for opt in ("skip", "remove_motion"):
+        job_files.reset()
         r = _post(client, [seeded.a], strip_metadata=True, format="webp", live_photos=opt)
         assert r.status_code == 200

@@ -1,15 +1,47 @@
 import asyncio
 import json
+from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi.responses import JSONResponse, StreamingResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.database import SessionLocal, get_db
 from app.models.job import Job, JobStatus
 from app.schemas import JobRead
+from app.services import job_files
 
 router = APIRouter(prefix="/jobs", tags=["jobs"])
+
+
+async def files_busy_handler(_: Request, exc: job_files.FilesBusy) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=409)
+
+
+def active_jobs(db: Session) -> list[dict]:
+    """The running and waiting jobs as the stream sends them. `file_progress` maps the catalogue
+    id of each file being worked on to how much of it is done."""
+    active = db.query(Job).filter(Job.status.in_([JobStatus.RUNNING, JobStatus.PENDING])).all()
+    return [
+        {
+            "id": j.id,
+            "type": j.type,
+            "status": j.status,
+            "progress": j.progress,
+            "processed_files": j.processed_files,
+            "total_files": j.total_files,
+            "current_file": j.current_file,
+            "error": j.error,
+            "library_id": j.library_id,
+            "started_at": j.started_at.isoformat() if j.started_at else None,
+            "file_progress": {
+                file_id: round(fraction, 2)
+                for file_id, fraction in job_files.active_progress(j.id).items()
+            },
+        }
+        for j in active
+    ]
 
 
 @router.get("/stream")
@@ -25,31 +57,10 @@ async def stream_jobs():
             # tabs/reconnects would otherwise exhaust the pool.
             db = SessionLocal()
             try:
-                active = (
-                    db.query(Job)
-                    .filter(Job.status.in_([JobStatus.RUNNING, JobStatus.PENDING]))
-                    .all()
-                )
-
-                payload = json.dumps(
-                    [
-                        {
-                            "id": j.id,
-                            "type": j.type,
-                            "status": j.status,
-                            "progress": j.progress,
-                            "processed_files": j.processed_files,
-                            "total_files": j.total_files,
-                            "current_file": j.current_file,
-                            "error": j.error,
-                            "library_id": j.library_id,
-                            "started_at": j.started_at.isoformat() if j.started_at else None,
-                        }
-                        for j in active
-                    ]
-                )
+                active = active_jobs(db)
             finally:
                 db.close()
+            payload = json.dumps(active)
 
             if payload != last_payload:
                 yield f"data: {payload}\n\n"
@@ -83,6 +94,31 @@ def get_job(job_id: int, db: Session = Depends(get_db)):
     if not job:
         raise HTTPException(404, "Job not found")
     return job
+
+
+class JobFile(BaseModel):
+    id: int
+    path: str
+    state: Literal["queued", "running", "done", "failed"]
+    size: int
+    codec: str | None
+    result_path: str | None
+    result_size: int | None
+    error: str | None
+
+
+class JobFiles(BaseModel):
+    kind: Literal["video", "audio", "image"] | None
+    files: list[JobFile]
+
+
+@router.get("/{job_id}/files", response_model=JobFiles, summary="Get the files of a job")
+def get_job_files(job_id: int, db: Session = Depends(get_db)):
+    """The files a job holds and what became of each one. Empty for a job that does not work on
+    chosen files, and for a job that ended before the last restart."""
+    if not db.get(Job, job_id):
+        raise HTTPException(404, "Job not found")
+    return job_files.snapshot(job_id) or {"kind": None, "files": []}
 
 
 @router.post("/{job_id}/retry-cpu")
@@ -147,3 +183,4 @@ def clear_history(db: Session = Depends(get_db)):
         db.query(JobLog).filter(JobLog.job_id.in_(job_ids)).delete(synchronize_session=False)
         db.query(Job).filter(Job.id.in_(job_ids)).delete(synchronize_session=False)
         db.commit()
+        job_files.forget(job_ids)

@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from app.models.file import File
 from app.models.job import Job
 from app.models.library import Library
+from app.services import job_files
 
 _CLIP_CACHE: dict[tuple, bytes] = {}
 
@@ -175,6 +176,7 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
     job.error = "GPU encode failed: boom"
     db.commit()
     db.close()
+    job_files.release(job_id)
     r2 = client.post(f"/api/jobs/{job_id}/retry-cpu")
     assert r2.status_code == 200 and r2.json()["job_id"] != job_id
     assert queued["args"][-1]["force_cpu"] is True
@@ -360,6 +362,7 @@ def test_retry_cpu_twice_while_a_retry_is_active_is_a_409(client, seeded, monkey
     job.error = "GPU encode failed: boom"
     db.commit()
     db.close()
+    job_files.release(job_id)
     assert client.post(f"/api/jobs/{job_id}/retry-cpu").status_code == 200
     again = client.post(f"/api/jobs/{job_id}/retry-cpu")
     assert again.status_code == 409 and "already" in again.json()["detail"]

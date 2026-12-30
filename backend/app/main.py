@@ -33,6 +33,7 @@ from app.api.image_compress import router as image_compress_router
 from app.api.image_libraries import router as image_libraries_router
 from app.api.image_upscale import router as image_upscale_router
 from app.api.images import router as images_router
+from app.api.jobs import files_busy_handler
 from app.api.jobs import router as jobs_router
 from app.api.libraries import router as libraries_router
 from app.api.library_folders import router as library_folders_router
@@ -70,6 +71,7 @@ from app.services.common import spawn
 from app.services.encoder import detect_encoder
 from app.services.folder_ops import FolderOpError
 from app.services.folder_ops import recover as recover_folder_change
+from app.services.job_files import FilesBusy
 from app.services.protected_folders import ProtectedFolder
 from app.services.sandbox_common import SandboxError
 from app.services.subtitle_files import SubtitleFileError
@@ -509,6 +511,7 @@ install_openapi_security(app)
 app.add_exception_handler(SandboxError, sandbox_error_handler)
 for _observatory_error in OBSERVATORY_ERRORS:
     app.add_exception_handler(_observatory_error, observatory_error_handler)
+app.exception_handler(FilesBusy)(files_busy_handler)
 app.add_exception_handler(AuthError, auth_error_handler)
 app.add_exception_handler(SubtitleFileError, subtitle_file_error_handler)
 app.exception_handler(FolderOpError)(folder_op_error_handler)

@@ -19,6 +19,7 @@ from app.services.compressor import (
     run_compress_job,
 )
 from app.services.encoder import family_for_codec_target, get_available_codecs
+from app.services.job_files import ClaimedFile, commit_with_files
 from app.services.stream_cache import WEB_SAFE_AUDIO_CODECS
 
 router = APIRouter()
@@ -147,10 +148,8 @@ async def start_compress(req: CompressStartRequest):
             settings=settings,
             total_files=len(video_paths),
         )
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-        job_id = job.id
+        held = [ClaimedFile(f.id, f.path, f.size or 0, f.codec_name) for f in files]
+        job_id = commit_with_files(db, job, "video", held)
     finally:
         db.close()
 

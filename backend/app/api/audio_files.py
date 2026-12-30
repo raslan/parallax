@@ -11,7 +11,7 @@ from starlette.concurrency import run_in_threadpool
 from app.api.utils import player_file_response
 from app.database import SessionLocal, get_db
 from app.models.audio_file import AudioFile
-from app.services import originals, stats
+from app.services import job_files, originals, stats
 
 router = APIRouter(prefix="/audio-files", tags=["audio-files"])
 
@@ -87,6 +87,7 @@ class AudioFileDeleteRequest(BaseModel):
 @router.post("/delete", status_code=204)
 def delete_audio_files(body: AudioFileDeleteRequest, db: Session = Depends(get_db)):
     """Move the library's picked files into its `_originals/` and drop them from the library."""
+    job_files.refuse_busy("audio", body.file_ids)
     removed = removed_bytes = 0
     failed: list[str] = []
     for file_id in body.file_ids:

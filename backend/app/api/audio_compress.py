@@ -15,6 +15,7 @@ from app.services.audio_compressor import (
     run_audio_compress_job,
     split_by_target,
 )
+from app.services.job_files import ClaimedFile, commit_with_files
 
 router = APIRouter()
 
@@ -83,10 +84,8 @@ async def start_audio_compress(req: AudioCompressStartRequest):
             settings=settings,
             total_files=len(audio_paths),
         )
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-        job_id = job.id
+        held = [ClaimedFile(f.id, f.path, f.size or 0, f.codec_name) for f in files]
+        job_id = commit_with_files(db, job, "audio", held)
     finally:
         db.close()
 

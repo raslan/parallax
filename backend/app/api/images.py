@@ -23,7 +23,7 @@ from app.schemas import (
     LiveClipsRequest,
     LiveClipsResponse,
 )
-from app.services import live_photo, stats, thumbs
+from app.services import job_files, live_photo, stats, thumbs
 from app.services.image_extract import extract_image_phash, pending_images, scan_image_content
 from app.services.image_formats import AVIF_EXTENSION, is_heif, render_jpeg
 from app.services.image_replace import set_aside_image
@@ -276,6 +276,7 @@ def _moving(clip: ClipInfo | None) -> ClipInfo | None:
 @router.post("/remove", status_code=200, summary="Move images to Originals")
 def remove_images(body: RemoveImagesRequest, db: Session = Depends(get_db)):
     """Take images out of the library, keeping each file (and a Live Photo's clip) in Originals."""
+    job_files.refuse_busy("image", body.ids)
     clips = _clips_for(db, body.ids, lambda f: True)
     moved = moved_bytes = 0
     failed: list[str] = []

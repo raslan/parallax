@@ -16,6 +16,7 @@ from fastapi import HTTPException
 
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
+from app.services.job_files import ClaimedFile, commit_with_files
 
 GPU_FAILED_PREFIX = "GPU encode failed"  # job.error marker the UI/retry route key off
 
@@ -175,10 +176,9 @@ def plan_retry(db, job_id: int) -> tuple[int, Callable, tuple]:
         paths = gpu_failed_paths(old.settings)
         if not paths:
             raise HTTPException(409, "Only a job that failed on the GPU can be retried on CPU")
-        for p in paths:
-            row = db.query(File).filter(File.path == p).first()
-            if row is None or not os.path.exists(p):
-                raise HTTPException(409, "A file to retry is no longer available")
+        rows = [db.query(File).filter(File.path == p).first() for p in paths]
+        if any(r is None or not os.path.exists(r.path) for r in rows):
+            raise HTTPException(409, "A file to retry is no longer available")
 
     active = (
         db.query(Job)
@@ -209,9 +209,7 @@ def plan_retry(db, job_id: int) -> tuple[int, Callable, tuple]:
         settings=json.dumps({**s, "force_cpu": True, "retry_of": old.id}),
         total_files=len(paths),
     )
-    db.add(new)
-    db.commit()
-    db.refresh(new)
-    new_id = new.id
+    held = [ClaimedFile(r.id, r.path, r.size or 0, r.codec_name) for r in rows]
+    new_id = commit_with_files(db, new, "video", held)
     fn, args = restart_job(old, new_id, paths)
     return new_id, fn, args

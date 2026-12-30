@@ -15,7 +15,7 @@ from app.schemas import (
     DuplicateCriteriaRequest,
     LibraryRead,
 )
-from app.services import originals, originals_catalogue, stats, thumbs
+from app.services import job_files, originals, originals_catalogue, stats, thumbs
 from app.services.scanner import scan_library
 from app.services.scope import resolve_scope
 
@@ -55,6 +55,7 @@ def _remove_files(db: Session, library_id: int, file_ids: list[int]) -> None:
     committed first, so no row is left pointing at a path that no longer exists, and the failure
     is reported rather than aborting the batch half-way.
     """
+    job_files.refuse_busy("video", file_ids)
     removed = removed_bytes = 0
     failed: list[str] = []
     for file_id in file_ids:

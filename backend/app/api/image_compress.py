@@ -20,6 +20,7 @@ from app.services import image_compress_estimate as estimator
 from app.services import image_compress_plan as plan
 from app.services import live_photo
 from app.services.image_compressor import run_image_compress_job
+from app.services.job_files import ClaimedFile, commit_with_files
 
 router = APIRouter(prefix="/image-compress", tags=["image-compress"])
 
@@ -92,6 +93,7 @@ async def start_image_compress(req: ImageCompressStartRequest, db: Session = Dep
     library_id = library_ids.pop()
 
     by_id = {r.id: r.path for r in rows}
+    held_files = {r.id: ClaimedFile(r.id, r.path, r.size or 0, r.extension) for r in rows}
     # Release the pooled connection before touching the filesystem.
     db.close()
 
@@ -138,10 +140,8 @@ async def start_image_compress(req: ImageCompressStartRequest, db: Session = Dep
             }
         ),
     )
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    job_id = job.id
+    held = [held_files[fid] for fid in runnable]
+    job_id = commit_with_files(db, job, "image", held)
 
     await enqueue(
         job_id,

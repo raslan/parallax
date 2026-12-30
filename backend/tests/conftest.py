@@ -47,6 +47,15 @@ def _fresh_login_throttle():
 
 
 @pytest.fixture(autouse=True)
+def _no_files_in_jobs():
+    from app.services import job_files
+
+    job_files.reset()
+    yield
+    job_files.reset()
+
+
+@pytest.fixture(autouse=True)
 def _empty_subf2m_page_cache():
     from app.services import subf2m_provider
 

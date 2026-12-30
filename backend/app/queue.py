@@ -12,6 +12,7 @@ from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
+from app.services import job_files
 from app.services.common import spawn
 from app.services.download_common import ResizableSemaphore
 
@@ -109,6 +110,7 @@ def _mark_job_crashed(job_id: int | None, exc: BaseException) -> None:
 def cancel_pending(job_id: int) -> bool:
     if job_id in _pending:
         _pending.discard(job_id)
+        job_files.release(job_id)
         return True
     return False
 
@@ -124,11 +126,18 @@ async def start_worker() -> None:
 
     async def _run(job_id: int | None, fn: Callable, args: tuple) -> None:
         async with _semaphore:
+            if job_id is not None:
+                if job_id not in _pending:
+                    return  # cancelled while waiting for its turn
+                _pending.discard(job_id)
             try:
                 await loop.run_in_executor(_executor, fn, *args)
             except Exception as exc:
                 logger.exception("job %s (%s) crashed", job_id, getattr(fn, "__name__", fn))
                 await loop.run_in_executor(None, _mark_job_crashed, job_id, exc)
+            finally:
+                if job_id is not None:
+                    job_files.release(job_id)
             # One durable, file-agnostic stat event per finished job (never raises).
             from app.services.stats import record_finished_job
 
@@ -138,10 +147,6 @@ async def start_worker() -> None:
         while True:
             job_id, fn, args = await q.get()
             try:
-                if job_id is not None:
-                    if job_id not in _pending:
-                        continue  # cancelled while waiting
-                    _pending.discard(job_id)
                 spawn(_run(job_id, fn, args))
             finally:
                 q.task_done()

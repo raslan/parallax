@@ -15,6 +15,7 @@ from app.models.library import Library
 from app.queue import enqueue
 from app.services import splice as sp
 from app.services.common import is_ignored_dir
+from app.services.job_files import ClaimedFile, commit_with_files
 from app.services.splice_subtitles import plan_subtitles
 
 router = APIRouter()
@@ -63,6 +64,7 @@ class _Source:
     path: str
     filename: str
     size: int
+    codec: str | None
     library_id: int
     library_path: str
 
@@ -75,7 +77,7 @@ def _load_ordered(file_ids: list[int]) -> list[_Source]:
     db = SessionLocal()
     try:
         rows = {
-            f.id: _Source(f.id, f.path, f.filename, f.size or 0, f.library_id, root)
+            f.id: _Source(f.id, f.path, f.filename, f.size or 0, f.codec_name, f.library_id, root)
             for f, root in db.query(File, Library.path)
             .join(Library, Library.id == File.library_id)
             .filter(File.id.in_(file_ids))
@@ -198,10 +200,8 @@ def _create_job(files: list[_Source], settings: dict) -> int:
             settings=json.dumps(settings),
             total_files=1,
         )
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-        return job.id
+        held = [ClaimedFile(f.id, f.path, f.size, f.codec) for f in files]
+        return commit_with_files(db, job, "video", held)
     finally:
         db.close()
 

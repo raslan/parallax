@@ -7,6 +7,7 @@ from app.database import SessionLocal
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.queue import enqueue
+from app.services.job_files import ClaimedFile, commit_with_files
 from app.services.toolbox import run_toolbox_job
 
 router = APIRouter()
@@ -84,10 +85,8 @@ async def start_toolbox(req: ToolboxStartRequest):
             settings=json.dumps(settings),
             total_files=len(video_paths),
         )
-        db.add(job)
-        db.commit()
-        db.refresh(job)
-        job_id = job.id
+        held = [ClaimedFile(f.id, f.path, f.size or 0, f.codec_name) for f in files]
+        job_id = commit_with_files(db, job, "video", held)
     finally:
         db.close()
 

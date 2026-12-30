@@ -15,6 +15,7 @@ from app.schemas import (
     UpscaleTiersResponse,
 )
 from app.services.image_upscaler import header_size, run_image_upscale_job
+from app.services.job_files import ClaimedFile, commit_with_files
 from app.services.upscale_models import allowed_scales, get_tier, list_tiers
 from app.services.upscale_plan import skip_reason
 from app.services.upscale_runtime import gpu_available
@@ -77,6 +78,7 @@ async def start_upscale(req: UpscaleStartRequest, db: Session = Depends(get_db))
         raise HTTPException(409, "An upscale is already running")
 
     by_id = {r.id: (r.path, r.width, r.height) for r in rows}
+    held_files = {r.id: ClaimedFile(r.id, r.path, r.size or 0, r.extension) for r in rows}
     # Release the pooled connection before touching the filesystem (header reads can be slow).
     db.close()
 
@@ -112,10 +114,8 @@ async def start_upscale(req: UpscaleStartRequest, db: Session = Depends(get_db))
             }
         ),
     )
-    db.add(job)
-    db.commit()
-    db.refresh(job)
-    job_id = job.id
+    held = [held_files[fid] for fid in runnable]
+    job_id = commit_with_files(db, job, "image", held)
 
     await enqueue(
         job_id,
