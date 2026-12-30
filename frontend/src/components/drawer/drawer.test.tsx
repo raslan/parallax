@@ -19,6 +19,7 @@ function Page({ pageKey = "compress" }: { pageKey?: string }) {
     <DrawerPage
       drawer={drawer}
       title="Encoding settings"
+      description="Codec and quality"
       settings={
         <>
           <SettingsSection id="codec" title="Codec" value="HEVC" drawer={drawer}>

@@ -49,7 +49,7 @@ _jobs: dict[int, _JobFiles] = {}
 
 
 class FilesBusy(Exception):
-    """Files that a waiting or running job already holds."""
+    """Files that a waiting or running job still has to finish."""
 
     def __init__(self, names: list[str]) -> None:
         self.names = names
@@ -64,7 +64,7 @@ def _refuse(kind: Kind, ids: set[int]) -> None:
         for job in _jobs.values()
         if job.kind == kind and not job.released
         for e in job.entries.values()
-        if e.file.id in ids
+        if e.file.id in ids and e.state in ("queued", "running")
     ]
     if names:
         raise FilesBusy(names)

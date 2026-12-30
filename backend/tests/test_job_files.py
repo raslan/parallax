@@ -64,6 +64,14 @@ def test_release_frees_the_files_and_keeps_the_result(tmp_path):
     job_files.claim(2, "video", [A])
 
 
+def test_a_finished_file_is_free_while_its_job_goes_on():
+    job_files.claim(1, "video", [A, B])
+    job_files.finish_file(1, A.path, None, A.path)
+    job_files.claim(2, "video", [A])
+    with pytest.raises(FilesBusy):
+        job_files.claim(3, "video", [B])
+
+
 def test_a_failed_file_carries_its_error():
     job_files.claim(1, "video", [A])
     job_files.finish_file(1, A.path, "encoder failed")

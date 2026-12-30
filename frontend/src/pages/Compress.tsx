@@ -236,6 +236,7 @@ export function Compress() {
         <DrawerPage
           drawer={drawer}
           title="Encoding settings"
+          description="Codec, speed, and quality — with a live size estimate for the files in view."
           settings={
             <CompressSettings
               settings={settings}

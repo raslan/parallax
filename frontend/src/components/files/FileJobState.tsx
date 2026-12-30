@@ -26,10 +26,10 @@ export function WithFileJob({
 const percent = (job: FileJob) => Math.round((job.progress ?? 0) * 100);
 
 /** "-74%" for a file that changed size, "Done" for one that hardly did. */
-function outcome({ before, after }: FileJob): string {
-  if (!after) return "Done";
-  const label = estimateLabel(after.size, before.size);
-  return label.tone === "shrink" || label.tone === "grow" ? label.text : "Done";
+function outcome({ before, after }: FileJob): [text: string, tone: string] {
+  const label = after && estimateLabel(after.size, before.size);
+  if (label?.tone === "grow") return [label.text, "text-red-400"];
+  return [label?.tone === "shrink" ? label.text : "Done", "text-green-400"];
 }
 
 /** A job's state in a word, for a card's corner. */
@@ -37,7 +37,7 @@ export function FileJobBadge({ job, className }: { job: FileJob; className?: str
   const [Icon, text, tone] = {
     queued: [Clock, "Queued", "text-white/80"] as const,
     running: [Loader2, `${percent(job)}%`, "text-white"] as const,
-    done: [Check, outcome(job), "text-green-400"] as const,
+    done: [Check, ...outcome(job)] as const,
     skipped: [Minus, "Left as it was", "text-white/80"] as const,
     failed: [TriangleAlert, "Failed", "text-red-400"] as const,
   }[job.phase];

@@ -42,12 +42,14 @@ function useSwipeDown(onClose: () => void) {
 export function DrawerPage({
   drawer,
   title,
+  description,
   settings,
   footer,
   children,
 }: {
   drawer: ReturnType<typeof useDrawer>;
   title: string;
+  description: string;
   settings: ReactNode;
   /** Stays in view under the settings. */
   footer?: ReactNode;
@@ -57,7 +59,12 @@ export function DrawerPage({
   const desktop = useIsDesktop();
   const swipe = useSwipeDown(() => setOpen(false));
   const body = (
-    <div className="@container/drawer">
+    <div className="@container/drawer space-y-3">
+      {docked ? (
+        <p className="text-xs text-muted-foreground">{description}</p>
+      ) : (
+        <SheetDescription>{description}</SheetDescription>
+      )}
       {settings}
       {footer && !desktop && <div className="mt-4">{footer}</div>}
     </div>
@@ -131,9 +138,6 @@ export function DrawerPage({
             <SheetTitle className="flex-1 py-1">{title}</SheetTitle>
             {desktop && sizeButton}
           </div>
-          <SheetDescription className="sr-only">
-            The page behind stays usable, and shows what these settings would do.
-          </SheetDescription>
           {body}
           {/* On a phone it would leave the settings no room, so there it follows them. */}
           {footer && desktop && (
