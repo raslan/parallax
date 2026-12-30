@@ -110,11 +110,18 @@ describe("a long list of folder cards", () => {
     expect(within(sheet).getByText("No folder has that name.")).toBeTruthy();
   });
 
-  it("stays whole when it fits, is searched, is a list, or was not asked to fold", () => {
+  it("a list folds to a few rows too", () => {
+    render(<Page viewMode="list" />);
+    expect(shown()).toBe(5);
+    fireEvent.click(screen.getByRole("button", { name: "Show all 36" }));
+    expect(shown()).toBe(36);
+  });
+
+  it("stays whole when it fits, is searched, or was not asked to fold", () => {
     for (const props of [
       { n: 5 },
       { search: "Folder" },
-      { viewMode: "list" as const },
+      { search: "Folder", viewMode: "list" as const },
       { collapses: false },
     ]) {
       render(<Page {...props} />);

@@ -5,7 +5,8 @@ import { EmptyState } from "@/components/EmptyState";
 import { IconButton } from "@/components/IconButton";
 import type { ViewMode } from "@/components/DataToolbar";
 import { ColHeader, type SortDir } from "@/components/FileSelectGrid";
-import { FolderGrid, type FolderCollapse } from "@/components/organize/FolderGrid";
+import { FoldedFolders, type FolderCollapse } from "@/components/organize/FoldedFolders";
+import { FolderGrid } from "@/components/organize/FolderGrid";
 import { SectionHeader } from "@/components/SectionHeader";
 import { GridSkeleton, ListSkeleton } from "@/components/Skeletons";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
@@ -21,6 +22,9 @@ const SORT_HEADERS: { value: FolderSortKey; label: string; className: string }[]
   { value: "files", label: "Files", className: "w-20 shrink-0 justify-end" },
   { value: "size", label: "Size", className: "w-20 shrink-0 justify-end" },
 ];
+
+/** How many rows of a long list show before "Show all". */
+const LIST_ROOM = 5;
 
 /** No folder to show: the name box hides them all, or there are none. */
 function NoFolders({
@@ -106,7 +110,7 @@ export function FolderBrowser({
   emptyDescription?: string;
   /** The picture of a grid card. */
   cover?: (folder: FolderNodeInfo) => ReactNode;
-  /** Keep a long grid of cards short (one row, two on a phone) until all are asked for. */
+  /** Keep a long grid or list of folders short until all are asked for. */
   collapse?: FolderCollapse;
 }) {
   const cardWidth = folderCardWidth(cardSize);
@@ -124,6 +128,9 @@ export function FolderBrowser({
   );
 
   const shareBy: ShareBy = sortKey === "size" ? "size" : "files";
+
+  // The name box already narrows them.
+  const folding = search.trim() === "" ? collapse : undefined;
 
   const crumbs = folder?.breadcrumbs ?? [];
 
@@ -169,7 +176,7 @@ export function FolderBrowser({
         </nav>
       </div>
 
-      {folder && folder.subfolders.length > 0 && (viewMode === "list" || sorted.length === 0) && (
+      {folder && folder.subfolders.length > 0 && sorted.length === 0 && (
         <SectionHeader>Folders · {sorted.length.toLocaleString()}</SectionHeader>
       )}
 
@@ -201,51 +208,54 @@ export function FolderBrowser({
           leaving={leaving}
           redact={redact}
           cover={cover}
-          // The name box already narrows the cards.
-          collapse={search.trim() === "" ? collapse : undefined}
+          collapse={folding}
         />
       ) : (
-        // The rows and the header stack by this width (`stacked:`).
-        <div className="@container/filelist overflow-hidden rounded-lg border bg-px-elevated">
-          <div className="flex items-center gap-3 border-b border-border/30 bg-muted/20 px-3 py-1.5 pr-20 stacked:py-3 pointer-coarse:pr-24">
-            <span className="w-4 shrink-0" />
-            <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-wrap stacked:items-center stacked:gap-3 stacked:*:w-auto stacked:*:min-w-fit stacked:*:first:basis-full">
-              {SORT_HEADERS.map((h) => (
-                <ColHeader
-                  key={h.value}
-                  label={h.label}
-                  sortKey={h.value}
-                  current={sortKey}
-                  dir={sortDir}
-                  onSort={onSort}
-                  className={h.className}
-                />
-              ))}
-            </div>
-          </div>
-          <VirtualizedGrid
-            items={sorted}
-            getKey={(f) => f.path}
-            mode="list"
-            itemHeight={FOLDER_ROW_HEIGHT}
-            scrollElement={scrollElement}
-            renderItem={(f) => (
-              <FolderCard
-                folder={f}
-                parentTotal={folder.total}
-                shareBy={shareBy}
-                layout="list"
-                index={sorted.indexOf(f)}
-                leaving={leaving?.has(f.path)}
-                to={linkTo(f.path)}
-                onDelete={onDelete}
-                onRename={onRename}
-                onMerge={onMerge}
-                redact={redact}
+        <FoldedFolders folders={sorted} room={LIST_ROOM} collapse={folding} linkTo={linkTo}>
+          {(rows) => (
+            // The rows and the header stack by this width (`stacked:`).
+            <div className="@container/filelist overflow-hidden rounded-lg border bg-px-elevated">
+              <div className="flex items-center gap-3 border-b border-border/30 bg-muted/20 px-3 py-1.5 pr-20 stacked:py-3 pointer-coarse:pr-24">
+                <span className="w-4 shrink-0" />
+                <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-wrap stacked:items-center stacked:gap-3 stacked:*:w-auto stacked:*:min-w-fit stacked:*:first:basis-full">
+                  {SORT_HEADERS.map((h) => (
+                    <ColHeader
+                      key={h.value}
+                      label={h.label}
+                      sortKey={h.value}
+                      current={sortKey}
+                      dir={sortDir}
+                      onSort={onSort}
+                      className={h.className}
+                    />
+                  ))}
+                </div>
+              </div>
+              <VirtualizedGrid
+                items={rows}
+                getKey={(f) => f.path}
+                mode="list"
+                itemHeight={FOLDER_ROW_HEIGHT}
+                scrollElement={scrollElement}
+                renderItem={(f) => (
+                  <FolderCard
+                    folder={f}
+                    parentTotal={folder.total}
+                    shareBy={shareBy}
+                    layout="list"
+                    index={rows.indexOf(f)}
+                    leaving={leaving?.has(f.path)}
+                    to={linkTo(f.path)}
+                    onDelete={onDelete}
+                    onRename={onRename}
+                    onMerge={onMerge}
+                    redact={redact}
+                  />
+                )}
               />
-            )}
-          />
-        </div>
+            </div>
+          )}
+        </FoldedFolders>
       )}
     </div>
   );
