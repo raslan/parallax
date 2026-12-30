@@ -171,6 +171,8 @@ export function VirtualizedGrid<T>({
     overscan: 4,
     gap: rowGap,
     scrollMargin,
+    // It scrolls to this offset when it mounts; a shared page is already where it should be.
+    initialOffset: () => scrollElement?.scrollTop ?? 0,
   });
 
   // `estimateSize` isn't itself a measurement-cache dependency inside the virtualizer,

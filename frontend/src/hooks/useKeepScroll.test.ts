@@ -14,7 +14,10 @@ function scrollable(max: number) {
   });
   return { el, box };
 }
+/** Time enough for a place to settle, after which scrolling is the user's. */
+const settle = () => vi.advanceTimersByTime(400);
 const scrollTo = (el: HTMLElement, top: number) => {
+  settle();
   el.scrollTop = top;
   el.dispatchEvent(new Event("scroll"));
 };
@@ -66,5 +69,23 @@ describe("useKeepScroll", () => {
     scrollTo(el, 40);
     vi.advanceTimersToNextFrame();
     expect(el.scrollTop).toBe(40);
+  });
+
+  it("holds against a list that scrolls the page as it mounts", () => {
+    const { el } = scrollable(5000);
+    const first = renderHook(() => useKeepScroll(el, "list"));
+    scrollTo(el, 900);
+    first.unmount();
+
+    renderHook(() => useKeepScroll(el, "list"));
+    vi.advanceTimersToNextFrame();
+    el.scrollTop = 0;
+    el.dispatchEvent(new Event("scroll"));
+    vi.advanceTimersToNextFrame();
+    expect(el.scrollTop).toBe(900);
+    settle();
+    scrollTo(el, 0);
+    settle();
+    expect(el.scrollTop).toBe(0);
   });
 });

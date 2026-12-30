@@ -12,7 +12,7 @@ import type { SubtitleTrack } from "@/types/subtitle";
 import { formatSize, formatDuration, formatBitrate } from "@/lib/format";
 import { ProgressBar } from "@/components/ProgressBar";
 import { TapHint } from "@/components/TapHint";
-import { FileDetailsButton, FileDetailsPanel } from "@/components/FileDetails";
+import { FileDetailsButton, WithFileDetails } from "@/components/FileDetails";
 import { cn } from "@/lib/utils";
 import type { CatalogueKind } from "@/types/catalogue";
 
@@ -21,6 +21,13 @@ const VideoJsPlayer = lazy(() => import("./VideoJsPlayer"));
 const VideoJsAudioPlayer = lazy(() => import("./VideoJsAudioPlayer"));
 
 const noop = () => {};
+
+const panelWidth = (audio: boolean | undefined, details: boolean) =>
+  audio ? (details ? "max-w-4xl" : "max-w-lg") : details ? "max-w-7xl" : "max-w-5xl";
+
+/** The usual height cap, and on an upright phone room for the details below the picture. */
+const OVER_DETAILS =
+  "[&_video]:max-h-[calc(100dvh-8rem-env(safe-area-inset-top)-env(safe-area-inset-bottom))] max-md:portrait:[&_video]:max-h-[38dvh]";
 
 interface PlayableFile {
   id: number;
@@ -147,13 +154,7 @@ export function VideoPlayerModal({
       <div
         className={cn(
           "relative z-10 w-full px-safe-4 flex flex-col gap-3 max-h-dvh pt-safe-4 pb-safe-4",
-          isAudio
-            ? showDetails
-              ? "max-w-4xl"
-              : "max-w-lg"
-            : showDetails
-              ? "max-w-7xl"
-              : "max-w-5xl",
+          panelWidth(isAudio, showDetails),
         )}
       >
         <div className="flex items-center justify-between shrink-0">
@@ -179,7 +180,7 @@ export function VideoPlayerModal({
             </button>
           </div>
         </div>
-        <div className="flex min-h-0 flex-1 flex-col gap-3 md:flex-row">
+        <WithFileDetails file={catalogue && showDetails ? { kind: catalogue, id: file.id } : null}>
           <div ref={stage} data-media-player className="min-h-0 min-w-0 flex-1">
             {(prepStatus === "checking" || prepStatus === "running") && (
               <div className="flex flex-col items-center justify-center gap-3 py-24 text-center">
@@ -223,19 +224,13 @@ export function VideoPlayerModal({
                     streamUrl={streamUrl}
                     hlsUrl={hlsUrl}
                     tracks={tracks}
+                    videoClassName={showDetails ? OVER_DETAILS : undefined}
                   />
                 )}
               </Suspense>
             )}
           </div>
-          {catalogue && showDetails && (
-            <FileDetailsPanel
-              kind={catalogue}
-              id={file.id}
-              className="max-h-[45dvh] md:max-h-[80dvh] md:w-88"
-            />
-          )}
-        </div>
+        </WithFileDetails>
         <FileFacts file={file} />
       </div>
     </div>

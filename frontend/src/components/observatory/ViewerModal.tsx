@@ -11,7 +11,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useFocusTrap } from "@/hooks/useFocusTrap";
 import { usePlayerKeys } from "@/hooks/usePlayerKeys";
 import { seekWithArrows } from "@/lib/arrowSeek";
-import { FileDetailsButton, FileDetailsPanel } from "@/components/FileDetails";
+import { FileDetailsButton, WithFileDetails } from "@/components/FileDetails";
 import { FeedChrome } from "@/components/observatory/FeedChrome";
 import { HOLD_MS, LivePhoto, LiveToggle } from "@/components/LivePhoto";
 import { PausedPlayButton } from "@/components/observatory/PausedPlayButton";
@@ -333,7 +333,10 @@ function ViewerBody({
           />
         )}
 
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <WithFileDetails
+          file={showDetails ? row : null}
+          className={cn(showDetails && "pr-2 max-md:portrait:px-2")}
+        >
           <div
             data-ob-stage
             // With a mouse the arrows sit beside the media; on touch they lie over it. Feed takes
@@ -375,6 +378,7 @@ function ViewerBody({
                   rootId={rootId}
                   tapControls={overlay.tapControls}
                   fill={feed}
+                  overDetails={showDetails}
                   wheel={!feed}
                   onZoomedChange={onZoomedChange}
                 />
@@ -428,15 +432,7 @@ function ViewerBody({
               </>
             )}
           </div>
-
-          {row && showDetails && (
-            <FileDetailsPanel
-              kind={row.kind}
-              id={row.id}
-              className="mx-2 h-1/2 shrink-0 md:mb-2 md:h-auto md:w-88"
-            />
-          )}
-        </div>
+        </WithFileDetails>
 
         {!feed && <ViewerFooter entries={entries} index={index} rootId={rootId} onSelect={go} />}
       </div>

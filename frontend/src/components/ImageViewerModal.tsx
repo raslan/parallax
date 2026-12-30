@@ -4,7 +4,7 @@ import { imageApi } from "@/lib/api";
 import { useLiveClips } from "@/hooks/useLiveClips";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useModalFocus } from "@/hooks/useModalFocus";
-import { FileDetailsButton, FileDetailsPanel } from "@/components/FileDetails";
+import { FileDetailsButton, WithFileDetails } from "@/components/FileDetails";
 import { DetectionList } from "@/components/images/Detections";
 import type { ImageFile } from "@/types/image";
 import { formatSize } from "@/lib/format";
@@ -78,7 +78,10 @@ export function ImageViewerModal({
             </button>
           </div>
         </div>
-        <div className="flex h-[80vh] max-h-full min-h-0 flex-col gap-3 md:flex-row">
+        <WithFileDetails
+          file={showDetails ? { kind: "image", id: img.id } : null}
+          className="h-[80vh] max-h-full flex-initial"
+        >
           <div className="min-h-0 min-w-0 flex-1 touch-none">
             <ZoomStage wheel onZoomedChange={setZoomed}>
               {live ? (
@@ -99,10 +102,7 @@ export function ImageViewerModal({
               )}
             </ZoomStage>
           </div>
-          {showDetails && (
-            <FileDetailsPanel kind="image" id={img.id} className="h-1/2 md:h-auto md:w-88" />
-          )}
-        </div>
+        </WithFileDetails>
         <p className="text-white/50 text-xs text-center wrap-anywhere">
           {img.width && img.height ? `${img.width}×${img.height} · ` : ""}
           {formatSize(img.size)} · {img.path}

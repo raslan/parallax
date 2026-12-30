@@ -35,6 +35,9 @@ const VIDEO_FIT =
  */
 const FILL_FIT = "[&_video]:h-dvh [&_video]:w-full [&_video]:object-contain";
 
+const OVER_DETAILS =
+  "max-md:portrait:[&_video]:h-auto max-md:portrait:[&_video]:max-h-[calc(55dvh-10rem)]";
+
 /**
  * The viewer's player for one video, prepared for the browser first when it needs it. `fill`
  * sizes the player, and the spinner before it, to the whole of the (relative) panel it is in.
@@ -44,6 +47,7 @@ export function ViewerVideo({
   rootId,
   tapControls,
   fill = false,
+  overDetails = false,
   wheel,
   onZoomedChange,
 }: {
@@ -51,6 +55,8 @@ export function ViewerVideo({
   rootId: number;
   tapControls?: TapControls;
   fill?: boolean;
+  /** The file details are open, below the video on an upright phone. */
+  overDetails?: boolean;
   wheel: boolean;
   onZoomedChange: (zoomed: boolean) => void;
 }) {
@@ -92,7 +98,7 @@ export function ViewerVideo({
           streamUrl={fileUrl(entry.relPath, rootId)}
           hlsUrl={hlsUrl}
           tracks={tracks}
-          videoClassName={fill ? FILL_FIT : VIDEO_FIT}
+          videoClassName={cn(fill ? FILL_FIT : VIDEO_FIT, overDetails && OVER_DETAILS)}
           tapControls={tapControls}
         />
       </Suspense>

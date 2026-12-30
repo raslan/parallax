@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ChevronRight, Copy, Info, Search } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -169,25 +169,13 @@ function Details({ details }: { details: FileDetails }) {
   );
 }
 
-/** Everything the media tools can read from a file, beside or below the picture of a viewer. */
-export function FileDetailsPanel({
-  kind,
-  id,
-  className,
-}: {
-  kind: CatalogueKind;
-  id: number;
-  className?: string;
-}) {
+function FileDetailsPanel({ kind, id }: { kind: CatalogueKind; id: number }) {
   const { data, isPending, error, refetch } = useFileDetails(kind, id);
   return (
     <section
       aria-label="File details"
       data-file-details
-      className={cn(
-        "animate-slide-up-fade overflow-y-auto overscroll-contain rounded-lg border border-border bg-card text-card-foreground",
-        className,
-      )}
+      className="absolute inset-0 animate-slide-up-fade overflow-y-auto overscroll-contain rounded-lg border border-border bg-card text-card-foreground"
     >
       {isPending && (
         <div className="space-y-2 p-3" role="status" aria-label="Reading the file">
@@ -208,5 +196,35 @@ export function FileDetailsPanel({
       )}
       {data && <Details key={`${kind}-${id}`} details={data} />}
     </section>
+  );
+}
+
+/**
+ * A viewer's picture (`children`) with everything the media tools can read from its file beside it,
+ * or below it on an upright phone, while `file` is set.
+ */
+export function WithFileDetails({
+  file,
+  children,
+  className,
+}: {
+  file: { kind: CatalogueKind; id: number } | null;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-0 flex-1 flex-col gap-3 md:flex-row max-md:landscape:flex-row",
+        className,
+      )}
+    >
+      {children}
+      {file && (
+        <div className="relative shrink-0 md:min-h-[60dvh] md:w-88 max-md:landscape:min-h-[60dvh] max-md:landscape:w-1/2 max-md:portrait:h-[45dvh]">
+          <FileDetailsPanel kind={file.kind} id={file.id} />
+        </div>
+      )}
+    </div>
   );
 }

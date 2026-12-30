@@ -4,6 +4,8 @@ const KEY = "parallax-scroll";
 const KEEP = 50;
 /** How long a page may take to be tall enough again before we stop trying. */
 const SETTLE_MS = 3000;
+/** Lists scroll the page themselves as they mount, so the position has to hold this long. */
+const HOLD_MS = 250;
 
 let positions: Map<string, number> | null = null;
 
@@ -34,12 +36,18 @@ export function useKeepScroll(scroller: HTMLElement | null, key: string | null) 
     if (!scroller || key === null) return;
     const map = saved();
     const target = map.get(key) ?? 0;
-    const giveUpAt = performance.now() + SETTLE_MS;
+    const startedAt = performance.now();
+    let heldSince: number | null = null;
     let frame = 0;
     let settling = true;
     const settle = () => {
-      scroller.scrollTop = target;
-      settling = Math.abs(scroller.scrollTop - target) > 1 && performance.now() < giveUpAt;
+      const now = performance.now();
+      if (Math.abs(scroller.scrollTop - target) > 1) {
+        scroller.scrollTop = target;
+        heldSince = null;
+      }
+      if (Math.abs(scroller.scrollTop - target) <= 1) heldSince ??= now;
+      settling = now - startedAt < SETTLE_MS && (heldSince === null || now - heldSince < HOLD_MS);
       if (settling) frame = requestAnimationFrame(settle);
     };
     settle();

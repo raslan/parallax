@@ -9,7 +9,7 @@ vi.mock("@/lib/api", async (original) => ({
   fileDetailsApi: api,
 }));
 
-import { FileDetailsPanel } from "./FileDetails";
+import { WithFileDetails } from "./FileDetails";
 
 const details = {
   path: "/m/a.mkv",
@@ -34,7 +34,7 @@ const show = () =>
     <QueryClientProvider
       client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
     >
-      <FileDetailsPanel kind="video" id={3} />
+      <WithFileDetails file={{ kind: "video", id: 3 }}>picture</WithFileDetails>
     </QueryClientProvider>,
   );
 const search = (text: string) =>
@@ -47,7 +47,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe("FileDetailsPanel", () => {
+describe("WithFileDetails", () => {
   it("opens the file and its first track, and folds the rest away", async () => {
     show();
     expect(await screen.findByText("matroska")).toBeTruthy();
