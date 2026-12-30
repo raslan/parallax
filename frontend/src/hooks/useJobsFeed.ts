@@ -3,6 +3,7 @@ import { useNavigate } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
+import { followJobs } from "@/lib/jobFilesStore";
 import { jobLabel, newlyCompleted } from "@/lib/jobs";
 import { useEventSource } from "@/hooks/useEventSource";
 import type { Job } from "@/types/job";
@@ -37,9 +38,14 @@ export function useJobsFeed(): {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
+  // The jobs in the stream's last message. It can sleep for some seconds while nothing runs, so a
+  // short job just started may never be in one: then the list is read until it has ended.
+  const live = useRef<ReadonlySet<number>>(new Set());
   const { data: jobs = [] } = useQuery<Job[]>({
     queryKey: qk.jobs(),
     queryFn: () => api.getJobs(),
+    refetchInterval: (query) =>
+      query.state.data?.some((j) => ACTIVE.has(j.status) && !live.current.has(j.id)) ? 1000 : false,
   });
 
   const loadAll = () => queryClient.invalidateQueries({ queryKey: qk.jobs() });
@@ -54,6 +60,7 @@ export function useJobsFeed(): {
   // completed job stuck showing its stale snapshot until a manual reload.
   const applyLiveUpdate = (liveJobs: Job[]) => {
     const liveMap = new Map(liveJobs.map((j) => [j.id, j]));
+    live.current = new Set(liveMap.keys());
     let settled = false;
     queryClient.setQueryData<Job[]>(qk.jobs(), (prev = []) => {
       settled = prev.some((j) => ACTIVE.has(j.status) && !liveMap.has(j.id));
@@ -67,6 +74,12 @@ export function useJobsFeed(): {
   };
 
   useEventSource<Job[]>(api.jobsStreamUrl(), applyLiveUpdate, () => void loadAll());
+
+  useEffect(() => {
+    followJobs(jobs, api.getJobFiles, () => {
+      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
+    });
+  }, [jobs, queryClient]);
 
   // Announce a job finishing, whichever page started it (or none, e.g. a
   // library scan kicked off from Libraries while you're elsewhere).

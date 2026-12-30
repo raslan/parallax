@@ -21,12 +21,12 @@ import { Badge } from "@/components/ui/badge";
 import { LiveBadge } from "@/components/LiveBadge";
 import { toast } from "sonner";
 import { errorDetail } from "@/lib/api/client";
-import { nameTaken } from "@/lib/api";
 import type { OriginalsKind } from "@/lib/originalsKind";
 import { toastFailureList } from "@/lib/failureToast";
 import { formatSize, describeSelection } from "@/lib/format";
 import { StatPanel } from "@/components/StatPanel";
 import { useConfirm } from "@/hooks/useConfirm";
+import { useRestoreOriginal } from "@/hooks/useRestoreOriginal";
 import { IconButton } from "@/components/IconButton";
 import { Tip } from "@/components/Tip";
 import { TapHint } from "@/components/TapHint";
@@ -137,21 +137,7 @@ function LibraryGroup({
     }
   };
 
-  /** Restore one, offering a numbered name when the file's own is in use. */
-  const restoreOne = async (id: number) => {
-    try {
-      await kind.restore(id, false);
-    } catch (e) {
-      const taken = nameTaken(e);
-      if (!taken) throw e;
-      const accepted = await confirm({
-        title: "That name is in use",
-        description: `Another file is called "${taken.name}". It stays as it is. Restore this one as "${taken.suggestion}" instead?`,
-        confirmText: `Restore as ${taken.suggestion}`,
-      });
-      if (accepted) await kind.restore(id, true);
-    }
-  };
+  const restoreOne = useRestoreOriginal(kind.restore);
 
   const handleRestore = async (entry: OriginalEntry) => {
     const { id } = entry;

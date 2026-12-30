@@ -1,0 +1,149 @@
+import { useState, type ReactNode } from "react";
+import { Check, Clock, Loader2, Minus, TriangleAlert, Undo2 } from "lucide-react";
+import { ProgressBar } from "@/components/ProgressBar";
+import { TapHint } from "@/components/TapHint";
+import { useFileJob } from "@/hooks/useFileJob";
+import { isBusy } from "@/lib/jobFilesStore";
+import { estimateLabel } from "@/lib/compressEstimate";
+import { formatSize } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { CatalogueKind } from "@/types/catalogue";
+import type { FileJob } from "@/types/jobFile";
+
+/** Draws a file with what a job is doing to it, redrawing only this file as the job goes on. */
+export function WithFileJob({
+  kind,
+  file,
+  children,
+}: {
+  kind: CatalogueKind;
+  file: { id: number; path: string };
+  children: (job: FileJob | undefined) => ReactNode;
+}) {
+  return children(useFileJob(kind, file.id, file.path));
+}
+
+const percent = (job: FileJob) => Math.round((job.progress ?? 0) * 100);
+
+/** "-74%" for a file that changed size, "Done" for one that hardly did. */
+function outcome({ before, after }: FileJob): string {
+  if (!after) return "Done";
+  const label = estimateLabel(after.size, before.size);
+  return label.tone === "shrink" || label.tone === "grow" ? label.text : "Done";
+}
+
+/** A job's state in a word, for a card's corner. */
+export function FileJobBadge({ job, className }: { job: FileJob; className?: string }) {
+  const [Icon, text, tone] = {
+    queued: [Clock, "Queued", "text-white/80"] as const,
+    running: [Loader2, `${percent(job)}%`, "text-white"] as const,
+    done: [Check, outcome(job), "text-green-400"] as const,
+    skipped: [Minus, "Left as it was", "text-white/80"] as const,
+    failed: [TriangleAlert, "Failed", "text-red-400"] as const,
+  }[job.phase];
+  return (
+    <span
+      className={cn(
+        "inline-flex animate-fade-in items-center gap-1 rounded bg-black/70 px-1.5 py-0.5 font-mono text-3xs font-semibold tabular-nums",
+        tone,
+        className,
+      )}
+    >
+      <Icon
+        aria-hidden
+        className={cn("h-2.5 w-2.5 shrink-0", job.phase === "running" && "animate-spin")}
+      />
+      {text}
+    </span>
+  );
+}
+
+/** The bar along the edge of a file being worked on. */
+export function FileJobBar({ job, name }: { job: FileJob | undefined; name: string }) {
+  if (job?.phase !== "running") return null;
+  return (
+    <ProgressBar
+      value={percent(job)}
+      label={`Progress of ${name}`}
+      className="absolute inset-x-0 bottom-0 z-10 h-1 rounded-none bg-black/50"
+    />
+  );
+}
+
+function resultText({ before, after }: FileJob, codecNow: string | null | undefined): string {
+  if (!after) return "Done";
+  const from = before.codec?.toUpperCase();
+  const to = codecNow?.toUpperCase();
+  return [
+    from && to && from !== to ? `${from} to ${to}` : null,
+    `${formatSize(before.size)} to ${formatSize(after.size)}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
+/** What a finished job made of a file, with Undo where the original was kept. */
+export function FileJobResult({
+  job,
+  codecNow,
+  onUndo,
+  className,
+}: {
+  job: FileJob;
+  codecNow?: string | null;
+  onUndo?: (job: FileJob) => Promise<void>;
+  className?: string;
+}) {
+  const [undoing, setUndoing] = useState(false);
+  const text =
+    job.phase === "done" ? resultText(job, codecNow) : (job.error ?? "Something went wrong");
+  return (
+    <div className={cn("flex min-w-0 animate-fade-in items-center gap-2 text-3xs", className)}>
+      <TapHint content={text}>
+        <span
+          title={text}
+          className={cn(
+            "min-w-0 flex-1 truncate",
+            job.phase === "failed" ? "text-destructive" : "text-muted-foreground",
+          )}
+        >
+          {text}
+        </span>
+      </TapHint>
+      {job.undoable && onUndo && (
+        <button
+          type="button"
+          disabled={undoing}
+          onClick={(e) => {
+            e.stopPropagation();
+            setUndoing(true);
+            void onUndo(job).finally(() => setUndoing(false));
+          }}
+          className="touch-target flex shrink-0 items-center gap-1 font-medium text-primary hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+        >
+          {undoing ? <Loader2 className="h-3 w-3 animate-spin" /> : <Undo2 className="h-3 w-3" />}
+          Undo
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** A job's state at the end of a list row: in place of what the page says of a file at rest. */
+export function FileJobCells({
+  job,
+  onUndo,
+}: {
+  job: FileJob;
+  onUndo?: (job: FileJob) => Promise<void>;
+}) {
+  return (
+    <span className="flex w-43 shrink-0 items-center justify-end gap-2 stacked:w-auto stacked:min-w-0">
+      {isBusy(job) ? (
+        <FileJobBadge job={job} />
+      ) : (
+        <FileJobResult job={job} onUndo={onUndo} className="w-full text-2xs" />
+      )}
+    </span>
+  );
+}

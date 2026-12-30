@@ -62,6 +62,7 @@ export function FileGridCard({
   onToggle,
   onPlay,
   badge,
+  overlay,
   actions,
   thumbnail,
   footer,
@@ -84,6 +85,8 @@ export function FileGridCard({
   onToggle: () => void;
   onPlay: () => void;
   badge?: ReactNode;
+  /** Over the picture, in a place of its own (a progress bar along its edge). */
+  overlay?: ReactNode;
   /** Page-specific entries appended after Play / Copy path in the card's menu. */
   actions?: RowAction[];
   thumbnail?: ReactNode;
@@ -133,6 +136,7 @@ export function FileGridCard({
           )}
 
           {badge && <div className="absolute top-1.5 right-1.5">{badge}</div>}
+          {overlay}
 
           <div className="absolute bottom-1.5 left-1.5 opacity-100 transition-opacity md:opacity-0 md:group-hover:opacity-100 touch:opacity-100">
             <RowMoreMenu
@@ -406,6 +410,8 @@ export function FileListRow({
               className={cn("touch-target shrink-0", selecting === false && MARK_ON_HOVER)}
             />
           )}
+          {/* A file in a job cannot be picked, and keeps its place in the column. */}
+          {!selectable && selecting !== undefined && <span className="w-4 shrink-0" />}
           <div className="relative shrink-0">
             <RowThumb thumbnail={thumbnail} onPlay={playable ? onPlay : undefined} />
             {/* Outside the Play button, whose accessible name it would otherwise join. */}

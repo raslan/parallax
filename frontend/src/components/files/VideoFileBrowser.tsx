@@ -1,11 +1,19 @@
 import type { ReactNode } from "react";
 import { Trash2 } from "lucide-react";
 import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
+import {
+  FileJobBadge,
+  FileJobBar,
+  FileJobResult,
+  WithFileJob,
+} from "@/components/files/FileJobState";
 import type { RowAction } from "@/components/RowMenu";
 import { FileGridCard } from "@/components/FileSelectGrid";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { formatBitrate, formatDuration } from "@/lib/format";
+import { isBusy } from "@/lib/jobFilesStore";
+import type { FileJob } from "@/types/jobFile";
 import type { VideoFile } from "@/types/file";
 
 // Real height of the shared card footer, as Organize's browser uses it.
@@ -70,10 +78,13 @@ export function VideoFileBrowser({
   sort,
   onDelete,
   selecting,
+  jobs,
 }: {
   sort?: ListSort;
   /** The page's select mode, on or off; left out where a click always selects. */
   selecting?: boolean;
+  /** Shows on each file what a job is doing to it, or did; left out where the page says it. */
+  jobs?: { onUndo: (job: FileJob) => Promise<void> };
   /** Adds Delete to each file's menu. Only the Files page deletes from here. */
   onDelete?: (file: VideoFile) => void;
   /**
@@ -114,15 +125,29 @@ export function VideoFileBrowser({
         scrollElement={scrollElement}
         {...marquee}
         renderItem={(f) => (
-          <FileGridCard
-            file={f}
-            selected={selected.has(f.id)}
-            selecting={selecting}
-            onToggle={() => onToggle(f.id)}
-            onPlay={() => onPlay(f)}
-            badge={cardBadge?.(f)}
-            actions={actions(f)}
-          />
+          <WithFileJob kind="video" file={f}>
+            {(said) => {
+              const job = jobs && said;
+              return (
+                <FileGridCard
+                  file={f}
+                  selected={selected.has(f.id)}
+                  selecting={selecting}
+                  selectable={!isBusy(job)}
+                  onToggle={() => onToggle(f.id)}
+                  onPlay={() => onPlay(f)}
+                  badge={job ? <FileJobBadge job={job} /> : cardBadge?.(f)}
+                  overlay={<FileJobBar job={job} name={f.filename} />}
+                  footer={
+                    job && !isBusy(job) ? (
+                      <FileJobResult job={job} codecNow={f.codec_name} onUndo={jobs?.onUndo} />
+                    ) : undefined
+                  }
+                  actions={actions(f)}
+                />
+              );
+            }}
+          </WithFileJob>
         )}
       />
     );
@@ -154,6 +179,7 @@ export function VideoFileBrowser({
       cells={cells}
       trailing={trailing}
       selecting={selecting}
+      jobs={jobs && { kind: "video", ...jobs }}
     />
   );
 }

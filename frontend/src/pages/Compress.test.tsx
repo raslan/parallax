@@ -1,15 +1,22 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { CatalogueRow } from "@/types/catalogue";
+import type { Job } from "@/types/job";
+import type { JobFile, JobFiles } from "@/types/jobFile";
 
 const calls = vi.hoisted(() => ({
   catalogue: vi.fn(),
   heavy: vi.fn(),
   preview: vi.fn(),
   start: vi.fn(),
+  retry: vi.fn(),
+  jobs: [] as Job[],
+  files: { kind: "video", files: [] } as JobFiles,
+  list: vi.fn(),
+  restore: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -27,7 +34,13 @@ vi.mock("@/lib/api", async (importOriginal) => {
         Promise.resolve([{ id: 10, name: "Movies", path: "/media/movies", file_count: 2 }]),
       getCatalogue: (...a: unknown[]) => calls.catalogue(...a) as unknown,
       getCatalogueHeavy: (...a: unknown[]) => calls.heavy(...a) as unknown,
-      getJobs: () => Promise.resolve([]),
+      getJobs: () => Promise.resolve(calls.jobs),
+      getJobFiles: () => Promise.resolve(calls.files),
+      retryCpu: (id: number) => calls.retry(id) as unknown,
+    },
+    originalsApi: {
+      list: (kind: string) => calls.list(kind) as unknown,
+      restore: (id: number, numbered: boolean) => calls.restore(id, numbered) as unknown,
     },
     compressApi: {
       codecs: () => Promise.resolve([]),
@@ -64,6 +77,8 @@ class ResizeObserverStub {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
+import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { useJobsFeed } from "@/hooks/useJobsFeed";
 import { Compress } from "./Compress";
 
 const row = (id: number, rel_path: string): CatalogueRow => ({
@@ -84,12 +99,22 @@ const row = (id: number, rel_path: string): CatalogueRow => ({
 /** The settings stand beside the files, with Codec and Quality open. */
 const openAudio = () => fireEvent.click(screen.getByRole("button", { name: /^Audio/ }));
 
+/** The header, which follows the jobs for the whole app. */
+function Feed() {
+  useJobsFeed();
+  return null;
+}
+
+let client: QueryClient;
 function renderPage(url: string) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
-    <QueryClientProvider client={qc}>
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
-        <Compress />
+        <ConfirmProvider>
+          <Feed />
+          <Compress />
+        </ConfirmProvider>
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -97,6 +122,11 @@ function renderPage(url: string) {
 
 beforeEach(() => {
   localStorage.clear();
+  calls.jobs = [];
+  calls.files = { kind: "video", files: [] };
+  calls.retry.mockReset().mockResolvedValue({ job_id: 9 });
+  calls.list.mockReset();
+  calls.restore.mockReset().mockResolvedValue({});
   calls.catalogue.mockReset();
   calls.heavy.mockReset();
   calls.catalogue.mockResolvedValue([row(1, "top.mp4"), row(2, "sub/deep.mp4")]);
@@ -228,5 +258,147 @@ describe("Copy video", () => {
     openAudio();
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect((await selectAndFindButton()).hasAttribute("disabled")).toBe(true);
+  });
+});
+
+describe("jobs on the files", () => {
+  const job = (over: Partial<Job>): Job => ({
+    id: 5,
+    type: "compress",
+    status: "running",
+    library_id: 10,
+    progress: 0,
+    total_files: 1,
+    processed_files: 0,
+    current_file: null,
+    error: null,
+    settings: '{"keep_original": true}',
+    created_at: "2026-01-01T00:00:00",
+    started_at: null,
+    finished_at: null,
+    ...over,
+  });
+  const top = (over: Partial<JobFile>): JobFile => ({
+    id: 1,
+    path: "/media/movies/top.mp4",
+    state: "queued",
+    size: 100,
+    codec: "h264",
+    result_path: null,
+    result_size: null,
+    error: null,
+    ...over,
+  });
+  const tell = (jobs: Job[], files: JobFile[]) => {
+    calls.jobs = jobs;
+    calls.files = { kind: "video", files };
+    act(() => void client.invalidateQueries({ queryKey: ["jobs"] }));
+  };
+  beforeEach(() => {
+    localStorage.setItem("parallax-browse-scope:video", "all");
+  });
+
+  it("queues, ends the selection, and marks the file on the page", async () => {
+    calls.start.mockImplementation(() => {
+      calls.jobs = [job({ status: "pending" })];
+      calls.files = { kind: "video", files: [top({})] };
+      return Promise.resolve({ job_id: 5 });
+    });
+    renderPage("/compress");
+    fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress 1 video" }));
+    expect(await screen.findByText("Queued")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Done" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Select top.mp4" })).toBeNull();
+
+    // The rest can still be queued, with other settings, and All leaves the busy one out.
+    fireEvent.click(screen.getByRole("button", { name: "Select all" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add 1 to queue" }));
+    await waitFor(() => expect(calls.start).toHaveBeenCalledTimes(2));
+    expect(calls.start.mock.calls[1]![0]).toMatchObject({ file_ids: [2] });
+  });
+
+  it.each(["grid", "list"])("shows progress, then the result and Undo, in the %s", async (view) => {
+    renderPage("/compress");
+    await screen.findByText("top.mp4");
+    if (view === "list") {
+      fireEvent.click(screen.getByRole("button", { name: "View & Filter" }));
+      fireEvent.click(screen.getByRole("button", { name: "List view" }));
+      fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    }
+    tell([job({ file_progress: { "1": 0.43 } })], [top({ state: "running" })]);
+    expect(await screen.findByText("43%")).toBeTruthy();
+    expect(screen.getByRole("progressbar", { name: "Progress of top.mp4" })).toBeTruthy();
+
+    tell(
+      [job({ status: "completed", processed_files: 1 })],
+      [top({ state: "done", result_path: "/media/movies/top.mp4", result_size: 40 })],
+    );
+    expect(await screen.findByText(/100\.0 B to 40\.0 B/)).toBeTruthy();
+
+    calls.list.mockResolvedValue({
+      entries: [
+        { id: 3, original_path: "/media/movies/top.mp4" },
+        { id: 8, original_path: "/media/movies/top.mp4" },
+        { id: 9, original_path: "/media/movies/other.mp4" },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls.restore).toHaveBeenCalledWith(8, false));
+    await waitFor(() => expect(screen.queryByText(/100\.0 B to 40\.0 B/)).toBeNull());
+  });
+
+  it("keeps the result when an undo is refused", async () => {
+    renderPage("/compress");
+    await screen.findByText("top.mp4");
+    tell([job({})], [top({})]);
+    await screen.findByText("Queued");
+    tell(
+      [job({ status: "completed" })],
+      [top({ state: "done", result_path: "/media/movies/top.mp4", result_size: 40 })],
+    );
+    calls.list.mockResolvedValue({
+      entries: [{ id: 3, original_path: "/media/movies/top.mp4" }],
+    });
+    calls.restore.mockRejectedValue(new Error('409: {"detail":"The backup file has changed"}'));
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls.restore).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Undo" }).hasAttribute("disabled")).toBe(false),
+    );
+  });
+
+  it("names the file a refused job is about, and keeps the selection", async () => {
+    calls.start.mockRejectedValue(new Error('409: {"detail":"top.mp4 is already in a job."}'));
+    renderPage("/compress");
+    fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Compress 1 video" }));
+    expect((await screen.findByRole("alert")).textContent).toBe("top.mp4 is already in a job.");
+    expect(screen.getByRole("button", { name: "Compress 1 video" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("offers Retry with CPU after a GPU failure, and drops it once retried", async () => {
+    renderPage("/compress");
+    await screen.findByText("top.mp4");
+    tell([job({})], [top({})]);
+    await screen.findByText("Queued");
+    tell(
+      [
+        job({
+          status: "failed",
+          error: "1 file(s) failed: top.mp4: GPU encode failed: no device",
+          settings: '{"gpu_failed":["/media/movies/top.mp4"]}',
+        }),
+      ],
+      [top({ state: "failed", error: "GPU encode failed: no device" })],
+    );
+    expect(await screen.findByText("GPU encode failed: no device")).toBeTruthy();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry with CPU" }));
+    await waitFor(() => expect(calls.retry).toHaveBeenCalledWith(5));
+    await waitFor(() =>
+      expect(screen.queryByRole("button", { name: "Retry with CPU" })).toBeNull(),
+    );
   });
 });

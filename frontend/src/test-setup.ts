@@ -9,9 +9,11 @@ if (typeof window !== "undefined") {
   // The open folder, filters and sort outlive a page on purpose; they must not outlive a test.
   const { beforeEach } = await import("vitest");
   const { reloadPlace } = await import("@/lib/place");
+  const { resetJobFiles } = await import("@/lib/jobFilesStore");
   beforeEach(() => {
     sessionStorage.clear();
     reloadPlace();
+    resetJobFiles();
   });
 
   if (!("matchMedia" in window)) {

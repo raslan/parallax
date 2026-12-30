@@ -117,7 +117,7 @@ export function ActionRow({
   );
 
   const noticeLine = notice && (
-    <div className="order-4 basis-full animate-slide-up-fade text-xs text-muted-foreground empty:hidden">
+    <div className="order-4 basis-full space-y-2 text-xs text-muted-foreground empty:hidden">
       {notice}
     </div>
   );

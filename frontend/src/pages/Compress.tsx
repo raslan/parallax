@@ -1,9 +1,7 @@
 import { useMemo, useState } from "react";
 import { Film, Loader2, SearchX, Zap } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
 import { ActionRow } from "@/components/ActionRow";
 import { ShellBody } from "@/components/browse/ShellBody";
-import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
 import {
   EstimateBadge,
   EstimateCells,
@@ -16,23 +14,26 @@ import { DrawerPage } from "@/components/drawer/DrawerPage";
 import { EmptyState } from "@/components/EmptyState";
 import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
+import { PageJobNotes } from "@/components/jobs/PageJobNotes";
 import { PageTitle } from "@/components/PageTitle";
 import { GridSkeleton } from "@/components/Skeletons";
 import { SmartSelectDialog } from "@/components/SmartSelectDialog";
 import { Button } from "@/components/ui/button";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
-import { useBulkJob } from "@/hooks/useBulkJob";
+import { useBusyIds } from "@/hooks/useBusyIds";
 import { useCompressSettings } from "@/hooks/useCompressSettings";
 import { useDrawer } from "@/hooks/useDrawer";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { usePageJobs } from "@/hooks/usePageJobs";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
 import { useSelectMode } from "@/hooks/useSelectMode";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
 import { useShellPlace } from "@/hooks/useShellPlace";
 import { useShellSort } from "@/hooks/useSort";
+import { useUndoJobFile } from "@/hooks/useUndoJobFile";
 import { api, compressApi } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { estimateFile, savingsPct, totalsOf } from "@/lib/compressFile";
@@ -40,7 +41,6 @@ import { compressSettingsLine } from "@/lib/compressLine";
 import { compressSmartSets } from "@/lib/compressSmartSets";
 import { searchByName, sortByValue } from "@/lib/fileRows";
 import { VIDEO_SORTS, type FileSort, type SortOption } from "@/lib/fileSort";
-import { canRetryCpu } from "@/lib/retryCpu";
 import { videoFields } from "@/lib/videoFields";
 import { videoSortValue } from "@/lib/videoRows";
 import type { HeavyField } from "@/types/catalogue";
@@ -55,8 +55,13 @@ const COMPRESS_HEAVY: HeavyField[] = ["audio_tracks"];
 
 const OPEN_SECTIONS = ["codec", "crf"];
 
+function startLabel(count: number, queued: boolean): string {
+  if (count === 0) return "Compress";
+  const n = count.toLocaleString();
+  return queued ? `Add ${n} to queue` : `Compress ${n} video${count === 1 ? "" : "s"}`;
+}
+
 export function Compress() {
-  const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
   const { builder, search, setSearch } = useShellPlace("video", videoFields);
   const { evaluate } = builder;
@@ -96,13 +101,16 @@ export function Compress() {
   );
   const selection = useListSelection(shown);
   const { selected, setSelected, selectNone, orderedIds, selectedFiles } = selection;
-  const mode = useSelectMode(selection);
+  const jobs = usePageJobs("compress");
+  const busy = useBusyIds("video");
+  const mode = useSelectMode(selection, { busy });
+  const free = useMemo(() => (shown ?? []).filter((f) => !busy.has(f.id)), [shown, busy]);
 
   // Depends on the settings through the estimates, so not redone on every selection change.
   const { codecs, resolutions, maxResolution } = settings;
   const smartSets = useMemo(
-    () => compressSmartSets(shown ?? [], { codecs, resolutions, maxResolution, enc }),
-    [shown, codecs, resolutions, maxResolution, enc],
+    () => compressSmartSets(free, { codecs, resolutions, maxResolution, enc }),
+    [free, codecs, resolutions, maxResolution, enc],
   );
   const smartOptions = smartSets.map(({ ids, ...s }) => ({
     ...s,
@@ -122,14 +130,11 @@ export function Compress() {
       }
     : null;
 
-  const bulk = useBulkJob("compress", (done) => {
-    if (done.status === "completed") {
-      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
-    }
-  });
-  const handleStart = () => {
+  const undo = useUndoJobFile("video");
+  const handleStart = async () => {
     if (selectedFiles.length === 0) return;
-    void bulk.launch(() => compressApi.start(settings.request(selectedFiles.map((f) => f.id))));
+    const ids = selectedFiles.map((f) => f.id);
+    if (await jobs.queue(() => compressApi.start(settings.request(ids)))) mode.stop();
   };
 
   const estimateOf = (f: VideoFile) => ({ size: f.size, ...estimateFile(f, enc) });
@@ -168,16 +173,19 @@ export function Compress() {
       onAll={() => mode.pick(orderedIds)}
       onNone={selectNone}
       onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
-      allDisabled={orderedIds.length === 0 || selected.size === orderedIds.length}
+      allDisabled={free.length === 0 || selected.size === free.length}
       onSmart={() => setSmartOpen(true)}
       notice={
-        <CompressNotice
-          settings={settings}
-          selectedFiles={selectedFiles}
-          onLeaveOut={(ids) =>
-            setSelected((prev) => new Set([...prev].filter((id) => !ids.has(id))))
-          }
-        />
+        <>
+          <CompressNotice
+            settings={settings}
+            selectedFiles={selectedFiles}
+            onLeaveOut={(ids) =>
+              setSelected((prev) => new Set([...prev].filter((id) => !ids.has(id))))
+            }
+          />
+          <PageJobNotes jobs={jobs} />
+        </>
       }
       settings={{
         label: "Settings",
@@ -188,18 +196,16 @@ export function Compress() {
     >
       <Button
         size="sm"
-        onClick={handleStart}
-        disabled={selected.size === 0 || bulk.isRunning || bulk.starting || settings.nothingToDo}
+        onClick={() => void handleStart()}
+        disabled={selected.size === 0 || jobs.starting || settings.nothingToDo}
         className="pointer-coarse:h-11"
       >
-        {bulk.starting ? (
+        {jobs.starting ? (
           <Loader2 className="h-4 w-4 mr-2 animate-spin" />
         ) : (
           <Zap className="h-4 w-4 mr-2" />
         )}
-        {selected.size > 0
-          ? `Compress ${selected.size.toLocaleString()} video${selected.size === 1 ? "" : "s"}`
-          : "Compress"}
+        {startLabel(selected.size, jobs.anyActive)}
       </Button>
     </ActionRow>
   );
@@ -219,7 +225,7 @@ export function Compress() {
         open={smartOpen}
         onOpenChange={setSmartOpen}
         options={smartOptions}
-        rows={shown ?? []}
+        rows={free}
         registry={videoFields}
         estimate={(f) => estimateFile(f, enc).bytes}
         hasSelection={selected.size > 0}
@@ -255,13 +261,6 @@ export function Compress() {
                 <code className="font-mono text-xs">_originals/</code> when enabled.
               </p>
             </div>
-
-            <BulkJobProgress
-              job={bulk}
-              jobId={bulk.jobId}
-              canRetry={canRetryCpu(bulk.job)}
-              onRetried={bulk.start}
-            />
 
             <ShellBody
               shell={shell}
@@ -299,6 +298,7 @@ export function Compress() {
                   scrollElement={scroller}
                   selected={selected}
                   selecting={mode.selecting}
+                  jobs={{ onUndo: undo }}
                   onToggle={mode.toggle}
                   onPlay={setPlayingFile}
                   marquee={mode.marqueeProps}

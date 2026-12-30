@@ -12,6 +12,8 @@ export interface Job {
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
+  /** Live only: how much is done (0 to 1) of each file being worked on, by catalogue id. */
+  file_progress?: Record<string, number>;
 }
 
 export interface JobLog {

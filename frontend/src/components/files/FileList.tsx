@@ -7,12 +7,16 @@ import {
   type SortDir,
 } from "@/components/FileSelectGrid";
 import { RelativeTime } from "@/components/RelativeTime";
+import { FileJobBar, FileJobCells, WithFileJob } from "@/components/files/FileJobState";
 import type { RowAction } from "@/components/RowMenu";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { useStackedList } from "@/hooks/useStackedList";
 import type { FileSort } from "@/lib/fileSort";
 import { formatSize, formatUnixDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import type { CatalogueKind } from "@/types/catalogue";
+import { isBusy } from "@/lib/jobFilesStore";
+import type { FileJob } from "@/types/jobFile";
 
 const ROW_HEIGHT = 50;
 const STACKED_ROW_HEIGHT = 80;
@@ -67,6 +71,7 @@ export function FileList<T extends ListFile>({
   cells,
   trailing,
   selecting,
+  jobs,
 }: {
   items: T[];
   scrollElement: HTMLElement | null;
@@ -94,6 +99,8 @@ export function FileList<T extends ListFile>({
   trailing?: (file: T) => ReactNode;
   /** The page's select mode, on or off; left out where a click always selects. */
   selecting?: boolean;
+  /** Shows at the end of each row what a job is doing to the file, or did. */
+  jobs?: { kind: CatalogueKind; onUndo: (job: FileJob) => Promise<void> };
 }) {
   const [stacked, listRef] = useStackedList(0);
   const plain = listHeader !== undefined && cells === undefined;
@@ -190,20 +197,33 @@ export function FileList<T extends ListFile>({
         scrollElement={scrollElement}
         {...marquee}
         renderItem={(f) => (
-          <FileListRow
-            role="row"
-            file={f}
-            selected={selected.has(f.id)}
-            selecting={selecting}
-            onToggle={() => onToggle(f.id)}
-            onPlay={() => onOpen(f)}
-            thumbnail={thumbnail?.(f)}
-            name={plain ? undefined : <FileRowName filename={f.filename} path={f.path} />}
-            columns={plain ? undefined : cells ? cells(f) : ownCells(f)}
-            trailing={trailing?.(f)}
-            actions={actions(f)}
-            className="pl-3 pr-3 hover:bg-muted/20 stacked:h-20"
-          />
+          <WithFileJob kind={jobs?.kind ?? "video"} file={f}>
+            {(said) => {
+              const job = jobs && said;
+              return (
+                <FileListRow
+                  role="row"
+                  file={f}
+                  selected={selected.has(f.id)}
+                  selecting={selecting}
+                  selectable={!isBusy(job)}
+                  onToggle={() => onToggle(f.id)}
+                  onPlay={() => onOpen(f)}
+                  thumbnail={thumbnail?.(f)}
+                  name={plain ? undefined : <FileRowName filename={f.filename} path={f.path} />}
+                  columns={plain ? undefined : cells ? cells(f) : ownCells(f)}
+                  trailing={
+                    <>
+                      {job ? <FileJobCells job={job} onUndo={jobs?.onUndo} /> : trailing?.(f)}
+                      <FileJobBar job={job} name={f.filename} />
+                    </>
+                  }
+                  actions={actions(f)}
+                  className="pl-3 pr-3 hover:bg-muted/20 stacked:h-20"
+                />
+              );
+            }}
+          </WithFileJob>
         )}
       />
     </div>
