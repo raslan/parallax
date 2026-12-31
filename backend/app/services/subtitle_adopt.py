@@ -124,6 +124,7 @@ class SubsIndex:
     def ops(self, final_path) -> tuple[list[dict], list[str]]:
         ops: list[dict] = []
         taken: dict[tuple[str, str, str], set[str]] = {}
+        given: set[str] = set()  # not on the disk yet, so the check below cannot see them
         for sub_path, video in self._matches:
             video_final = final_path(video["file_path"])
             ext = os.path.splitext(sub_path)[1].lower()
@@ -139,8 +140,9 @@ class SubsIndex:
                 video_final, lang, hearing_impaired=hearing_impaired, token=token, ext=ext
             )
             n = 2
-            while os.path.abspath(candidate) != os.path.abspath(sub_path) and os.path.exists(
-                candidate
+            while candidate in given or (
+                os.path.abspath(candidate) != os.path.abspath(sub_path)
+                and os.path.exists(candidate)
             ):
                 candidate = subtitle_path(
                     video_final,
@@ -151,6 +153,7 @@ class SubsIndex:
                 )
                 n += 1
 
+            given.add(candidate)
             markers_used.add(token or "")
             if os.path.abspath(sub_path) == os.path.abspath(candidate):
                 continue

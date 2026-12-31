@@ -358,3 +358,27 @@ def test_a_renamed_files_backup_is_restored_under_its_new_name(lib_env, tmp_path
     with lib_env.Session() as db:
         backup = db.query(Backup).one()
         assert (backup.original_path, backup.result_path) == (new, new)
+
+
+def test_a_link_is_not_renamed_over_the_file_it_points_to(client, tmp_path):
+    (film,) = _videos(tmp_path / "bad", "Film.mkv")
+    link = tmp_path / "bad" / "film.mkv"
+    link.symlink_to(film)
+    ops = [{"old_path": str(link), "new_path": film}]
+
+    reply = client.post("/api/identify/apply", json={"file_ops": ops, "folder_ops": []})
+
+    assert reply.status_code == 409
+    assert open(film).read() == "Film.mkv" and not os.path.islink(film)
+
+
+def test_two_more_subtitles_in_one_language_each_get_a_name(client, tmp_path):
+    folder = tmp_path / "Film (2010)"
+    episode = "Season 01/Film (2010) - S01E01 - Episode 1"
+    subs = (f"{episode}.en.srt", "Subs/1_English.srt", "Subs/1 English.srt")
+    _videos(folder, f"{episode}.mkv", *subs)
+
+    reply = _identify(client, folder, "tv", {os.path.basename(episode) + ".mkv": 1})
+
+    assert reply.status_code == 200 and reply.json()["failures"] == []
+    assert sorted(p.read_text() for p in folder.rglob("*.srt")) == sorted(subs)

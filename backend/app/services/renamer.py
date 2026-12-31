@@ -114,8 +114,10 @@ class NameClash(Exception):
 
 
 def _same_file(old: str, new: str) -> bool:
-    """A change of letter case on a disk that ignores it."""
-    return old.lower() == new.lower() and os.path.lexists(old) and os.path.samefile(old, new)
+    """A change of letter case on a disk that ignores it. A link is not the file it points to."""
+    if old.lower() != new.lower() or not (os.path.lexists(old) and os.path.lexists(new)):
+        return False
+    return os.path.samestat(os.lstat(old), os.lstat(new))
 
 
 def plan_moves(file_ops: list[dict]) -> list[list[dict]]:
