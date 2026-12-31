@@ -113,7 +113,8 @@ export function DuplicateActions({
         variant="destructive"
         size="sm"
         onClick={onDelete}
-        disabled={deleting || selected === 0}
+        // The groups shown are not of the files or criteria chosen now.
+        disabled={deleting || selected === 0 || clustering}
         className="pointer-coarse:h-11"
       >
         {deleting ? (

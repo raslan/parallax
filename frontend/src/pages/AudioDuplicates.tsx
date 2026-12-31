@@ -27,15 +27,11 @@ import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { seedFromGroups, useSeededSelection } from "@/hooks/useSeededSelection";
 import { useShellAudioFiles } from "@/hooks/useShellFiles";
-import { useWorkerRequest } from "@/hooks/useWorkerRequest";
+import { useClusters } from "@/hooks/useClusters";
 import { api, audioDuplicatesApi, audioFilesApi, qk } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { audioFields } from "@/lib/audioFields";
-import type {
-  AudioDuplicateGroup,
-  ClusterRequest,
-  ClusterResponse,
-} from "@/lib/clusterAudioDuplicates";
+import type { AudioDuplicateGroup } from "@/lib/clusterAudioDuplicates";
 import {
   AUDIO_CRITERIA_KEY,
   LIVE_QUIET_MS,
@@ -65,18 +61,6 @@ const createClusterWorker = () =>
   new Worker(new URL("@/lib/clusterAudioDuplicates.worker.ts", import.meta.url), {
     type: "module",
   });
-
-// Runs clusterAudioDuplicates() in a Web Worker so the O(n^2) fingerprint stage never blocks
-// the main thread.
-function useClusterAudioDuplicates(files: AudioFile[], criteria: AudioDuplicateCriteria) {
-  const request = useMemo(() => ({ files, criteria }), [files, criteria]);
-  const { response, pending } = useWorkerRequest<ClusterRequest, ClusterResponse>(
-    createClusterWorker,
-    request,
-    { initialPending: false },
-  );
-  return { groups: response?.groups ?? EMPTY_GROUPS, isComputing: pending };
-}
 
 const COLUMN = "shrink-0 font-mono text-xs text-muted-foreground tabular-nums";
 
@@ -252,7 +236,11 @@ export function AudioDuplicates() {
     setResultsStale(true);
   });
 
-  const { groups, isComputing: clustering } = useClusterAudioDuplicates(files, criteria);
+  const {
+    groups,
+    groupedBy,
+    isComputing: clustering,
+  } = useClusters(createClusterWorker, files, criteria, EMPTY_GROUPS);
 
   // The delete selection follows the computed groups — "everyone except the
   // suggested keep" in each group — with the user's own ticks laid over the top
@@ -260,8 +248,8 @@ export function AudioDuplicates() {
   // enabled (clusterAudioDuplicates returns nothing then anyway).
   const busy = useBusyIds("audio");
   const { seed, visible, held } = useMemo(
-    () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
-    [groups, criteria, busy],
+    () => seedFromGroups(groups, suggestsDeletions(groupedBy), busy),
+    [groups, groupedBy, busy],
   );
   const {
     selected: deleteIds,

@@ -39,9 +39,12 @@ describe("useWorkerRequest", () => {
     expect(FakeWorker.instances).toHaveLength(1);
     const w = FakeWorker.instances[0]!;
     expect(w.posted).toEqual([{ requestId: 1, n: 2 }]);
-    expect(result.current).toEqual({ response: null, pending: true });
+    expect(result.current).toMatchObject({ response: null, pending: true });
     act(() => w.reply(1, 4));
-    expect(result.current).toEqual({ response: { requestId: 1, doubled: 4 }, pending: false });
+    expect(result.current).toMatchObject({
+      response: { requestId: 1, doubled: 4 },
+      pending: false,
+    });
     rerender();
     expect(FakeWorker.instances).toHaveLength(1);
     expect(w.posted).toHaveLength(1);
@@ -57,9 +60,26 @@ describe("useWorkerRequest", () => {
     rerender({ r: { n: 6 } });
     expect(w.posted.map((p) => p.requestId)).toEqual([1, 2, 3]);
     act(() => w.reply(2, 10));
-    expect(result.current).toEqual({ response: { requestId: 1, doubled: 2 }, pending: true });
+    expect(result.current).toMatchObject({ response: { requestId: 1, doubled: 2 }, pending: true });
     act(() => w.reply(3, 12));
-    expect(result.current).toEqual({ response: { requestId: 3, doubled: 12 }, pending: false });
+    expect(result.current).toMatchObject({
+      response: { requestId: 3, doubled: 12 },
+      pending: false,
+    });
+  });
+
+  it("says which request the response answers, also before the next one is posted", () => {
+    const [first, second] = [{ n: 1 }, { n: 5 }];
+    const { result, rerender } = renderHook(({ r }) => useWorkerRequest<Req, Res>(make, r), {
+      initialProps: { r: first },
+    });
+    expect(result.current.answered).toBeNull();
+    act(() => FakeWorker.instances[0]!.reply(1, 2));
+    expect(result.current.answered).toBe(first);
+    rerender({ r: second });
+    expect(result.current.answered).toBe(first);
+    act(() => FakeWorker.instances[0]!.reply(2, 10));
+    expect(result.current.answered).toBe(second);
   });
 
   it("takes the first render's pending flag from initialPending", () => {

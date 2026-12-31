@@ -80,6 +80,7 @@ vi.mock("@/hooks/useClusterImages", async () => {
   return {
     useClusterImages: (...[files, criteria]: Parameters<typeof clusterImages>) => ({
       groups: clusterImages(files, criteria),
+      groupedBy: criteria,
       isComputing: false,
     }),
   };

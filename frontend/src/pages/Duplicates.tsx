@@ -328,7 +328,7 @@ export function Duplicates() {
     setResultsStale(true);
   });
 
-  const { groups, isComputing: clustering } = useClusterDuplicates(files, criteria);
+  const { groups, groupedBy, isComputing: clustering } = useClusterDuplicates(files, criteria);
 
   // The delete selection follows the computed groups (new files loaded, or
   // criteria changed): "everyone except the suggested keep" in each group,
@@ -339,8 +339,8 @@ export function Duplicates() {
   // nothing is seeded or visible in that case and the selection stays empty.
   const busy = useBusyIds("video");
   const { seed, visible, held } = useMemo(
-    () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
-    [groups, criteria, busy],
+    () => seedFromGroups(groups, suggestsDeletions(groupedBy), busy),
+    [groups, groupedBy, busy],
   );
   const {
     selected: deleteIds,

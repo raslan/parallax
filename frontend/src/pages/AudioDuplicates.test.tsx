@@ -72,6 +72,7 @@ vi.mock("@/hooks/useWorkerRequest", async () => {
       r: { files: never[]; criteria: Parameters<typeof clusterAudioDuplicates>[1] },
     ) => ({
       response: { groups: clusterAudioDuplicates(r.files, r.criteria) },
+      answered: r,
       pending: false,
     }),
   };

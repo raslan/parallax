@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { CatalogueRow } from "@/types/catalogue";
+import type { DuplicateCriteria } from "@/types/duplicate";
 import type { VideoFile } from "@/types/file";
 
 const calls = vi.hoisted(() => ({
@@ -13,6 +14,8 @@ const calls = vi.hoisted(() => ({
   busy: new Set<number>(),
   live: { onChange: () => {} },
   rows: [] as CatalogueRow[],
+  /** The criteria the shown groups are still of, while new ones are worked out. */
+  stillOn: null as DuplicateCriteria | null,
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -65,10 +68,14 @@ vi.mock("@/components/VideoPlayerModal", () => ({
 vi.mock("@/hooks/useClusterDuplicates", async () => {
   const { clusterDuplicates } = await import("@/lib/clusterDuplicates");
   return {
-    useClusterDuplicates: (...[files, criteria]: Parameters<typeof clusterDuplicates>) => ({
-      groups: files.length ? clusterDuplicates(files, criteria) : [],
-      isComputing: false,
-    }),
+    useClusterDuplicates: (...[files, asked]: Parameters<typeof clusterDuplicates>) => {
+      const criteria = calls.stillOn ?? asked;
+      return {
+        groups: files.length ? clusterDuplicates(files, criteria) : [],
+        groupedBy: criteria,
+        isComputing: calls.stillOn !== null,
+      };
+    },
   };
 });
 vi.mock("@/components/VirtualizedGrid", () => ({
@@ -96,6 +103,7 @@ vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { api } from "@/lib/api";
+import { defaultCriteria } from "@/lib/duplicateCriteria";
 import { Duplicates } from "./Duplicates";
 
 function row(id: number, rel_path: string): CatalogueRow {
@@ -141,6 +149,7 @@ beforeEach(() => {
     { id: 3, phash: "5" },
   ]);
   calls.jobs = [];
+  calls.stillOn = null;
   calls.busy = new Set();
   calls.rows = [row(1, "a.mkv"), row(2, "sub/b.mkv")];
 });
@@ -292,6 +301,32 @@ describe("the criteria", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Bitrate/ }));
     expect(screen.getByText("Tolerance")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Remove Bitrate" })).toBeTruthy();
+  });
+});
+
+describe("while the groups are worked out again", () => {
+  beforeEach(() => localStorage.setItem("parallax-browse-scope:video", "all"));
+  const canDelete = () => !screen.getByRole("button", { name: /^Delete/ }).hasAttribute("disabled");
+
+  it("does not tick the old groups for the new criteria, and cannot delete", async () => {
+    const none = { ...defaultCriteria(), use_size: false, use_duration: false, use_phash: false };
+    localStorage.setItem("parallax-dup-criteria-v2", JSON.stringify(none));
+    // Without criteria the one group is every file there is.
+    calls.stillOn = none;
+    renderPage("/duplicates");
+    await box("b.mkv");
+    fireEvent.click(screen.getByRole("button", { name: "Add criterion" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Exact size/ }));
+    expect(localStorage.getItem("parallax-dup-criteria-v2")).toContain('"use_size":true');
+    expect(screen.queryByText(/selected for deletion/)).toBeNull();
+    expect(canDelete()).toBe(false);
+  });
+
+  it("keeps the ticks of the groups still shown, but waits with Delete", async () => {
+    calls.stillOn = defaultCriteria();
+    renderPage("/duplicates");
+    expect(await screen.findByText(/selected for deletion/)).toBeTruthy();
+    expect(canDelete()).toBe(false);
   });
 });
 

@@ -1,8 +1,7 @@
-import { useMemo } from "react";
-import { useWorkerRequest } from "@/hooks/useWorkerRequest";
+import { useClusters } from "@/hooks/useClusters";
 import type { DuplicateCriteria } from "@/types/duplicate";
 import type { VideoFile } from "@/types/file";
-import type { ClusterRequest, ClusterResponse, DuplicateGroup } from "@/lib/clusterDuplicates";
+import type { DuplicateGroup } from "@/lib/clusterDuplicates";
 
 const EMPTY_GROUPS: DuplicateGroup[] = [];
 
@@ -19,11 +18,5 @@ const createWorker = () =>
  * request-id check (`useWorkerRequest`).
  */
 export function useClusterDuplicates(files: VideoFile[], criteria: DuplicateCriteria) {
-  const request = useMemo(() => ({ files, criteria }), [files, criteria]);
-  const { response, pending } = useWorkerRequest<ClusterRequest, ClusterResponse>(
-    createWorker,
-    request,
-    { initialPending: false },
-  );
-  return { groups: response?.groups ?? EMPTY_GROUPS, isComputing: pending };
+  return useClusters(createWorker, files, criteria, EMPTY_GROUPS);
 }

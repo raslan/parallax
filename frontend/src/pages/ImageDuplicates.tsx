@@ -200,12 +200,12 @@ export function ImageDuplicates() {
 
   // A file still queued or failed has no fingerprint to compare.
   const files = useMemo(() => (matching ?? []).filter((f) => f.status === "scanned"), [matching]);
-  const { groups, isComputing: clustering } = useClusterImages(files, criteria);
+  const { groups, groupedBy, isComputing: clustering } = useClusterImages(files, criteria);
 
   const busy = useBusyIds("image");
   const { seed, visible, held } = useMemo(
-    () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
-    [groups, criteria, busy],
+    () => seedFromGroups(groups, suggestsDeletions(groupedBy), busy),
+    [groups, groupedBy, busy],
   );
   const {
     selected: deleteIds,
