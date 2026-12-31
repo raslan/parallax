@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { api, qk } from "@/lib/api";
 import { followJobs } from "@/lib/jobFilesStore";
-import { jobLabel, newlyCompleted } from "@/lib/jobs";
+import { finishedMessage, newlyCompleted } from "@/lib/jobs";
 import { useEventSource } from "@/hooks/useEventSource";
 import type { Job } from "@/types/job";
 
@@ -86,9 +86,16 @@ export function useJobsFeed(): {
   const prevStatuses = useRef<ReadonlyMap<number, string>>(new Map());
   useEffect(() => {
     for (const j of newlyCompleted(prevStatuses.current, jobs)) {
-      toast.success(`${jobLabel(j.type)} finished`, {
-        action: { label: "View job", onClick: () => void navigate(`/jobs?focus=${j.id}`) },
-      });
+      void api
+        .getJobFiles(j.id)
+        .then((answer) => answer.files)
+        .catch(() => [])
+        .then((files) => {
+          const { text, warning } = finishedMessage(j, files);
+          (warning ? toast.warning : toast.success)(text, {
+            action: { label: "View job", onClick: () => void navigate(`/jobs?focus=${j.id}`) },
+          });
+        });
     }
     prevStatuses.current = new Map(jobs.map((j) => [j.id, j.status]));
   }, [jobs, navigate]);

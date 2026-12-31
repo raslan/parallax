@@ -1,4 +1,5 @@
 import type { Job } from "@/types/job";
+import type { JobFile } from "@/types/jobFile";
 
 const TYPE_LABEL: Record<string, string> = {
   scan: "Scan",
@@ -53,6 +54,20 @@ export function jobLabel(type: string, settings?: string | null): string {
     }
   }
   return TYPE_LABEL[type] ?? type;
+}
+
+/** What to say of a job that finished, from the files it worked on (none, if it lists none). */
+export function finishedMessage(
+  job: Pick<Job, "type">,
+  files: readonly JobFile[],
+): { text: string; warning: boolean } {
+  const failed = files.filter((f) => f.state === "failed").length;
+  const text = `${jobLabel(job.type)} finished`;
+  if (failed === 0) return { text, warning: false };
+  return {
+    text: `${text}: ${failed.toLocaleString()} of ${files.length.toLocaleString()} failed`,
+    warning: true,
+  };
 }
 
 const ACTIVE = new Set(["running", "pending"]);
