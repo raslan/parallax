@@ -158,7 +158,7 @@ describe("Audio Files", () => {
     renderPage("/audio-files");
     fireEvent.click(await screen.findByText("top.mp3"));
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.queryByText(/selected/)).toBeNull();
+    expect(screen.queryByRole("group", { name: "Selection" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Select" }));

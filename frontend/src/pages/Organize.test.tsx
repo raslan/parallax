@@ -408,7 +408,7 @@ describe("Organize file actions", () => {
     await openWithFiles();
     fireEvent.click(screen.getByRole("button", { name: /Rescan/ }));
     await waitFor(() => expect(api.startOrganizeScan).toHaveBeenCalledWith(true));
-    await waitFor(() => expect(screen.queryByText(/selected/)).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Selection" })).toBeNull());
   });
 });
 
@@ -722,7 +722,7 @@ describe("Organize tag editing", () => {
     await openAndStage();
     fireEvent.click(screen.getByRole("button", { name: /Rescan/ }));
     await waitFor(() => expect(api.startOrganizeScan).toHaveBeenCalledWith(true));
-    await waitFor(() => expect(screen.queryByText(/selected/)).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("group", { name: "Selection" })).toBeNull());
     await selectBoth();
     await notEdited();
   });

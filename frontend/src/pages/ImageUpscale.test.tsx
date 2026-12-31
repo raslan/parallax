@@ -181,28 +181,22 @@ describe("ImageUpscale", () => {
   it("says how many selected images will be saved as JPEG", async () => {
     vi.mocked(api.getCatalogue).mockResolvedValue([
       { ...img(1, "a.HEIC", 1000, 800), codec: ".HEIC" },
-      img(2, "b.jpg", 4000, 3000),
+      img(2, "b.jpg", 400, 300),
       { ...img(3, "c.avif", 500, 500), codec: ".avif" },
     ] as never);
     renderPage();
     await tick("a.HEIC");
     await tick("b.jpg");
-    expect(
-      await screen.findByText(
-        "1 of the selected images will be saved as JPEG (transparent areas turn white)",
-      ),
-    ).toBeDefined();
+    expect(await screen.findByText("1 saved as JPEG")).toBeDefined();
     await tick("c.avif");
-    expect(
-      await screen.findByText(/^2 of the selected images will be saved as JPEG/),
-    ).toBeDefined();
+    expect(await screen.findByText("2 saved as JPEG")).toBeDefined();
   });
 
   it("shows no JPEG notice when every selected image keeps its format", async () => {
     renderPage();
     await tick("a.jpg");
     await screen.findByRole("button", { name: /Upscale 1/ });
-    expect(screen.queryByText(/will be saved as JPEG/)).toBeNull();
+    expect(screen.queryByText(/saved as JPEG/)).toBeNull();
   });
 
   it("pre-scale sends the model's native scale with the chosen percentage", async () => {

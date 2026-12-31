@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 
 /** Nearest ancestor that scrolls vertically, else the document's own scroller. */
-export function findScrollParent(el: HTMLElement): HTMLElement {
+function findScrollParent(el: HTMLElement): HTMLElement {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const { overflowY } = getComputedStyle(p);
     if (overflowY === "auto" || overflowY === "scroll") return p;

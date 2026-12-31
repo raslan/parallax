@@ -20,13 +20,13 @@ export function GridSkeleton({
   return (
     <Loading>
       <div
-        className="grid gap-3"
+        className="grid gap-x-4 gap-y-6"
         style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${minColumnWidth}px, 1fr))` }}
       >
         {Array.from({ length: count }, (_, i) => (
-          <div key={i} className="overflow-hidden rounded-lg border border-border">
-            <Skeleton className="aspect-4/3 rounded-none" />
-            <div className="space-y-1.5 border-t border-border bg-px-elevated p-2.5">
+          <div key={i}>
+            <Skeleton className="aspect-4/3 rounded-xl" />
+            <div className="space-y-1.5 px-0.5 pt-2.5">
               <Skeleton className="h-3 w-4/5" />
               <Skeleton className="h-3 w-3/5" />
             </div>

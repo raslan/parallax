@@ -17,6 +17,7 @@ import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import type { ViewMode } from "@/components/DataToolbar";
 import { GridSkeleton, ListSkeleton } from "@/components/Skeletons";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { fileCardGrid } from "@/lib/fileCard";
 import { DetailsProgress } from "@/components/organize/DetailsProgress";
 import { KIND_ICON } from "@/components/organize/kindIcon";
 import {
@@ -171,9 +172,7 @@ function TagCell({
  */
 const NATIVE_AUDIO = new Set(["mp3", "m4a", "m4b", "aac", "ogg", "oga", "opus", "wav", "flac"]);
 
-// Real heights of the shared FileGridCard footer (filename + one meta line) and
-// FileListRow (~48px + border); Compress/Toolbox use the same numbers.
-const CARD_CHROME = 48;
+// `FileListRow` and its border; Compress and Toolbox use the same number.
 const ROW_HEIGHT = 50;
 // A stacked row with tag or track cells has one more line (`stacked:h-16` and its border).
 const TAGGED_STACKED_ROW_HEIGHT = 66;
@@ -371,7 +370,6 @@ export function FileBrowser({
   const tagged = tagColumns.length > 0;
   // Tag or track cells: they take a line of their own in a stacked row.
   const extraLine = tagged || tracks;
-  const cardChrome = tracks ? CARD_CHROME + TRACKS_LINE_HEIGHT : CARD_CHROME;
 
   const detailsLoading = !progress.done;
   const none: ReadonlySet<string> = new Set();
@@ -397,13 +395,13 @@ export function FileBrowser({
         tracks ? (
           <div className="space-y-0.5">
             <TrackChips tracks={details[f.path]?.audio_tracks} />
-            <div className="flex items-center gap-2 text-3xs text-muted-foreground">
+            <div className="flex items-center gap-2 text-2xs text-muted-foreground">
               <span>{formatDuration(details[f.path]?.duration ?? null)}</span>
               <span>{formatSize(f.size)}</span>
             </div>
           </div>
         ) : (
-          <div className="flex min-w-0 items-center gap-2 text-3xs text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-2 text-2xs text-muted-foreground">
             <span className="shrink-0">{formatSize(f.size)}</span>
             <Meta d={details[f.path]} loading={detailsLoading} className="min-w-0" />
           </div>
@@ -548,11 +546,7 @@ export function FileBrowser({
         <VirtualizedGrid
           items={files}
           getKey={(f) => f.path}
-          mode="grid"
-          itemHeight={cardChrome + cardSize * 0.75}
-          itemAspectRatio={4 / 3}
-          itemChromeHeight={cardChrome}
-          minColumnWidth={cardSize}
+          {...fileCardGrid(cardSize, tracks ? TRACKS_LINE_HEIGHT : 0)}
           scrollElement={scrollElement}
           {...own}
           {...marquee}

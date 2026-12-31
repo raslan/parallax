@@ -1,4 +1,4 @@
-import { useEffect, type ComponentProps, type ReactNode, type Ref } from "react";
+import { useEffect, type ComponentProps, type ReactNode } from "react";
 import {
   CheckCheck,
   CheckSquare,
@@ -14,7 +14,6 @@ import {
 import { Tip } from "@/components/Tip";
 import { Button } from "@/components/ui/button";
 import { useElementHeight } from "@/hooks/useElementHeight";
-import { useHoldFiles } from "@/hooks/useHoldFiles";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { formatSize } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -30,7 +29,7 @@ type Props = {
   bytes?: number;
   /** What the action will do to the selection ("→ 15 GB −59%"). */
   summary?: ReactNode;
-  /** Shows the selection row. */
+  /** Shows the selection row. Where `onStart` can start it, its room is kept while it is hidden. */
   selecting: boolean;
   /** Left out where picking has no mode to start or leave: then there is no Select button. */
   onStart?: () => void;
@@ -49,9 +48,11 @@ type Props = {
   skip?: { count: number; what: string; why: string; onSkip: () => void } | null;
   /** What to say at the right of the selection row, instead of the count and the size. */
   status?: ReactNode;
+  /** What else is true of the picks, in a few words beside the count. */
+  also?: ReactNode;
   /** On a phone, the strip with the action shows only while selecting. */
   stripWhileSelecting?: boolean;
-  /** What else to say, on lines of its own under the row. */
+  /** Anything not about the picks, on lines of its own under the row: those move the files. */
   notice?: ReactNode;
   /** The action's options, said in short; the button opens their drawer. */
   options?: { value: string; onOpen: () => void; hidden: boolean };
@@ -118,7 +119,7 @@ function Picks({
   );
 }
 
-function SkipPick({ skip }: Pick<Props, "skip">) {
+function SkipPick({ skip, className }: Pick<Props, "skip"> & { className?: string }) {
   if (!skip) return null;
   return (
     <Tip label={skip.why} side="bottom">
@@ -126,7 +127,10 @@ function SkipPick({ skip }: Pick<Props, "skip">) {
         icon={CircleMinus}
         label={`Skip ${skip.count.toLocaleString()} ${skip.what}`}
         onClick={skip.onSkip}
-        className="animate-fade-in text-primary decoration-primary/40 hover:text-primary"
+        className={cn(
+          "animate-fade-in text-primary decoration-primary/40 hover:text-primary",
+          className,
+        )}
       />
     </Tip>
   );
@@ -188,17 +192,29 @@ function Notice({ notice }: Pick<Props, "notice">) {
 }
 
 const picked = ({ count, bytes }: Pick<Props, "count" | "bytes">) =>
-  `${count.toLocaleString()} selected${bytes ? ` · ${formatSize(bytes)}` : ""}`;
+  `${count.toLocaleString()} selected${bytes ? ` · ${formatSize(bytes).replace(" ", "\u00a0")}` : ""}`;
+
+const hasSelectionRow = ({ selecting, onStart }: Props) => selecting || !!onStart;
+
+/** Hidden, not left out, so the files below never move when selecting starts or ends. */
+const selectionRow = (selecting: boolean, className: string) => ({
+  role: "group",
+  "aria-label": "Selection",
+  style: selecting ? undefined : ({ visibility: "hidden" } as const),
+  className: cn("order-3 basis-full text-xs", selecting && "animate-fade-in", className),
+});
 
 /** Under the row while selecting: the ways of picking at the left, what is picked at the right. */
-function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
-  const { count, summary, options, skip, status } = props;
+function SelectionRow(props: Props) {
+  const { count, summary, options, skip, status, also, selecting } = props;
+  // In little room the estimate wraps, so the second line is there before anything is picked.
+  const twoLines = summary && !options?.hidden && "@max-[44rem]/row:min-h-17";
   return (
     <div
-      ref={rowRef}
-      role="group"
-      aria-label="Selection"
-      className="order-3 flex basis-full animate-fade-in flex-wrap items-center gap-x-4 gap-y-1 text-xs"
+      {...selectionRow(
+        selecting,
+        cn("flex flex-wrap content-start items-center gap-x-4 gap-y-1", twoLines),
+      )}
     >
       <div className="-ml-1.5 flex items-center">
         <Picks {...props} />
@@ -206,6 +222,7 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
       </div>
       <div role="status" className="ml-auto flex min-h-8 items-center gap-2 tabular-nums">
         <span className="font-medium">{status ?? picked(props)}</span>
+        {count > 0 && also}
         {count > 0 && summary && (
           // The open options drawer says it too, so there it may give way.
           <span className={cn(options?.hidden && "hidden @min-[52rem]/row:inline")}>{summary}</span>
@@ -216,12 +233,10 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
 }
 
 function DesktopRow(props: Props) {
-  const { selecting, options, children } = props;
-  const { rowRef, areaRef } = useHoldFiles(selecting, !props.onStart);
+  const { options, children } = props;
   return (
     <>
       <div
-        ref={areaRef}
         role="group"
         aria-label="Selection and actions"
         data-actions
@@ -233,39 +248,38 @@ function DesktopRow(props: Props) {
           {children && <div className={cn("flex shrink-0 gap-2", ACTIONS)}>{children}</div>}
         </div>
       </div>
-      {selecting && <SelectionRow {...props} rowRef={rowRef} />}
+      {hasSelectionRow(props) && <SelectionRow {...props} />}
       <Notice {...props} />
     </>
   );
 }
 
 /** The phone's version of `SelectionRow`: the estimate and `skip` go on the line below. */
-function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
-  const { count, summary, skip, status } = props;
+function PhoneSelection(props: Props) {
+  const { count, summary, skip, status, also, selecting } = props;
   return (
-    <div
-      ref={rowRef}
-      role="group"
-      aria-label="Selection"
-      className="order-3 basis-full animate-fade-in text-xs"
-    >
-      <div className="flex flex-wrap items-center justify-between">
-        <div className="-ml-1 flex items-center">
+    <div {...selectionRow(selecting, "")}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="-ml-1 flex shrink-0 items-center">
           <Picks {...props} />
         </div>
-        <div role="status" className="ml-auto font-medium tabular-nums">
+        {/* Two lines of it are no taller than the buttons, so a long count moves nothing. */}
+        <div role="status" className="min-w-0 text-right leading-4 font-medium tabular-nums">
           {status ?? picked(props)}
         </div>
       </div>
       {/* Reversed: the estimate stays under its count, with or without `skip`. */}
-      <div className="flex flex-row-reverse flex-wrap items-center gap-x-3 gap-y-1">
-        {count > 0 && summary}
-        {skip && (
-          <div className="-ml-1 mr-auto">
-            <SkipPick skip={skip} />
-          </div>
-        )}
-      </div>
+      {summary && (
+        <div className="flex min-h-6 flex-row-reverse flex-wrap items-center gap-x-3">
+          {count > 0 && summary}
+          {count > 0 && also && <div className="mr-auto">{also}</div>}
+          {skip && (
+            <div className="-ml-1 mr-auto">
+              <SkipPick skip={skip} className="touch-target h-6 pointer-coarse:h-6" />
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -274,7 +288,6 @@ function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivEleme
 function PhoneRow(props: Props) {
   const { selecting, options, children, stripWhileSelecting = false } = props;
   const hasStrip = (options && !options.hidden) || children;
-  const { rowRef, areaRef } = useHoldFiles(selecting, !props.onStart);
   const [stripHeight, stripRef] = useElementHeight();
   useEffect(() => {
     if (stripHeight === 0) return;
@@ -287,10 +300,10 @@ function PhoneRow(props: Props) {
 
   return (
     <>
-      <div ref={areaRef} className="order-2 -mr-3 ml-auto">
+      <div className="order-2 -mr-3 ml-auto">
         <ModeButton {...props} />
       </div>
-      {selecting && <PhoneSelection {...props} rowRef={rowRef} />}
+      {hasSelectionRow(props) && <PhoneSelection {...props} />}
       <Notice {...props} />
       {hasStrip && (selecting || !stripWhileSelecting) && (
         <div
@@ -311,7 +324,7 @@ function PhoneRow(props: Props) {
 
 /**
  * A page's selection and its action, on the filters' row (`LibraryBrowse`) and always in view. The
- * ways of picking files get a row of their own, only while selecting. On a phone the options and
+ * ways of picking files get a row of their own, seen only while selecting. On a phone the options and
  * the action sit in a strip above the bottom bar instead.
  */
 export function ActionRow(props: Props) {

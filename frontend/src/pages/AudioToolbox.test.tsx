@@ -138,7 +138,7 @@ const sent = async () => {
 describe("Audio Toolbox", () => {
   it("opens a file on click and selects it only while selecting", async () => {
     await renderPage();
-    expect(screen.queryByText(/selected/)).toBeNull();
+    expect(screen.queryByRole("group", { name: "Selection" })).toBeNull();
     click("Select");
     fireEvent.click(screen.getByText("long.mp3"));
     expect(screen.getByText(/1 selected/)).toBeTruthy();

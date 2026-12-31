@@ -98,7 +98,7 @@ describe.each([
     fireEvent.click(button("Select"));
     fireEvent.click(file(2));
     expect(onPlay).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole("status").textContent).toContain("1 selected · 1.0 KB");
+    expect(screen.getByRole("status").textContent).toContain("1 selected · 1.0\u00a0KB");
   });
 
   it("holding a finger on a file selects it, and lifting it does not open the file", () => {
@@ -243,6 +243,23 @@ describe("ActionRow", () => {
     view.rerender(row(false));
     expect(screen.queryByRole("group", { name: "Selection" })).toBeNull();
   });
+
+  it.each([true, false])(
+    "keeps the hidden row's room, so files stay put (desktop: %s)",
+    (desktop) => {
+      media.desktop = desktop;
+      const row = (selecting: boolean) => (
+        <ActionRow count={0} selecting={selecting} onStart={() => {}} onAll={() => {}} />
+      );
+      const view = render(row(false));
+      gone("All");
+      const kept = screen.getByLabelText("Selection");
+      expect(kept.style.visibility).toBe("hidden");
+      view.rerender(row(true));
+      expect(screen.getByRole("group", { name: "Selection" })).toBe(kept);
+      expect(button("All")).toBeTruthy();
+    },
+  );
 
   it("on a phone can keep its strip for selecting", () => {
     media.desktop = false;

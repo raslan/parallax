@@ -15,6 +15,7 @@ import {
 import { LivePhotoDialog } from "@/components/image-compress/LivePhotoDialog";
 import { SkippedNote } from "@/components/image-compress/SkippedNote";
 import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
+import { ConvertedHint } from "@/components/images/ConvertedHint";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { PageJobNotes } from "@/components/jobs/PageJobNotes";
 import { PageTitle } from "@/components/PageTitle";
@@ -456,14 +457,13 @@ export function ImageCompress() {
       onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
       allDisabled={free.length === 0 || selected.size === free.length}
       onSmart={() => setSmartOpen(true)}
+      also={
+        convertedCount > 0 && (
+          <ConvertedHint count={convertedCount} to={targetLabel} transparency={toJpeg} />
+        )
+      }
       notice={
         <>
-          {convertedCount > 0 && (
-            <p>
-              {convertedCount} of the selected images will be saved as {targetLabel}
-              {toJpeg ? " (transparent areas turn white)" : ""}
-            </p>
-          )}
           <PageJobNotes jobs={jobs} />
           {skipped.library === libraryId && skipped.list.length > 0 && (
             <SkippedNote

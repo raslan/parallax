@@ -10,6 +10,7 @@ import { SkippedNote } from "@/components/image-compress/SkippedNote";
 import { UpscaleOptions } from "@/components/image-upscale/UpscaleOptions";
 import { UpscaleSelectionResult } from "@/components/image-upscale/UpscaleTotals";
 import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
+import { ConvertedHint } from "@/components/images/ConvertedHint";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { PageJobNotes } from "@/components/jobs/PageJobNotes";
 import { PageTitle } from "@/components/PageTitle";
@@ -217,21 +218,18 @@ export function ImageUpscale() {
       onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
       allDisabled={free.length === 0 || selected.size === free.length}
       onSmart={() => setSmartOpen(true)}
+      also={
+        overCap
+          ? // The row drops its result while the drawer is beside it and it is narrow.
+            drawer.docked &&
+            drawer.open && (
+              <UpscaleSelectionResult out={out} overCap className="@min-[52rem]/row:hidden" />
+            )
+          : convertedCount > 0 && <ConvertedHint count={convertedCount} to="JPEG" transparency />
+      }
       notice={
         <>
-          {/* The row drops its result while the drawer is beside it and it is narrow. */}
-          {overCap && drawer.docked && drawer.open && (
-            <p className="@min-[52rem]/row:hidden">
-              <UpscaleSelectionResult out={out} overCap />
-            </p>
-          )}
           {running && <p>An upscale is already running</p>}
-          {convertedCount > 0 && (
-            <p>
-              {convertedCount} of the selected images will be saved as JPEG (transparent areas turn
-              white)
-            </p>
-          )}
           <PageJobNotes jobs={jobs} />
           {skipped.library === libraryId && skipped.list.length > 0 && (
             <SkippedNote

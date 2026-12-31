@@ -7,6 +7,7 @@ import { ToolbarSearch, type ViewMode } from "@/components/DataToolbar";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { fileCardGrid } from "@/lib/fileCard";
 import {
   Select,
   SelectContent,
@@ -19,11 +20,8 @@ import { cn } from "@/lib/utils";
 import type { TitleWithFiles } from "@/lib/subtitleGroups";
 import type { LengthInfo, ScanFile } from "@/types/subtitle";
 
-/**
- * Chrome of a card under its thumbnail. Taller than Organize's 48: the footer holds the badge
- * row and the Manage button, and a row height shorter than the card leaves no gap between rows.
- */
-const CARD_CHROME = 56;
+/** How much taller than a line of text the card's badges and Manage button are. */
+const BADGES = 8;
 const ROW_HEIGHT = 50;
 
 export type AttentionFilter = "all" | "missing" | "machineOnly" | "looksShort" | "hasBackup";
@@ -302,11 +300,7 @@ export function TitleFiles({
             <VirtualizedGrid
               items={files}
               getKey={(f) => f.path}
-              mode="grid"
-              itemHeight={CARD_CHROME + cardSize * 0.75}
-              itemAspectRatio={4 / 3}
-              itemChromeHeight={CARD_CHROME}
-              minColumnWidth={cardSize}
+              {...fileCardGrid(cardSize, BADGES)}
               scrollElement={scrollElement}
               {...marquee}
               renderItem={(f) => (

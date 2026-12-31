@@ -112,7 +112,6 @@ describe("FileGridCard", () => {
     );
     const card = () => container.firstElementChild as HTMLElement;
     expect(card().className).toContain("cursor-pointer");
-    expect(card().className).toContain("hover:ring-1");
     rerender(
       <FileGridCard
         file={file}
@@ -123,7 +122,6 @@ describe("FileGridCard", () => {
       />,
     );
     expect(card().className).not.toContain("cursor-pointer");
-    expect(card().className).not.toContain("hover:ring");
   });
 
   it("drops Play from the ⋯ menu when not playable but keeps Copy path", async () => {

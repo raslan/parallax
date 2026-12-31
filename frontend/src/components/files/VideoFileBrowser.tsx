@@ -11,14 +11,12 @@ import type { RowAction } from "@/components/RowMenu";
 import { FileGridCard } from "@/components/FileSelectGrid";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { fileCardGrid } from "@/lib/fileCard";
 import { formatBitrate, formatDuration } from "@/lib/format";
 import { isBusy } from "@/lib/jobFilesStore";
 import { cn } from "@/lib/utils";
 import type { FileJob } from "@/types/jobFile";
 import type { VideoFile } from "@/types/file";
-
-// Real height of the shared card footer, as Organize's browser uses it.
-const CARD_CHROME = 48;
 
 type Turn = 90 | 180 | 270;
 // A picture on its side is scaled to fit its frame: 4:3 on a card, 56 by 32 in a row.
@@ -137,11 +135,7 @@ export function VideoFileBrowser({
       <VirtualizedGrid
         items={items}
         getKey={(f) => f.id}
-        mode="grid"
-        itemHeight={CARD_CHROME + cardSize * 0.75}
-        itemAspectRatio={4 / 3}
-        itemChromeHeight={CARD_CHROME}
-        minColumnWidth={cardSize}
+        {...fileCardGrid(cardSize)}
         scrollElement={scrollElement}
         {...marquee}
         renderItem={(f) => (
@@ -155,7 +149,6 @@ export function VideoFileBrowser({
                   selected={selected.has(f.id)}
                   selecting={selecting}
                   selectable={!busy}
-                  className={job?.phase === "running" ? "border-primary" : undefined}
                   place={place?.(f)}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onPlay(f)}

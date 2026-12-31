@@ -11,14 +11,12 @@ import {
 } from "@/components/files/FileJobState";
 import type { RowAction } from "@/components/RowMenu";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
+import { fileCardGrid } from "@/lib/fileCard";
 import { DetectionBadge } from "@/components/images/Detections";
 import { formatSize } from "@/lib/format";
 import { isBusy } from "@/lib/jobFilesStore";
 import type { ImageFile } from "@/types/image";
 import type { FileJob } from "@/types/jobFile";
-
-// The same height the video twin uses.
-const CARD_CHROME = 48;
 
 const dimensions = (f: ImageFile) => (f.width && f.height ? `${f.width}×${f.height}` : "—");
 
@@ -99,11 +97,7 @@ export function ImageFileBrowser({
       <VirtualizedGrid
         items={items}
         getKey={(f) => f.id}
-        mode="grid"
-        itemHeight={CARD_CHROME + cardSize * 0.75}
-        itemAspectRatio={4 / 3}
-        itemChromeHeight={CARD_CHROME}
-        minColumnWidth={cardSize}
+        {...fileCardGrid(cardSize)}
         scrollElement={scrollElement}
         {...marquee}
         renderItem={(f) => (
@@ -117,7 +111,6 @@ export function ImageFileBrowser({
                   selected={selected.has(f.id)}
                   selecting={selecting}
                   selectable={!busy}
-                  className={job?.phase === "running" ? "border-primary" : undefined}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onOpen(f)}
                   actions={actions(f)}
@@ -136,8 +129,8 @@ export function ImageFileBrowser({
                     job && job.phase !== "queued" ? (
                       <FileJobFooter job={job} codecNow={f.extension} onUndo={jobs?.onUndo} />
                     ) : (
-                      <div className="flex items-center gap-2 text-3xs text-muted-foreground">
-                        <span className="font-mono">{dimensions(f)}</span>
+                      <div className="flex items-center gap-2 text-2xs text-muted-foreground">
+                        <span>{dimensions(f)}</span>
                         <span>{formatSize(f.size)}</span>
                       </div>
                     )

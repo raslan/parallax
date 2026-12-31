@@ -206,10 +206,10 @@ describe("ImageCompress", () => {
     renderPage();
     await tick("a.HEIC");
     await tick("c.avif");
-    expect(await screen.findByText(/2 of the selected images will be saved as JPEG/)).toBeDefined();
+    expect(await screen.findByText("2 saved as JPEG")).toBeDefined();
     openSettings();
     fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
-    expect(screen.getByText("2 of the selected images will be saved as WebP")).toBeDefined();
+    expect(screen.getByText("2 saved as WebP")).toBeDefined();
   });
 
   it("offers the smart selections for the format, the cap and big files", async () => {

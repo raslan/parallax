@@ -294,7 +294,7 @@ describe("Files select mode", () => {
     renderPage("/files?lib=1");
     fireEvent.click(await screen.findByText("top.mp4"));
     expect(screen.getByRole("dialog")).toBeTruthy();
-    expect(screen.queryByText(/selected/)).toBeNull();
+    expect(screen.queryByRole("group", { name: "Selection" })).toBeNull();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     select();

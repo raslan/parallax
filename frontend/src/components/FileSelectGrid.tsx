@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import { Check, Play, ArrowUpDown } from "lucide-react";
 import { SortDirIcon } from "@/components/SortDir";
-import { Card } from "@/components/ui/card";
 import { FavoriteMark } from "@/components/FavoriteMark";
 import { IconButton } from "@/components/IconButton";
 import { RowContextMenu, RowMoreMenu, type RowAction } from "@/components/RowMenu";
@@ -114,19 +113,27 @@ export function FileGridCard({
   });
   const { onClick, hold } = useFileClick({ selecting, selectable, playable, onToggle, onPlay });
   return (
+    // The click is a mouse shortcut; the tick and Preview buttons are the keyboard's way.
     <RowContextMenu actions={menuActions}>
-      <Card
+      <div
+        role="presentation"
         className={cn(
-          "overflow-hidden group transition-shadow",
-          onClick && "cursor-pointer hover:ring-1",
-          selected ? "ring-2 ring-primary" : onClick && "hover:ring-primary",
+          "group",
+          onClick && "cursor-pointer",
           selecting !== undefined && "touch:select-none touch:[-webkit-touch-callout:none]",
           className,
         )}
         onClick={onClick}
         {...hold}
       >
-        <div className="aspect-4/3 bg-muted relative flex items-center justify-center">
+        <div
+          className={cn(
+            "relative flex aspect-4/3 items-center justify-center overflow-hidden rounded-xl bg-muted ring-offset-background transition-shadow",
+            selected
+              ? "ring-2 ring-primary ring-offset-2"
+              : onClick && "group-hover:ring-1 group-hover:ring-primary",
+          )}
+        >
           {thumbnail ?? (
             <VideoThumbnail
               fileId={file.id}
@@ -172,25 +179,22 @@ export function FileGridCard({
           )}
         </div>
 
-        <div className="px-2 py-1.5 space-y-0.5 border-t border-border bg-px-elevated">
+        <div className="space-y-0.5 px-0.5 pt-2">
           <div className="flex min-w-0 items-center gap-1">
-            <p
-              className="min-w-0 truncate text-xs font-mono text-foreground/90"
-              title={file.filename}
-            >
+            <p className="min-w-0 truncate text-sm font-medium" title={file.filename}>
               {file.filename}
             </p>
             {file.favorite && <FavoriteMark />}
           </div>
           {footer ?? (
-            <div className="flex items-center gap-2 text-3xs text-muted-foreground">
-              {file.codec_name && <span className="uppercase font-mono">{file.codec_name}</span>}
+            <div className="flex items-center gap-2 text-2xs text-muted-foreground">
+              {file.codec_name && <span className="uppercase">{file.codec_name}</span>}
               <span>{formatSize(file.size)}</span>
               {file.duration != null && <span>{formatDuration(file.duration)}</span>}
             </div>
           )}
         </div>
-      </Card>
+      </div>
     </RowContextMenu>
   );
 }
