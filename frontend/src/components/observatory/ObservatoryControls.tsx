@@ -28,9 +28,10 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 /**
- * The control row of Library, Folders and Audio: Browse/Favorites, Feed where the page has it, the
- * name box and the shared "View & Filter" sheet, which holds everything else. Observatory's own settings (kind,
- * tile size, favorites layout) sit above the shared ones; its badge counts what narrows the page.
+ * The control row of Library, Folders and Audio: the shared "View & Filter" sheet and the name box
+ * at the left, as on Parallax's pages; Feed where the page has it and Browse/Favorites at the right.
+ * Observatory's own settings (kind, tile size, favorites layout) sit above the shared ones in the
+ * sheet; its badge counts what narrows the page.
  */
 export function ObservatoryControls({
   browse,
@@ -48,38 +49,7 @@ export function ObservatoryControls({
   const { kind, onKind, gridSize, onGridSize, favoritesLayout, onFavoritesLayout } = options;
   return (
     <div className="flex items-center justify-between gap-2">
-      <PillSwitch
-        inset
-        label="Browse or Favorites"
-        value={browse}
-        onChange={onBrowse}
-        options={[
-          { id: "browse", label: "Browse", icon: LayoutGrid },
-          { id: "favorites", label: "Favorites", icon: Star },
-        ]}
-      />
       <div className="flex items-center gap-2">
-        {feed && (
-          <ObButton
-            type="button"
-            variant="outline"
-            aria-label="Feed"
-            onClick={onFeed}
-            className={ROW_BUTTON}
-          >
-            <GalleryVertical className="h-4 w-4" aria-hidden />
-            <span className={ROW_LABEL}>Feed</span>
-          </ObButton>
-        )}
-        {desktop && (
-          <ToolbarSearch
-            value={options.search}
-            onChange={options.onSearch}
-            placeholder="Filter by name…"
-            label="Filter by file name"
-            className="w-56"
-          />
-        )}
         <ViewFilterSheet
           search={options.search}
           onSearch={options.onSearch}
@@ -144,6 +114,39 @@ export function ObservatoryControls({
             </label>
           )}
         </ViewFilterSheet>
+        {desktop && (
+          <ToolbarSearch
+            value={options.search}
+            onChange={options.onSearch}
+            placeholder="Filter by name…"
+            label="Filter by file name"
+            className="w-56"
+          />
+        )}
+      </div>
+      <div className="flex items-center gap-2">
+        {feed && (
+          <ObButton
+            type="button"
+            variant="outline"
+            aria-label="Feed"
+            onClick={onFeed}
+            className={ROW_BUTTON}
+          >
+            <GalleryVertical className="h-4 w-4" aria-hidden />
+            <span className={ROW_LABEL}>Feed</span>
+          </ObButton>
+        )}
+        <PillSwitch
+          inset
+          label="Browse or Favorites"
+          value={browse}
+          onChange={onBrowse}
+          options={[
+            { id: "browse", label: "Browse", icon: LayoutGrid },
+            { id: "favorites", label: "Favorites", icon: Star },
+          ]}
+        />
       </div>
     </div>
   );

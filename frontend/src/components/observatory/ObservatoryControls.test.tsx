@@ -101,8 +101,8 @@ describe("the control row", () => {
       expect(screen.getByRole("radio", { name }).querySelector("svg")).toBeTruthy();
     }
     expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Feed",
       "View & Filter",
+      "Feed",
     ]);
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -342,8 +342,8 @@ describe("the badge", () => {
     expect(button().getAttribute("aria-label")).toBe("View & Filter, 3 active");
     expect(screen.queryByRole("list")).toBeNull();
     expect(screen.getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Feed",
       "View & Filter, 3 active",
+      "Feed",
     ]);
   });
 
