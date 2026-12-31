@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode, type Ref } from "react";
-import { CheckSquare, ListChecks, Wrench, X } from "lucide-react";
+import { CheckSquare, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useElementHeight } from "@/hooks/useElementHeight";
 import { useHoldFiles } from "@/hooks/useHoldFiles";
@@ -37,27 +37,23 @@ type Props = {
   children?: ReactNode;
 };
 
-/** The ways of picking files, in the look of the row they sit in. */
+/** The ways of picking files. */
 function Picks({
   onAll,
   onInvert,
   onSmart,
   allDisabled = false,
   extra,
-  quiet = false,
-}: Pick<Props, "onAll" | "onInvert" | "onSmart" | "allDisabled" | "extra"> & {
-  quiet?: boolean;
-}) {
-  const pick = (label: string, onClick: () => void, disabled = false, icon?: ReactNode) => (
+}: Pick<Props, "onAll" | "onInvert" | "onSmart" | "allDisabled" | "extra">) {
+  const pick = (label: string, onClick: () => void, disabled = false) => (
     <Button
       type="button"
-      variant={quiet ? "ghost" : "outline"}
+      variant="ghost"
       size="sm"
       onClick={onClick}
       disabled={disabled}
-      className={cn(TOUCH, quiet && "px-2 text-muted-foreground")}
+      className={cn(TOUCH, "px-2 text-muted-foreground")}
     >
-      {!quiet && icon}
       {label}
     </Button>
   );
@@ -66,7 +62,7 @@ function Picks({
       {pick("All", onAll, allDisabled)}
       {onInvert && pick("Invert", onInvert)}
       {extra}
-      {onSmart && pick("Smart select", onSmart, false, <ListChecks className="h-3.5 w-3.5" />)}
+      {onSmart && pick("Smart select", onSmart)}
     </>
   );
 }
@@ -139,7 +135,7 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
       className="order-3 flex basis-full animate-fade-in flex-wrap items-center gap-x-4 gap-y-1 text-xs"
     >
       <div className="-ml-2 flex items-center">
-        <Picks {...props} quiet />
+        <Picks {...props} />
       </div>
       {hint && <p className="animate-fade-in text-muted-foreground">{hint}</p>}
       <div role="status" className="ml-auto flex min-h-8 items-center gap-2 tabular-nums">
@@ -177,9 +173,37 @@ function DesktopRow(props: Props) {
   );
 }
 
+/** The phone's version of `SelectionRow`: the estimate and the hint go on the line below. */
+function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
+  const { count, summary, hint } = props;
+  return (
+    <div
+      ref={rowRef}
+      role="group"
+      aria-label="Selection"
+      className="order-3 basis-full animate-fade-in text-xs"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-x-2">
+        <div className="-ml-2 flex items-center">
+          <Picks {...props} />
+        </div>
+        <div role="status" className="ml-auto font-medium tabular-nums">
+          {picked(props)}
+        </div>
+      </div>
+      {/* Reversed: the estimate stays under its count, and a long hint goes below it. */}
+      <div className="flex flex-row-reverse flex-wrap items-center gap-x-3 gap-y-1">
+        {count > 0 && summary}
+        {hint && <p className="mr-auto text-muted-foreground">{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
 /** Publishes the strip's height as `--selection-bar-room`, so the last files scroll clear of it. */
 function PhoneRow(props: Props) {
-  const { count, summary, selecting, options, hint, children } = props;
+  const { selecting, options, children } = props;
+  const { rowRef, areaRef } = useHoldFiles(selecting);
   const [stripHeight, stripRef] = useElementHeight();
   useEffect(() => {
     if (stripHeight === 0) return;
@@ -192,29 +216,10 @@ function PhoneRow(props: Props) {
 
   return (
     <>
-      <div className={cn("order-2 flex items-center gap-2", selecting && "min-w-0 flex-1")}>
-        <div role="status" className="min-w-0 flex-1 text-sm tabular-nums empty:hidden">
-          {selecting && (
-            <span className="flex animate-fade-in flex-wrap items-center gap-x-2 gap-y-0.5">
-              <span className="font-medium">{picked(props)}</span>
-              {count > 0 && summary}
-            </span>
-          )}
-        </div>
+      <div ref={areaRef} className="order-2 -mr-3 ml-auto">
         <ModeButton {...props} />
       </div>
-      {selecting && (
-        <div
-          role="group"
-          aria-label="Selection"
-          className="order-3 -mx-4 flex max-w-screen basis-full gap-2 overflow-x-auto px-4 [scrollbar-width:none] *:shrink-0"
-        >
-          <Picks {...props} />
-        </div>
-      )}
-      {selecting && hint && (
-        <p className="order-3 basis-full text-xs text-muted-foreground">{hint}</p>
-      )}
+      {selecting && <PhoneSelection {...props} rowRef={rowRef} />}
       <Notice {...props} />
       {((options && !options.hidden) || children) && (
         <div
@@ -225,7 +230,7 @@ function PhoneRow(props: Props) {
         >
           <OptionsButton options={options} />
           {children && (
-            <div className={cn("flex min-w-0 flex-1 gap-2 *:flex-1", ACTIONS)}>{children}</div>
+            <div className={cn("flex min-w-fit flex-1 gap-2 *:flex-1", ACTIONS)}>{children}</div>
           )}
         </div>
       )}
