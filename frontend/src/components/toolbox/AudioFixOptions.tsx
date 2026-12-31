@@ -25,8 +25,12 @@ function fixesOf(
   values: AudioFixValues,
   onChange: (patch: Partial<AudioFixValues>) => void,
 ): Fix<AudioFixKey>[] {
-  const fixes: Record<AudioFixKey, Pick<Fix<AudioFixKey>, "description" | "value" | "body">> = {
+  const fixes: Record<
+    AudioFixKey,
+    Pick<Fix<AudioFixKey>, "group" | "description" | "value" | "body">
+  > = {
     trim: {
+      group: "Cut and time",
       description: "Cut seconds off the start and/or end.",
       value: `${values.trimStart}s start · ${values.trimEnd}s end`,
       body: (
@@ -37,6 +41,7 @@ function fixesOf(
       ),
     },
     channel: {
+      group: "Sound",
       description: "Remap channels — fix one-ear audio or collapse to mono.",
       value: CHANNEL_OPTIONS.find((o) => o.value === values.channelOp)?.label ?? values.channelOp,
       body: (
@@ -61,11 +66,13 @@ function fixesOf(
       ),
     },
     normalize: {
+      group: "Sound",
       description: "Even out loudness to EBU R128 (two-pass).",
       value: "",
       body: <Hint>Even out loudness to EBU R128 (two-pass). No settings.</Hint>,
     },
     repair: {
+      group: "Sound",
       description: "For files that stop or skip partway through.",
       value: "",
       body: (
@@ -77,6 +84,7 @@ function fixesOf(
       ),
     },
     m4a: {
+      group: "File",
       description:
         "Move Opus audio from .opus or .ogg into an .m4a file, without re-encoding, so iPhone and iPad can seek in it.",
       value: "",

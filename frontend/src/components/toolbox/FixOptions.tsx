@@ -7,9 +7,12 @@ import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
 import { Button } from "@/components/ui/button";
 import type { useDrawer } from "@/hooks/useDrawer";
 
+const GROUPS = ["Cut and time", "Picture", "Sound", "File"] as const;
+
 export type Fix<K extends string> = {
   key: K;
   label: string;
+  group: (typeof GROUPS)[number];
   /** Said in the list of fixes to add. */
   description: string;
   /** Said on the closed section. */
@@ -38,12 +41,13 @@ export function FixOptions<K extends string>({
 }) {
   const [adding, setAdding] = useState(false);
   const rest = fixes.filter((f) => !inUse.includes(f.key));
+  const listed = [...rest].sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
 
   if (adding) {
     return (
       <AddList
         noun="fix"
-        items={rest}
+        items={listed}
         onBack={() => setAdding(false)}
         onAdd={(key) => {
           onAdd(key as K);

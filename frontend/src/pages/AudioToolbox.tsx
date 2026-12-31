@@ -166,7 +166,7 @@ export function AudioToolbox() {
       <TooltipProvider delayDuration={150}>
         <DrawerPage
           drawer={drawer}
-          title="Options"
+          title="Toolbox options"
           description="Stack as many as you need, one job, one pass."
           settings={
             <AudioFixOptions

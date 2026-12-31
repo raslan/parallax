@@ -26,8 +26,12 @@ function fixesOf(
   values: VideoFixValues,
   onChange: (patch: Partial<VideoFixValues>) => void,
 ): Fix<VideoFixKey>[] {
-  const fixes: Record<VideoFixKey, Pick<Fix<VideoFixKey>, "description" | "value" | "body">> = {
+  const fixes: Record<
+    VideoFixKey,
+    Pick<Fix<VideoFixKey>, "group" | "description" | "value" | "body">
+  > = {
     trim: {
+      group: "Cut and time",
       description: "Cut seconds off the start and/or end.",
       value: `${values.trimStart}s start · ${values.trimEnd}s end`,
       body: (
@@ -41,6 +45,7 @@ function fixesOf(
       ),
     },
     audio: {
+      group: "Sound",
       description: "Fix one-ear audio by copying one channel to both.",
       value: values.audioChannel,
       body: (
@@ -62,6 +67,7 @@ function fixesOf(
       ),
     },
     rotate: {
+      group: "Picture",
       description: "Actually rotates pixels — forces a re-encode (near-lossless CRF 18).",
       value: `${values.rotateDeg}°`,
       body: (
@@ -92,11 +98,13 @@ function fixesOf(
       ),
     },
     normalize: {
+      group: "Sound",
       description: "Even out loudness (EBU R128, single-pass).",
       value: "",
       body: <Hint>Even out loudness (EBU R128, single-pass). No settings.</Hint>,
     },
     repair: {
+      group: "Sound",
       description: "For files that stop or skip partway through.",
       value: "",
       body: (
@@ -107,11 +115,13 @@ function fixesOf(
       ),
     },
     faststart: {
+      group: "File",
       description: "Move moov atom to front — fixes slow-to-seek mp4/m4v/mov.",
       value: "",
       body: <Hint>Move moov atom to front — fixes slow-to-seek mp4/m4v/mov. No settings.</Hint>,
     },
     sync: {
+      group: "Sound",
       description: "Shift audio relative to video.",
       value: `${values.syncOffsetMs}ms`,
       body: (

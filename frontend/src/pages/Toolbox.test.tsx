@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import type { CatalogueRow } from "@/types/catalogue";
 import type { Job } from "@/types/job";
+import type { JobFile, JobFiles } from "@/types/jobFile";
 
 const calls = vi.hoisted(() => ({
   catalogue: vi.fn(),
   heavy: vi.fn(),
   start: vi.fn(),
   jobs: [] as Job[],
+  files: { kind: "video", files: [] } as JobFiles,
+  retry: vi.fn(),
+  list: vi.fn(),
+  restore: vi.fn(),
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -29,6 +34,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
       getCatalogue: (...a: unknown[]) => calls.catalogue(...a) as unknown,
       getCatalogueHeavy: (...a: unknown[]) => calls.heavy(...a) as unknown,
       getJobs: () => Promise.resolve(calls.jobs),
+      getJobFiles: () => Promise.resolve(calls.files),
+      retryCpu: (id: number) => calls.retry(id) as unknown,
+    },
+    originalsApi: {
+      list: (kind: string) => calls.list(kind) as unknown,
+      restore: (id: number, numbered: boolean) => calls.restore(id, numbered) as unknown,
     },
     toolboxApi: { start: (body: unknown) => calls.start(body) as unknown },
   };
@@ -59,6 +70,8 @@ class ResizeObserverStub {
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { useJobsFeed } from "@/hooks/useJobsFeed";
+import { resetJobFiles } from "@/lib/jobFilesStore";
 import { Toolbox } from "./Toolbox";
 
 const row = (id: number, rel_path: string, duration?: number): CatalogueRow => ({
@@ -77,17 +90,30 @@ const row = (id: number, rel_path: string, duration?: number): CatalogueRow => (
   missing: [],
 });
 
+/** The header, which follows the jobs for the whole app. */
+function Feed() {
+  useJobsFeed();
+  return null;
+}
+
+let client: QueryClient;
 function renderPage(url = "/toolbox") {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(
-    <QueryClientProvider client={qc}>
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = (there: boolean) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[url]}>
         <ConfirmProvider>
-          <Toolbox />
+          <Feed />
+          {there && <Toolbox />}
         </ConfirmProvider>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree(true));
+  return {
+    leave: () => view.rerender(tree(false)),
+    comeBack: () => view.rerender(tree(true)),
+  };
 }
 
 const drawer = () => screen.getByRole("complementary");
@@ -107,7 +133,12 @@ const sent = async () => {
 
 beforeEach(() => {
   localStorage.clear();
+  resetJobFiles();
   calls.jobs = [];
+  calls.files = { kind: "video", files: [] };
+  calls.retry.mockReset().mockResolvedValue({ job_id: 9 });
+  calls.list.mockReset();
+  calls.restore.mockReset().mockResolvedValue({});
   calls.catalogue.mockReset();
   calls.heavy.mockReset();
   calls.catalogue.mockResolvedValue([row(1, "top.mp4", 1451), row(2, "sub/deep.mp4")]);
@@ -338,5 +369,145 @@ describe("the trim on the files", () => {
     type(/Start/, "30");
     click("Remove Trim");
     expect(screen.queryByRole("button", { name: /^Skip/ })).toBeNull();
+  });
+
+  it("says nothing until Start or End is above 0", async () => {
+    calls.catalogue.mockResolvedValue([row(1, "long.mp4", 1451), row(2, "short.mp4", 20)]);
+    renderPage();
+    await screen.findByText("long.mp4");
+    click("Select");
+    click("All");
+    addFix("Trim");
+    expect(screen.queryByText("24:11 → 24:11")).toBeNull();
+    type(/End/, "30");
+    expect(screen.getByText("24:11 → 23:41")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Skip 1 too short" })).toBeTruthy();
+    type(/End/, "0");
+    expect(screen.queryByText(/→|Shorter than the trim/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /^Skip/ })).toBeNull();
+  });
+});
+
+describe("the drawer", () => {
+  it("is named for the page, and groups the fixes to add", async () => {
+    renderPage();
+    await screen.findByText("top.mp4");
+    expect(screen.getByRole("complementary", { name: "Toolbox options" })).toBeTruthy();
+    click("Add fix");
+    const groups = [...drawer().querySelectorAll("ul")].map((ul) => [
+      ul.previousElementSibling?.textContent,
+      [...ul.querySelectorAll("button > span > span:first-child")].map((e) => e.textContent),
+    ]);
+    expect(groups).toEqual([
+      ["Cut and time", ["Trim"]],
+      ["Picture", ["Rotate"]],
+      ["Sound", ["Audio channel", "Normalize volume", "Repair audio", "A/V sync offset"]],
+      ["File", ["Faststart"]],
+    ]);
+  });
+
+  it("turns the pictures while Rotate is in use", async () => {
+    calls.catalogue.mockResolvedValue([{ ...row(1, "top.mp4"), has_thumbnail: true }]);
+    renderPage();
+    const picture = await screen.findByRole("img", { name: "top.mp4" });
+    expect(picture.className).not.toContain("rotate");
+    addFix("Rotate");
+    expect(screen.getByRole("img", { name: "top.mp4" }).className).toContain("rotate-90");
+    click("180°");
+    expect(screen.getByRole("img", { name: "top.mp4" }).className).toContain("rotate-180");
+    click("Remove Rotate");
+    expect(screen.getByRole("img", { name: "top.mp4" }).className).not.toContain("rotate");
+  });
+});
+
+describe("jobs on the files", () => {
+  const job = (over: Partial<Job>): Job => ({
+    id: 5,
+    type: "toolbox_fix",
+    status: "running",
+    library_id: 10,
+    progress: 0,
+    total_files: 1,
+    processed_files: 0,
+    current_file: null,
+    error: null,
+    settings: '{"keep_original": true}',
+    created_at: "2026-01-01T00:00:00",
+    started_at: null,
+    finished_at: null,
+    ...over,
+  });
+  const top = (over: Partial<JobFile>): JobFile => ({
+    id: 1,
+    path: "/media/movies/top.mp4",
+    state: "queued",
+    size: 100,
+    codec: "h264",
+    result_path: null,
+    result_size: null,
+    error: null,
+    ...over,
+  });
+  const tell = (jobs: Job[], files: JobFile[]) => {
+    calls.jobs = jobs;
+    calls.files = { kind: "video", files };
+    act(() => void client.invalidateQueries({ queryKey: ["jobs"] }));
+  };
+
+  it("cannot pick a file a job holds", async () => {
+    calls.catalogue.mockResolvedValue([row(1, "top.mp4"), row(2, "other.mp4")]);
+    renderPage();
+    await screen.findByText("top.mp4");
+    tell([job({})], [top({})]);
+    await screen.findByText("Queued");
+    expect(screen.queryByRole("button", { name: "Select top.mp4" })).toBeNull();
+    click("Select");
+    fireEvent.click(screen.getByText("top.mp4"));
+    expect(screen.getByRole("status").textContent).toContain("0 selected");
+    click("All");
+    expect(screen.getByRole("status").textContent).toContain("1 selected");
+  });
+
+  it("puts the original back with Undo", async () => {
+    renderPage();
+    await screen.findByText("top.mp4");
+    tell([job({})], [top({})]);
+    await screen.findByText("Queued");
+    tell(
+      [job({ status: "completed" })],
+      [top({ state: "done", result_path: "/media/movies/top.mp4", result_size: 40 })],
+    );
+    calls.list.mockResolvedValue({
+      entries: [{ id: 3, original_path: "/media/movies/top.mp4" }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls.restore).toHaveBeenCalledWith(3, false));
+    expect(calls.list).toHaveBeenCalledWith("video");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+  });
+
+  it("still says what failed, with Retry, after leaving and coming back", async () => {
+    const page = renderPage();
+    await screen.findByText("top.mp4");
+    tell([job({})], [top({})]);
+    await screen.findByText("Queued");
+    page.leave();
+    expect(screen.queryByText("top.mp4")).toBeNull();
+    tell(
+      [
+        job({
+          status: "failed",
+          error: "1 file(s) failed: top.mp4: GPU encode failed: no device",
+          settings: '{"gpu_failed":["/media/movies/top.mp4"]}',
+        }),
+      ],
+      [top({ state: "failed", error: "GPU encode failed: no device" })],
+    );
+    await waitFor(() => expect(client.getQueryData<Job[]>(["jobs"])?.[0]?.status).toBe("failed"));
+    page.comeBack();
+    expect(await screen.findByText("GPU encode failed: no device")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toContain("1 file(s) failed");
+    fireEvent.click(screen.getByRole("button", { name: "Retry with CPU" }));
+    await waitFor(() => expect(calls.retry).toHaveBeenCalledWith(5));
   });
 });

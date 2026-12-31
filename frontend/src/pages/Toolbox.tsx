@@ -167,7 +167,7 @@ export function Toolbox() {
       <TooltipProvider delayDuration={150}>
         <DrawerPage
           drawer={drawer}
-          title="Options"
+          title="Toolbox options"
           description="Stack as many as you need — one job, one pass."
           settings={
             <VideoFixOptions
@@ -222,6 +222,7 @@ export function Toolbox() {
                   items={filteredFiles}
                   viewMode={viewMode}
                   cardSize={gridSize}
+                  turn={fixes.has("rotate") ? values.rotateDeg : undefined}
                   scrollElement={scroller}
                   selected={selected}
                   selecting={mode.selecting}

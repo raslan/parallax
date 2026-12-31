@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
+import type { Job } from "@/types/job";
+import type { JobFile, JobFiles } from "@/types/jobFile";
 
 const start = vi.hoisted(() => vi.fn());
+const calls = vi.hoisted(() => ({
+  jobs: [] as Job[],
+  files: { kind: "audio", files: [] } as JobFiles,
+  list: vi.fn(),
+  restore: vi.fn(),
+}));
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -31,7 +39,12 @@ vi.mock("@/lib/api", async (importOriginal) => {
         ]),
       getCatalogue: () =>
         Promise.resolve([row(1, "long.mp3", 1451), row(2, "short.mp3", 20), row(3, "odd.mp3")]),
-      getJobs: () => Promise.resolve([]),
+      getJobs: () => Promise.resolve(calls.jobs),
+      getJobFiles: () => Promise.resolve(calls.files),
+    },
+    originalsApi: {
+      list: (kind: string) => calls.list(kind) as unknown,
+      restore: (id: number, numbered: boolean) => calls.restore(id, numbered) as unknown,
     },
     audioLibrariesApi: {
       ...actual.audioLibrariesApi,
@@ -67,27 +80,47 @@ class ResizeObserverStub {
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { useJobsFeed } from "@/hooks/useJobsFeed";
+import { resetJobFiles } from "@/lib/jobFilesStore";
 import { AudioToolbox } from "./AudioToolbox";
 
 beforeEach(() => {
   localStorage.clear();
+  resetJobFiles();
+  calls.jobs = [];
+  calls.files = { kind: "audio", files: [] };
+  calls.list.mockReset();
+  calls.restore.mockReset().mockResolvedValue({});
   start.mockReset();
   start.mockResolvedValue({ job_id: 5 });
 });
 afterEach(cleanup);
 
+/** The header, which follows the jobs for the whole app. */
+function Feed() {
+  useJobsFeed();
+  return null;
+}
+
+let client: QueryClient;
 async function renderPage() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  render(
-    <QueryClientProvider client={qc}>
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const tree = (there: boolean) => (
+    <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={["/audio-toolbox"]}>
         <ConfirmProvider>
-          <AudioToolbox />
+          <Feed />
+          {there && <AudioToolbox />}
         </ConfirmProvider>
       </MemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+  const view = render(tree(true));
   await screen.findByText("long.mp3");
+  return {
+    leave: () => view.rerender(tree(false)),
+    comeBack: () => view.rerender(tree(true)),
+  };
 }
 
 const click = (name: string | RegExp) => fireEvent.click(screen.getByRole("button", { name }));
@@ -181,5 +214,96 @@ describe("Audio Toolbox", () => {
     click("Skip 1 too short");
     click("Fix 2 files");
     expect(((await sent()).file_ids as number[]).sort()).toEqual([1, 3]);
+  });
+
+  it("is named for the page, and groups the fixes to add", async () => {
+    await renderPage();
+    const drawer = screen.getByRole("complementary", { name: "Toolbox options" });
+    click("Add fix");
+    const groups = [...drawer.querySelectorAll("ul")].map((ul) => [
+      ul.previousElementSibling?.textContent,
+      [...ul.querySelectorAll("button > span > span:first-child")].map((e) => e.textContent),
+    ]);
+    expect(groups).toEqual([
+      ["Cut and time", ["Trim"]],
+      ["Sound", ["Channel fix", "Normalize loudness", "Repair audio"]],
+      ["File", ["Repackage to M4A"]],
+    ]);
+  });
+});
+
+describe("Audio Toolbox jobs on the files", () => {
+  const job = (over: Partial<Job>): Job => ({
+    id: 5,
+    type: "audio_toolbox",
+    status: "running",
+    library_id: 10,
+    progress: 0,
+    total_files: 1,
+    processed_files: 0,
+    current_file: null,
+    error: null,
+    settings: '{"keep_original": true}',
+    created_at: "2026-01-01T00:00:00",
+    started_at: null,
+    finished_at: null,
+    ...over,
+  });
+  const long = (over: Partial<JobFile>): JobFile => ({
+    id: 1,
+    path: "/media/talks/long.mp3",
+    state: "queued",
+    size: 100,
+    codec: "mp3",
+    result_path: null,
+    result_size: null,
+    error: null,
+    ...over,
+  });
+  const tell = (jobs: Job[], files: JobFile[]) => {
+    calls.jobs = jobs;
+    calls.files = { kind: "audio", files };
+    act(() => void client.invalidateQueries({ queryKey: ["jobs"] }));
+  };
+
+  it("cannot pick a file a job holds", async () => {
+    await renderPage();
+    tell([job({})], [long({})]);
+    await screen.findByText("Queued");
+    expect(screen.queryByRole("checkbox", { name: "Select long.mp3" })).toBeNull();
+    click("Select");
+    fireEvent.click(screen.getByText("long.mp3"));
+    expect(screen.getByRole("status").textContent).toContain("0 selected");
+    click("All");
+    expect(screen.getByRole("status").textContent).toContain("2 selected");
+  });
+
+  it("puts the original back with Undo", async () => {
+    await renderPage();
+    tell([job({})], [long({})]);
+    await screen.findByText("Queued");
+    tell(
+      [job({ status: "completed" })],
+      [long({ state: "done", result_path: "/media/talks/long.mp3", result_size: 40 })],
+    );
+    calls.list.mockResolvedValue({
+      entries: [{ id: 3, original_path: "/media/talks/long.mp3" }],
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(calls.restore).toHaveBeenCalledWith(3, false));
+    expect(calls.list).toHaveBeenCalledWith("audio");
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Undo" })).toBeNull());
+  });
+
+  it("still says what failed after leaving and coming back", async () => {
+    const page = await renderPage();
+    tell([job({})], [long({})]);
+    await screen.findByText("Queued");
+    page.leave();
+    expect(screen.queryByText("long.mp3")).toBeNull();
+    tell([job({ status: "failed", error: "The disk is full" })], [long({ state: "queued" })]);
+    await waitFor(() => expect(client.getQueryData<Job[]>(["jobs"])?.[0]?.status).toBe("failed"));
+    page.comeBack();
+    expect((await screen.findByRole("alert")).textContent).toContain("The disk is full");
   });
 });
