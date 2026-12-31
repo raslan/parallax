@@ -3,7 +3,7 @@ export type UpscaleScale = 1 | 2 | 4;
 /** How the new size is chosen: a direct output size, or a pre-scale percentage. */
 export type UpscaleResizeMode = "size" | "prescale";
 
-export interface UpscaleTier {
+interface UpscaleTier {
   id: UpscaleTierId;
   label: string;
   scale: number;
