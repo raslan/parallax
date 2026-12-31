@@ -286,7 +286,7 @@ export function ImageUpscale() {
         <DrawerPage
           drawer={drawer}
           title="Upscale options"
-          description="Pick a quality tier and the size of the new copy. The original is never touched."
+          description="Pick a quality tier and the size of the new copy."
           settings={<UpscaleOptions settings={settings} drawer={drawer} sampleDims={sampleDims} />}
         >
           <div className="space-y-6">
