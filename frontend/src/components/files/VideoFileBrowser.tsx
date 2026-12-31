@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useCardShape } from "@/hooks/useCardShape";
 import { Trash2 } from "lucide-react";
 import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
 import {
@@ -19,13 +20,13 @@ import type { FileJob } from "@/types/jobFile";
 import type { VideoFile } from "@/types/file";
 
 type Turn = 90 | 180 | 270;
-// A picture on its side is scaled to fit its frame: 4:3 on a card, 56 by 32 in a row.
-const TURNS: Record<Turn, string> = {
+// A picture on its side is scaled to fit its frame: 4:3, or about 16:9 (as in a row, 56 by 32).
+const NARROW_TURNS: Record<Turn, string> = {
   90: "rotate-90 scale-75",
   180: "rotate-180",
   270: "-rotate-90 scale-75",
 };
-const ROW_TURNS: Record<Turn, string> = {
+const WIDE_TURNS: Record<Turn, string> = {
   90: "rotate-90 scale-57",
   180: "rotate-180",
   270: "-rotate-90 scale-57",
@@ -127,6 +128,8 @@ export function VideoFileBrowser({
     onMarquee: (keys: readonly (string | number)[]) => void;
   };
 }) {
+  const shape = useCardShape("video");
+  const turns = shape === "16:9" ? WIDE_TURNS : NARROW_TURNS;
   const actions = (f: VideoFile): RowAction[] | undefined =>
     onDelete && [{ label: "Delete", icon: Trash2, onSelect: () => onDelete(f), destructive: true }];
 
@@ -135,7 +138,7 @@ export function VideoFileBrowser({
       <VirtualizedGrid
         items={items}
         getKey={(f) => f.id}
-        {...fileCardGrid(cardSize)}
+        {...fileCardGrid(cardSize, shape)}
         scrollElement={scrollElement}
         {...marquee}
         renderItem={(f) => (
@@ -146,6 +149,7 @@ export function VideoFileBrowser({
               return (
                 <FileGridCard
                   file={f}
+                  shape={shape}
                   selected={selected.has(f.id)}
                   selecting={selecting}
                   selectable={!busy}
@@ -157,7 +161,7 @@ export function VideoFileBrowser({
                       fileId={f.id}
                       scannedAt={f.scanned_at}
                       alt={f.filename}
-                      imgClassName={cn("w-full h-full object-cover", !job && turn && TURNS[turn])}
+                      imgClassName={cn("w-full h-full object-cover", !job && turn && turns[turn])}
                     />
                   }
                   badge={busy ? undefined : job ? <FileJobBadge job={job} /> : cardBadge?.(f)}
@@ -194,7 +198,7 @@ export function VideoFileBrowser({
           fileId={f.id}
           scannedAt={f.scanned_at}
           alt={f.filename}
-          imgClassName={cn("h-8 w-14 object-cover rounded", !job && turn && ROW_TURNS[turn])}
+          imgClassName={cn("h-8 w-14 object-cover rounded", !job && turn && WIDE_TURNS[turn])}
           iconClassName="h-3.5 w-3.5 text-muted-foreground"
           fallbackClassName="h-8 w-14 bg-muted rounded"
         />

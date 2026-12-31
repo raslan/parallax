@@ -27,6 +27,7 @@ const base: Props = {
   onViewMode: vi.fn(),
   size: 240,
   onSize: vi.fn(),
+  cardKind: "mixed",
   registry: organizeFields,
   filters: {
     search: "",

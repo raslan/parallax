@@ -68,6 +68,7 @@ export function Images() {
       scroller={scroller}
       icon={ImagesIcon}
       layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+      cardKind="image"
       sort={sort.control}
       search={search}
       onSearch={setSearch}
@@ -79,7 +80,7 @@ export function Images() {
     >
       {scanBar && <ScanMissingBar {...scanBar} />}
       {!view || !matching ? (
-        <GridSkeleton />
+        <GridSkeleton cardKind="image" />
       ) : view.files.length > 0 && items.length === 0 ? (
         <EmptyState
           icon={ImagesIcon}

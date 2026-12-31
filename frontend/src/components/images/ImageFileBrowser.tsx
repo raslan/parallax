@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useCardShape } from "@/hooks/useCardShape";
 import { Trash2 } from "lucide-react";
 import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
 import { FileGridCard } from "@/components/FileSelectGrid";
@@ -89,6 +90,7 @@ export function ImageFileBrowser({
   const badge = (f: ImageFile) =>
     cardBadge?.(f) ??
     (f.detections.length > 0 ? <DetectionBadge detections={f.detections} /> : null);
+  const shape = useCardShape("image");
   const actions = (f: ImageFile): RowAction[] | undefined =>
     onDelete && [{ label: "Delete", icon: Trash2, onSelect: () => onDelete(f), destructive: true }];
 
@@ -97,7 +99,7 @@ export function ImageFileBrowser({
       <VirtualizedGrid
         items={items}
         getKey={(f) => f.id}
-        {...fileCardGrid(cardSize)}
+        {...fileCardGrid(cardSize, shape)}
         scrollElement={scrollElement}
         {...marquee}
         renderItem={(f) => (
@@ -108,6 +110,7 @@ export function ImageFileBrowser({
               return (
                 <FileGridCard
                   file={f}
+                  shape={shape}
                   selected={selected.has(f.id)}
                   selecting={selecting}
                   selectable={!busy}

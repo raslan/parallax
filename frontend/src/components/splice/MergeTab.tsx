@@ -328,6 +328,7 @@ export function MergeTab() {
           shell={shell}
           scroller={scroller}
           layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+          cardKind="video"
           sort={sort.control}
           search={search}
           onSearch={setSearch}

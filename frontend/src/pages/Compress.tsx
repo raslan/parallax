@@ -264,6 +264,7 @@ export function Compress() {
               scroller={scroller}
               icon={Film}
               layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+              cardKind="video"
               sort={sort.control}
               search={search}
               onSearch={setSearch}
@@ -275,7 +276,7 @@ export function Compress() {
               actions={actions}
             >
               {!shown || heavyQ.isLoading ? (
-                <GridSkeleton />
+                <GridSkeleton cardKind="video" />
               ) : shown.length === 0 ? (
                 <EmptyState
                   icon={files && files.length > 0 ? SearchX : Film}

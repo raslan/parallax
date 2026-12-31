@@ -94,6 +94,7 @@ export function AudioControlsBrowser({
         onViewMode={onViewMode}
         size={cardSize}
         onSize={onCardSize}
+        cardKind="video"
         folderSort={
           folder && folder.subfolders.length > 0
             ? { options: FOLDER_SORT_OPTIONS, state: folderSort }

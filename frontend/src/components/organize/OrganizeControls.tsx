@@ -1,3 +1,4 @@
+import type { CardKind } from "@/lib/fileCard";
 import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import { ToolbarSearch, type ViewMode } from "@/components/DataToolbar";
 import { TagColumnsMenu } from "@/components/organize/TagColumnsMenu";
@@ -23,6 +24,7 @@ export function OrganizeControls({
   onViewMode,
   size,
   onSize,
+  cardKind,
   folderSort,
   fileSort,
   tagColumns,
@@ -33,6 +35,7 @@ export function OrganizeControls({
   onViewMode: (v: ViewMode) => void;
   size: number;
   onSize: (v: number) => void;
+  cardKind: CardKind;
   folderSort?: SortControl<FolderSortKey>;
   fileSort?: SortControl<FileSortKey>;
   /** The list view's tag columns; the menu shows in list view only. */
@@ -54,6 +57,7 @@ export function OrganizeControls({
     <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur-sm md:-mx-8 md:px-8">
       <ViewFilterSheet
         layout={{ mode: viewMode, onMode: onViewMode, size, onSize }}
+        cardKind={cardKind}
         folderSort={folderSort && sheetSort(folderSort.options, folderSort.state)}
         sort={fileSort && sheetSort(fileSort.options, fileSort.state)}
         search={filters.search}

@@ -1,3 +1,4 @@
+import { useCardShape } from "@/hooks/useCardShape";
 import { useState } from "react";
 import { FolderOpen } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
@@ -359,6 +360,8 @@ export function FileBrowser({
   /** True when a filter is active, so an empty list reads as "nothing matches". */
   filtered?: boolean;
 }) {
+  const cardKind = tracks ? "video" : "mixed";
+  const shape = useCardShape(cardKind);
   // Without a shared page scroller the grid owns one, capped so it doesn't run away.
   const own =
     scrollElement === undefined
@@ -387,6 +390,7 @@ export function FileBrowser({
   const renderGrid = (f: OrganizeFile) => (
     <FileGridCard
       {...shared(f)}
+      shape={shape}
       className={motionClass("grid", leaving?.has(f.path) ?? false)}
       thumbnail={
         <Thumb file={f} url={source.thumbnailUrl} redact={redact} className="h-full w-full" />
@@ -526,7 +530,7 @@ export function FileBrowser({
 
       {!files ? (
         viewMode === "grid" ? (
-          <GridSkeleton count={8} minColumnWidth={cardSize} />
+          <GridSkeleton count={8} minColumnWidth={cardSize} cardKind={cardKind} />
         ) : (
           <ListSkeleton rows={6} />
         )
@@ -546,7 +550,7 @@ export function FileBrowser({
         <VirtualizedGrid
           items={files}
           getKey={(f) => f.path}
-          {...fileCardGrid(cardSize, tracks ? TRACKS_LINE_HEIGHT : 0)}
+          {...fileCardGrid(cardSize, shape, tracks ? TRACKS_LINE_HEIGHT : 0)}
           scrollElement={scrollElement}
           {...own}
           {...marquee}

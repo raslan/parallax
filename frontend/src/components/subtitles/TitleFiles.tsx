@@ -1,3 +1,4 @@
+import { useCardShape } from "@/hooks/useCardShape";
 import { useState } from "react";
 import { ArrowLeft, Clapperboard, SlidersHorizontal } from "lucide-react";
 import { api } from "@/lib/api";
@@ -128,6 +129,7 @@ export function TitleFiles({
     onMarquee: (keys: readonly (string | number)[]) => void;
   };
 }) {
+  const shape = useCardShape("video");
   const open = titles.find((t) => t.group.key === openKey);
   const name = (t: TitleWithFiles) =>
     t.group.year ? `${t.group.title} (${t.group.year})` : t.group.title;
@@ -300,12 +302,13 @@ export function TitleFiles({
             <VirtualizedGrid
               items={files}
               getKey={(f) => f.path}
-              {...fileCardGrid(cardSize, BADGES)}
+              {...fileCardGrid(cardSize, shape, BADGES)}
               scrollElement={scrollElement}
               {...marquee}
               renderItem={(f) => (
                 <FileGridCard
                   file={card(f)}
+                  shape={shape}
                   selected={selected.has(f.path)}
                   onToggle={() => onToggleSelect(f.path)}
                   onPlay={() => onPlay(f)}

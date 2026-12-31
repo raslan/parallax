@@ -1,3 +1,6 @@
+import { useCardShape } from "@/hooks/useCardShape";
+import { SHAPE_CLASS, type CardKind } from "@/lib/fileCard";
+import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 
 function Loading({ children, className }: { children: React.ReactNode; className?: string }) {
@@ -9,14 +12,17 @@ function Loading({ children, className }: { children: React.ReactNode; className
   );
 }
 
-/** Ghost cards at the real card proportions (4:3 thumbnail + two text lines). */
+/** Ghost cards at the real card proportions (picture and two text lines). */
 export function GridSkeleton({
   count = 12,
   minColumnWidth = 200,
+  cardKind = "mixed",
 }: {
   count?: number;
+  cardKind?: CardKind;
   minColumnWidth?: number;
 }) {
+  const shape = useCardShape(cardKind);
   return (
     <Loading>
       <div
@@ -25,7 +31,7 @@ export function GridSkeleton({
       >
         {Array.from({ length: count }, (_, i) => (
           <div key={i}>
-            <Skeleton className="aspect-4/3 rounded-xl" />
+            <Skeleton className={cn(SHAPE_CLASS[shape], "rounded-xl")} />
             <div className="space-y-1.5 px-0.5 pt-2.5">
               <Skeleton className="h-3 w-4/5" />
               <Skeleton className="h-3 w-3/5" />

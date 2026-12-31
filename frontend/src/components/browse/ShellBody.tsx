@@ -1,3 +1,4 @@
+import type { CardKind } from "@/lib/fileCard";
 import { useMemo, type ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router";
@@ -33,6 +34,7 @@ export function ShellBody<T, S extends string>({
   scroller,
   icon,
   layout,
+  cardKind,
   sort,
   search,
   onSearch,
@@ -60,6 +62,8 @@ export function ShellBody<T, S extends string>({
     size: number;
     onSize: (v: number) => void;
   };
+  /** What the cards show, for the shape of their pictures; left out on a page with none. */
+  cardKind?: CardKind;
   sort?: {
     options: { value: S; label: string }[];
     key: S;
@@ -144,6 +148,7 @@ export function ShellBody<T, S extends string>({
       filters={
         <FilterRow
           layout={layout}
+          cardKind={cardKind}
           folderSort={folderSort.control}
           sort={sort}
           search={search}

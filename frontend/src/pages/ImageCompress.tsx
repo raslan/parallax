@@ -546,6 +546,7 @@ export function ImageCompress() {
               scroller={scroller}
               icon={ImagesIcon}
               layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+              cardKind="image"
               sort={sort.control}
               search={search}
               onSearch={setSearch}
@@ -556,7 +557,7 @@ export function ImageCompress() {
             >
               {scanBar && <ScanMissingBar {...scanBar} />}
               {!view || !sorted ? (
-                <GridSkeleton />
+                <GridSkeleton cardKind="image" />
               ) : sorted.length === 0 ? (
                 <EmptyState
                   icon={view.files.length > 0 ? SearchX : ImagesIcon}

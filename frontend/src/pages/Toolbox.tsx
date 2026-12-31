@@ -197,6 +197,7 @@ export function Toolbox() {
               scroller={scroller}
               icon={Film}
               layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+              cardKind="video"
               sort={sort.control}
               search={search}
               onSearch={setSearch}
@@ -205,7 +206,7 @@ export function Toolbox() {
               actions={actions}
             >
               {!filteredFiles ? (
-                <GridSkeleton />
+                <GridSkeleton cardKind="video" />
               ) : filteredFiles.length === 0 ? (
                 <EmptyState
                   icon={files && files.length > 0 ? SearchX : Film}

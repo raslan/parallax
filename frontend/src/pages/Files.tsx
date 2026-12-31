@@ -69,6 +69,7 @@ export function Files() {
       scroller={scroller}
       icon={Film}
       layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+      cardKind="video"
       sort={sort.control}
       search={search}
       onSearch={setSearch}
@@ -78,7 +79,7 @@ export function Files() {
       actions={actions}
     >
       {!view || loading ? (
-        <GridSkeleton />
+        <GridSkeleton cardKind="video" />
       ) : view.files.length > 0 && items.length === 0 ? (
         <EmptyState
           icon={Film}

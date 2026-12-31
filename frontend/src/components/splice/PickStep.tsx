@@ -20,7 +20,7 @@ export function PickStep<S extends string>({
   return (
     <ShellBody {...shell} icon={Film}>
       {!items ? (
-        <GridSkeleton />
+        <GridSkeleton cardKind="video" />
       ) : items.length === 0 ? (
         <EmptyState
           icon={total > 0 ? SearchX : Film}

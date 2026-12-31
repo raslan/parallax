@@ -235,6 +235,7 @@ export function Organize() {
             onViewMode={setViewMode}
             size={cardSize}
             onSize={setCardSize}
+            cardKind="mixed"
             tagColumns={{ selected: tagColumns, onChange: setTagColumns }}
             folderSort={
               folderQ.data && folderQ.data.subfolders.length > 0

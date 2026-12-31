@@ -303,6 +303,7 @@ export function ImageUpscale() {
               scroller={scroller}
               icon={ImagesIcon}
               layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+              cardKind="image"
               sort={sort.control}
               search={search}
               onSearch={setSearch}
@@ -313,7 +314,7 @@ export function ImageUpscale() {
             >
               {scanBar && <ScanMissingBar {...scanBar} />}
               {!view || !filteredFiles ? (
-                <GridSkeleton />
+                <GridSkeleton cardKind="image" />
               ) : filteredFiles.length === 0 ? (
                 <EmptyState
                   icon={view.files.length > 0 ? SearchX : ImagesIcon}

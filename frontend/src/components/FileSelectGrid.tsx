@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SHAPE_CLASS, type CardShape } from "@/lib/fileCard";
 import { Check, Play, ArrowUpDown } from "lucide-react";
 import { SortDirIcon } from "@/components/SortDir";
 import { FavoriteMark } from "@/components/FavoriteMark";
@@ -76,6 +77,7 @@ export function FileGridCard({
   selectable = true,
   selecting,
   place,
+  shape = "4:3",
   className,
 }: {
   file: {
@@ -103,6 +105,8 @@ export function FileGridCard({
   selecting?: Selecting;
   /** Shown in the tick, instead of ✓. */
   place?: number;
+  /** The picture's, the same as the grid was given (`fileCardGrid`). */
+  shape?: CardShape;
   /** Merged onto the card root (e.g. enter/exit animation classes). */
   className?: string;
 }) {
@@ -128,7 +132,8 @@ export function FileGridCard({
       >
         <div
           className={cn(
-            "relative flex aspect-4/3 items-center justify-center overflow-hidden rounded-xl bg-muted ring-offset-background transition-shadow",
+            SHAPE_CLASS[shape],
+            "relative flex items-center justify-center overflow-hidden rounded-xl bg-muted ring-offset-background transition-shadow",
             selected
               ? "ring-2 ring-primary ring-offset-2"
               : onClick && "group-hover:ring-1 group-hover:ring-primary",

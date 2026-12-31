@@ -1,7 +1,9 @@
+import type { CardKind } from "@/lib/fileCard";
 import { useRef, useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { FitSheetContent } from "@/components/FitSheetContent";
 import { ToolbarSearch, ViewToggle, type ViewMode } from "@/components/DataToolbar";
+import { CardShapeToggle } from "@/components/CardShapeToggle";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { QueryBuilder } from "@/components/QueryBuilder";
 import { SortDirButton } from "@/components/SortDir";
@@ -73,6 +75,30 @@ function SortSection<K extends string>({ title, sort }: { title: string; sort: S
   );
 }
 
+type Layout = {
+  mode: ViewMode;
+  onMode: (v: ViewMode) => void;
+  size: number;
+  onSize: (v: number) => void;
+};
+
+function LayoutSection({ mode, onMode, size, onSize, cardKind }: Layout & { cardKind?: CardKind }) {
+  return (
+    <Section title="Layout">
+      <div className="flex items-center justify-between gap-3">
+        <ViewToggle value={mode} onChange={onMode} />
+        {mode === "grid" && <GridSizeControl value={size} onChange={onSize} />}
+      </div>
+      {mode === "grid" && cardKind && (
+        <div className="flex items-center justify-between gap-3 pt-1.5">
+          <span className="text-sm">Picture shape</span>
+          <CardShapeToggle kind={cardKind} />
+        </div>
+      )}
+    </Section>
+  );
+}
+
 /**
  * "View & Filter": one button, and a side sheet (a bottom drawer on phones) with the View part
  * (layout, card size, sort) above the Filter part (the query builder, and on a phone the name box;
@@ -83,6 +109,7 @@ function SortSection<K extends string>({ title, sort }: { title: string; sort: S
  */
 export function ViewFilterSheet<T, S extends string, F extends string = string>({
   layout,
+  cardKind,
   sort,
   folderSort,
   search,
@@ -100,12 +127,9 @@ export function ViewFilterSheet<T, S extends string, F extends string = string>(
   editClause,
 }: {
   /** The View part's layout and sort. A page with neither (Duplicates) leaves the part out. */
-  layout?: {
-    mode: ViewMode;
-    onMode: (v: ViewMode) => void;
-    size: number;
-    onSize: (v: number) => void;
-  };
+  layout?: Layout;
+  /** What the cards show, for the shape of their pictures; left out on a page with none. */
+  cardKind?: CardKind;
   sort?: SheetSort<S>;
   /** A second sort, for a page whose folders have their own (Organize). */
   folderSort?: SheetSort<F>;
@@ -227,16 +251,7 @@ export function ViewFilterSheet<T, S extends string, F extends string = string>(
         <div className="contents" hidden={pinned}>
           {before}
 
-          {layout && (
-            <Section title="Layout">
-              <div className="flex items-center justify-between gap-3">
-                <ViewToggle value={layout.mode} onChange={layout.onMode} />
-                {layout.mode === "grid" && (
-                  <GridSizeControl value={layout.size} onChange={layout.onSize} />
-                )}
-              </div>
-            </Section>
-          )}
+          {layout && <LayoutSection {...layout} cardKind={cardKind} />}
 
           {folderSort && <SortSection title="Sort folders" sort={folderSort} />}
           {sort && <SortSection title={folderSort ? "Sort files" : "Sort"} sort={sort} />}

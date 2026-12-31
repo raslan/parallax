@@ -1,10 +1,11 @@
+import { CardShapeToggle } from "@/components/CardShapeToggle";
 import { GridSizeControl } from "@/components/GridSizeControl";
 import { ViewToggle, type ViewMode } from "@/components/DataToolbar";
 import type { SortDir } from "@/components/FileSelectGrid";
 import { SortSelect } from "@/components/SortSelect";
 
 /**
- * Subtitles' control strip: the sort, the view toggle and the card-size slider. Sticks to the top
+ * Subtitles' control strip: the sort, the view toggle, the picture shape and the card-size slider. Sticks to the top
  * of the page scroll so it is always in reach. The slider is the shared global card size, the same
  * setting every other page uses.
  */
@@ -34,7 +35,12 @@ export function BrowseControls<K extends string>({
           the view switch on the left edge in both views and the other control on the right. */}
       <div className="flex items-center gap-3 max-sm:grow max-sm:justify-between">
         <ViewToggle value={viewMode} onChange={onViewMode} />
-        {viewMode === "grid" && <GridSizeControl value={size} onChange={onSize} />}
+        {viewMode === "grid" && (
+          <>
+            <CardShapeToggle kind="video" />
+            <GridSizeControl value={size} onChange={onSize} />
+          </>
+        )}
       </div>
     </div>
   );
