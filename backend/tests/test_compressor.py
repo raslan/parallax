@@ -1,7 +1,6 @@
 import hashlib
 import json
 import os
-import re
 import subprocess
 from pathlib import Path
 
@@ -18,6 +17,14 @@ from app.services.audio_mix import normalize_language
 from app.services.audio_tracks import TrackChange, apply_change, probe_tracks
 from app.services.compressor import AudioOptions, _build_compress_cmd, _resolve_encoder
 from app.services.gpu_pool import GPUDevice, is_hwaccel_failure
+from tests.ffmpeg_memory import (
+    LONG,
+    SHORT,
+    assert_length_costs_no_memory,
+    peak_memory,
+    reporting_memory,
+    uneven_tracks,
+)
 
 
 def _nvidia(index="0"):
@@ -1514,36 +1521,28 @@ def test_a_layout_aac_cannot_label_never_replaces_the_file(tmp_path):
 
 
 def test_combining_does_not_hold_the_file_in_memory(tmp_path, monkeypatch):
-    path = tmp_path / "long.mkv"
-    subprocess.run(
-        ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=s=64x64:r=1:d=600"]
-        + ["-f", "lavfi", "-i", "sine=f=440:r=48000:d=600"]
-        + ["-f", "lavfi", "-i", "sine=f=880:r=48000:d=2"]
-        + ["-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-c:a", "aac", "-ac", "2"]
-        + [str(path)],
-        check=True,
-    )
     commands = _record_commands(monkeypatch)
     real, peaks = subprocess.Popen, []
 
     class Measured(real):
         def __init__(self, cmd, *args, **kwargs):
-            if commands and cmd is commands[0]:
-                cmd[1:1] = ["-benchmark"]
+            if commands and cmd is commands[-1]:
+                cmd = reporting_memory(cmd)
                 kwargs["stderr"] = bench
             super().__init__(cmd, *args, **kwargs)
 
-    with open(tmp_path / "bench.log", "w+") as bench:
-        monkeypatch.setattr(c.subprocess, "Popen", Measured)
-        ok, err, final, _ = _compress(str(path), AudioOptions(combine=True))
-        monkeypatch.setattr(c.subprocess, "Popen", real)
-        bench.seek(0)
-        peaks = re.findall(r"maxrss=(\d+)", bench.read())
+    for seconds in (SHORT, LONG):
+        path = uneven_tracks(tmp_path / f"{seconds}.mkv", seconds)
+        with open(tmp_path / "bench.log", "w+") as bench:
+            monkeypatch.setattr(c.subprocess, "Popen", Measured)
+            ok, err, final, _ = _compress(path, AudioOptions(combine=True))
+            monkeypatch.setattr(c.subprocess, "Popen", real)
+            bench.seek(0)
+            peaks.append(peak_memory(bench.read()))
+        assert ok, err
+        assert media_length.packet_length(final, audio=(0,)) == pytest.approx(seconds, abs=0.1)
 
-    assert ok, err
-    # Holding the whole mix takes several times this, and grows with the length.
-    assert int(peaks[-1]) < 300_000
-    assert media_length.packet_length(final, audio=(0,)) == pytest.approx(600, abs=0.1)
+    assert_length_costs_no_memory(*peaks)
 
 
 def test_with_combine_off_the_command_is_what_it_always_was(monkeypatch, tmp_path):

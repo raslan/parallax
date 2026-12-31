@@ -4,7 +4,6 @@ import glob
 import hashlib
 import json
 import os
-import re
 import struct
 import subprocess
 from dataclasses import replace
@@ -33,6 +32,14 @@ from app.services.audio_tracks import (
     validate_change,
 )
 from app.services.common import clear_cancel, request_cancel
+from tests.ffmpeg_memory import (
+    LONG,
+    SHORT,
+    assert_length_costs_no_memory,
+    peak_memory,
+    reporting_memory,
+    uneven_tracks,
+)
 from tests.test_video_data_tracks import _camera_file, _data_tags
 
 _JOB = 4815
@@ -1456,35 +1463,28 @@ def _peak_memory(monkeypatch):
     def measured(cmd, size, job_id, progress):
         *args, out = cmd
         done = subprocess.run(
-            [*args, "-benchmark", "-v", "info", out],
+            reporting_memory([*args, "-v", "info", out]),
             check=False,
             capture_output=True,
             text=True,
             timeout=300,
         )
         assert done.returncode == 0, done.stderr[-2000:]
-        peaks.append(int(re.findall(r"maxrss=(\d+)", done.stderr)[-1]))
+        peaks.append(peak_memory(done.stderr))
 
     monkeypatch.setattr(audio_tracks, "_run", measured)
     return peaks
 
 
 def test_a_much_shorter_track_does_not_fill_memory(tmp_path, monkeypatch):
-    path = tmp_path / "long.mkv"
-    _ffmpeg(
-        *("-f", "lavfi", "-i", "color=s=64x64:r=1:d=600"),
-        *("-f", "lavfi", "-i", "sine=f=440:r=48000:d=600"),
-        *("-f", "lavfi", "-i", "sine=f=880:r=48000:d=2"),
-        *("-map", "0", "-map", "1", "-map", "2", "-c:v", "libx264", "-c:a", "aac", "-ac", "2"),
-        path,
-    )
     peaks = _peak_memory(monkeypatch)
 
-    _combine(path)
+    for seconds in (SHORT, LONG):
+        path = uneven_tracks(tmp_path / f"{seconds}.mkv", seconds)
+        _combine(path)
+        assert media_length.packet_length(path, audio=(0,)) == pytest.approx(seconds, abs=0.1)
 
-    # Holding the whole mix in memory takes well over this, and grows with the length.
-    assert peaks[0] < 300_000
-    assert media_length.packet_length(str(path), audio=(0,)) == pytest.approx(600, abs=0.1)
+    assert_length_costs_no_memory(*peaks)
 
 
 def test_a_dts_hd_master_audio_layer_is_mixed_losslessly(tmp_path, monkeypatch):
