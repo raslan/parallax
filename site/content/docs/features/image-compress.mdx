@@ -10,13 +10,13 @@ The page shows a savings preview before you start, so you can try different sett
 ## Using it
 
 1. Open **Images → Compress** and choose the folder you want to work in, the same way as on [Images](/docs/features/files). Use **View & Filter** to narrow the list, for example to pictures over a size or with certain detections.
-2. Select the pictures you want. The **Smart select** button offers quick picks such as pictures over 5 MB.
-3. Click the bar showing the current choice (it starts as **Same format · quality 80**) to open **Compression settings**.
-4. Click **Compress** in the bar at the bottom.
+2. Choose how the pictures should come out in the options. On a smaller screen, click **Options** first, which starts as **Same format · quality 80**.
+3. Click **Select** and [pick the pictures](/docs/features/files#picking-files) you want. **Smart** has quick picks such as pictures over 5 MB.
+4. Click **Compress**.
 
 <Shot id="features/image-compress/page" />
 
-## Settings
+## Options
 
 <Shot id="features/image-compress/options" />
 
@@ -33,7 +33,7 @@ The page shows a savings preview before you start, so you can try different sett
 
 ## Keep originals
 
-**Keep originals** is a switch in the compression settings. It is on by default.
+**Keep originals** is a switch in the options. It is on by default.
 
 - **On:** the original is moved to an `_originals` folder and the new picture takes its place. You can restore the original from **Images → Originals**. Restore puts the original back and removes the new picture, even when the new picture has a different file type (for example when HEIC became JPEG), as long as you have not changed it since. See [Originals](/docs/features/originals). This is different from video Compress, which uses `_originals`. Pictures have no Originals page.
 - **Off:** the original is replaced and cannot be recovered.
@@ -42,7 +42,7 @@ If a different picture already has the new name (for example `IMG_1.HEIC` next t
 
 ## The savings preview
 
-The preview is not a formula. Parallax really compresses a handful of your selected pictures in memory (a few from each kind of file, about 16 at most), measures the result, and uses the numbers to estimate the rest. The settings panel shows the library size, the size of your selection, the estimated size afterwards and the estimated saving, and says how many sample pictures it used. It is an estimate, so the real size can differ.
+The preview is not a formula. Parallax really compresses a handful of your selected pictures in memory (a few from each kind of file, about 16 at most), measures the result, and uses the numbers to estimate the rest. The options show the library size, the size of your selection, the estimated size afterwards and the estimated saving, and says how many sample pictures it used. It is an estimate, so the real size can differ.
 
 - Each picture shows a small badge such as **-45%** once a preview exists. A red **+12%** means the picture would get bigger.
 - JPEG and HEIC compress very differently, so each kind is estimated on its own. A kind with too few pictures to judge is listed as not estimated.
@@ -53,7 +53,7 @@ A result can come out bigger than the original. This happens often when a HEIC o
 
 ## HEIC, HEIF and AVIF pictures
 
-Parallax can read HEIC and HEIF (iPhone) and AVIF pictures, but it never writes them. They always come out as **JPEG**, **WebP** or **PNG**. With **Same format** they become JPEG. The bar at the bottom tells you how many of the selected pictures will be saved as JPEG before you click **Compress**.
+Parallax can read HEIC and HEIF (iPhone) and AVIF pictures, but it never writes them. They always come out as **JPEG**, **WebP** or **PNG**. With **Same format** they become JPEG. The page tells you how many of the selected pictures will be saved as JPEG before you click **Compress**.
 
 - A picture with see-through parts is saved with a white background when the result is JPEG.
 - A HEIC file that holds several pictures is skipped with a note, the same as an animated image.
@@ -64,7 +64,7 @@ Parallax can read HEIC and HEIF (iPhone) and AVIF pictures, but it never writes 
 
 A Live Photo is a picture with a short video clip beside it. When your selection includes any, clicking **Compress** opens a window that asks what to do with the clips. You choose there and confirm once:
 
-- **Keep the clip** is the default. The photo is compressed and the clip stays beside it, still working as a Live Photo. The clip is never re-encoded or changed. This only works when the result is a JPEG and **Strip metadata** is off, because the link between a photo and its clip is stored in the photo's metadata. With WebP, PNG or **Strip metadata** on, the choice is greyed out and the window says why. If it was selected at that moment, the page switches to **Skip Live Photos**, tells you so, and keeps it on Skip until you choose again, even if you turn the setting back. If the Live Photo check cannot run, Compress still works, and the server refuses a combination that cannot work with a message.
+- **Keep the clip** is the default. The photo is compressed and the clip stays beside it, still working as a Live Photo. The clip is never re-encoded or changed. This only works when the result is a JPEG and **Strip metadata** is off, because the link between a photo and its clip is stored in the photo's metadata. With WebP, PNG or **Strip metadata** on, the choice is greyed out and the window says why. If it was selected at that moment, the page switches to **Skip Live Photos**, tells you so, and keeps it on Skip until you choose again, even if you turn the setting back. If the Live Photo check cannot run, Compress still works, but it never takes a clip away without asking: it skips the Live Photos instead.
 - **Skip Live Photos** leaves them as they are and lists them as skipped.
 - **Remove the motion** compresses the photo and removes the clip. The clip follows **Keep originals**: it moves to `_originals` with the original, or is deleted when that switch is off. In that case the window warns you and the button reads **Delete and compress**, since the clips are lost for good. A clip that another picture in the folder also uses is never moved or deleted, and the result says so.
 
@@ -73,7 +73,8 @@ A Live Photo whose new picture would need a different name is skipped with a not
 ## What else to know
 
 - Pictures that are animated, or that cannot be read are skipped, and Parallax lists each one with the reason.
-- You can cancel while it runs. Pictures already finished stay finished.
+- Each picture shows how far along it is, then the result, with **Undo** if its original was kept. See [While it runs](/docs/features/compress#while-it-runs).
+- You can stop it while it runs, from the menu in the top bar. Pictures already finished stay finished.
 - The space you save is added to the totals on the [Home](/docs/general-concepts/home) page.
 - More than one Compress job can be queued at once. How many run together is set by **Concurrent jobs** in **Settings → General**.
 - The new pictures show up in the library straight away. Their duplicate fingerprints and detections are worked out later, when a page needs them.

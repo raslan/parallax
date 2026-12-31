@@ -147,63 +147,54 @@ export default [
     kind: "clip",
     hires: true,
     route: "/duplicates",
-    alt: "On the Duplicates page, the row of match criteria is edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
+    alt: "On the Duplicates page, the criteria are edited. Removing Exact size and Duration makes a second group of look-alike videos appear, and the Visual match opens to show its similarity setting.",
     waitFor: [/Duplicates/],
     setup: async (page) => {
-      // Prepare the comparison data once with only the Visual criterion on, so removing chips on camera
-      // never shows the "results may be incomplete" banner. Then put the first two chips back.
-      const xs = () => page.locator("button:has(svg.lucide-x)");
+      // Prepare the comparison data once with only the Visual criterion on, so removing criteria on
+      // camera never shows the "results may be incomplete" banner. Then put the first two back.
+      const remove = (name) => page.getByRole("button", { name: `Remove ${name}` });
       await page.waitForTimeout(1500);
-      while ((await xs().count()) > 1) {
-        await xs().nth(0).click();
+      for (const name of ["Exact size", "Duration"]) {
+        await remove(name).click();
         await page.waitForTimeout(300);
       }
-      await page
-        .getByRole("button", { name: /^extract$/i })
-        .first()
-        .click();
-      await page
-        .getByText(/Extracting/)
-        .first()
-        .waitFor({ timeout: 15000 })
-        .catch(() => {});
-      await page
-        .getByText(/Extracting/)
-        .first()
-        .waitFor({ state: "detached", timeout: 240000 })
-        .catch(() => {});
+      await page.getByRole("button", { name: /^extract$/i }).click();
+      const extracting = page.getByText(/Extracting/).first();
+      await extracting.waitFor({ timeout: 15000 }).catch(() => {});
+      await extracting.waitFor({ state: "detached", timeout: 240000 }).catch(() => {});
       await page.waitForTimeout(1200);
       for (const name of ["Exact size", "Duration"]) {
-        await page.getByRole("button", { name: /add criterion/i }).click();
-        await page.getByText(name, { exact: true }).last().click();
-        await page.keyboard.press("Escape");
+        await page.getByRole("button", { name: "Add criterion" }).click();
+        await page
+          .getByRole("button", { name: new RegExp(`^${name}`) })
+          .last()
+          .click();
         await page.waitForTimeout(500);
       }
+      // A criterion with settings opens when it is added.
+      const duration = page.getByRole("button", { name: /^Duration/, expanded: true });
+      if (await duration.count()) await duration.click();
       await page.evaluate(() => document.activeElement?.blur());
       await page.mouse.move(5, 5);
       await page.waitForTimeout(800);
     },
-    crop: { rect: { x: 240, y: 80, width: 1184, height: 800 } },
+    crop: { rect: { x: 240, y: 72, width: 1184, height: 800 } },
     steps: async (page, { sleep, focus }) => {
-      const BAR = { x: 256, y: 255, width: 1152, height: 67 };
-      const xs = () => page.locator("button:has(svg.lucide-x)");
+      const CRITERIA = { x: 1008, y: 88, width: 400, height: 270 };
+      const remove = (name) => page.getByRole("button", { name: `Remove ${name}` });
       await sleep(700);
-      await focus(BAR, { pad: { x: 0, y: 40 } });
+      await focus(CRITERIA, { pad: { x: 0, y: 0 } });
       await sleep(900);
-      await xs().nth(0).click();
+      await remove("Exact size").click();
       await sleep(1100);
-      await xs().nth(0).click(); // drop Duration: a second group of look-alikes appears
+      await remove("Duration").click(); // a second group of look-alikes appears
       await sleep(900);
-      await focus({ x: 256, y: 330, width: 1152, height: 500 }, { pad: { x: 0, y: 0 } });
+      await focus({ x: 256, y: 250, width: 740, height: 500 }, { pad: { x: 0, y: 0 } });
       await sleep(2200);
-      await focus(BAR, { pad: { x: 0, y: 40 } });
+      await focus(CRITERIA, { pad: { x: 0, y: 0 } });
       await sleep(600);
-      await page.getByText("Visual (pHash)").click();
-      await sleep(600);
-      await focus({ x: 256, y: 255, width: 640, height: 280 }, { pad: { x: 0, y: 0 } });
-      await sleep(2000);
-      await page.keyboard.press("Escape");
-      await sleep(400);
+      await page.getByRole("button", { name: /^Visual/ }).click();
+      await sleep(2400);
     },
     budgetKB: 1200,
     tailMs: 1000,
@@ -215,37 +206,23 @@ export default [
     kind: "clip",
     hires: true,
     route: "/compress",
-    alt: "On the Compress page, the encoding settings drawer opens and the quality slider is moved. The estimated output size and savings change as it moves.",
-    waitFor: [/Encoding settings/, /Big Buck Bunny/],
+    alt: "On the Compress page, the quality slider in the encoding options is moved. The estimated output size and savings change as it moves, and so does the saving on each video.",
+    waitFor: [/Encoding options/, /Big Buck Bunny/],
     settleMs: 1500,
     crop: { rect: { x: 240, y: 0, width: 1200, height: 900 } },
     steps: async (page, { sleep, focus }) => {
+      const panel = page.getByRole("complementary", { name: "Encoding options" });
+      await sleep(1000);
+      await focus({ x: 1008, y: 300, width: 400, height: 560 }, { pad: { x: 0, y: 0 } });
       await sleep(700);
-      await focus(page.getByText("Encoding settings").first(), {
-        pad: { x: 300, y: 40 },
-      });
-      await sleep(900);
-      await page.getByText("Encoding settings").first().click();
-      await page.getByText("Max resolution").first().waitFor();
-      await sleep(900);
-      await focus({ x: 849, y: 300, width: 575, height: 150 }, { pad: { x: 0, y: 0 } });
-      await sleep(600);
-      const thumb = page.locator("[role=dialog] [role=slider]").first();
-      await thumb.focus();
+      await panel.getByRole("slider").first().focus();
       for (let i = 0; i < 12; i++) {
         await page.keyboard.press("ArrowRight");
         await sleep(170);
       }
-      await sleep(500);
-      // The drawer now has an Audio block, so the estimate sits below the fold: scroll it into view.
-      await page.evaluate(() => {
-        for (const el of document.querySelectorAll("[role=dialog], [role=dialog] *")) {
-          if (el.scrollHeight > el.clientHeight + 20) el.scrollTop = el.scrollHeight;
-        }
-      });
-      await sleep(500);
-      await focus({ x: 849, y: 640, width: 575, height: 210 }, { pad: { x: 0, y: 0 } });
       await sleep(900);
+      await focus({ x: 256, y: 72, width: 1152, height: 800 }, { pad: { x: 0, y: 0 } });
+      await sleep(700);
       for (let i = 0; i < 18; i++) {
         await page.keyboard.press("ArrowLeft");
         await sleep(150);

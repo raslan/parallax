@@ -1994,6 +1994,47 @@
         }
       }
     },
+    "/api/jobs/{job_id}/files": {
+      "get": {
+        "tags": ["jobs"],
+        "summary": "Get the files of a job",
+        "description": "The files a job holds and what became of each one. `error` says why a file failed, or why\nit was left as it was. Empty for a job that does not work on\nchosen files, and for a job that ended before the last restart.",
+        "operationId": "get_job_files_api_jobs__job_id__files_get",
+        "parameters": [
+          {
+            "name": "job_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Job Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobFiles"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/jobs/{job_id}/retry-cpu": {
       "post": {
         "tags": ["jobs"],
@@ -2117,6 +2158,57 @@
         "responses": {
           "204": {
             "description": "Successful Response"
+          }
+        }
+      }
+    },
+    "/api/file-details/{kind}/{file_id}": {
+      "get": {
+        "tags": ["file-details"],
+        "summary": "Read a file's details",
+        "description": "Everything ffprobe, exiftool and mkvmerge say about the file, read from the disk on each\ncall. A tool that cannot answer has an `error`, and the others still answer.",
+        "operationId": "get_file_details_api_file_details__kind___file_id__get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "enum": ["video", "audio", "image"],
+              "type": "string",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "File Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileDetails"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
           }
         }
       }
@@ -12413,6 +12505,24 @@
         "required": ["video_path", "subtitle_path"],
         "title": "ExistingPreviewRequest"
       },
+      "FileDetails": {
+        "properties": {
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "tools": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/ToolAnswer"
+            },
+            "type": "object",
+            "title": "Tools"
+          }
+        },
+        "type": "object",
+        "required": ["path", "tools"],
+        "title": "FileDetails"
+      },
       "FileMapping": {
         "properties": {
           "file_path": {
@@ -13250,6 +13360,100 @@
         },
         "type": "object",
         "title": "ImageScanRequest"
+      },
+      "JobFile": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "path": {
+            "type": "string",
+            "title": "Path"
+          },
+          "state": {
+            "type": "string",
+            "enum": ["queued", "running", "done", "skipped", "failed"],
+            "title": "State"
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size"
+          },
+          "codec": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Codec"
+          },
+          "result_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Path"
+          },
+          "result_size": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Size"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "required": ["id", "path", "state", "size", "codec", "result_path", "result_size", "error"],
+        "title": "JobFile"
+      },
+      "JobFiles": {
+        "properties": {
+          "kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": ["video", "image", "audio"]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Kind"
+          },
+          "files": {
+            "items": {
+              "$ref": "#/components/schemas/JobFile"
+            },
+            "type": "array",
+            "title": "Files"
+          }
+        },
+        "type": "object",
+        "required": ["kind", "files"],
+        "title": "JobFiles"
       },
       "JobRead": {
         "properties": {
@@ -18181,6 +18385,26 @@
         "required": ["t", "jobs", "files", "bytes_saved"],
         "title": "TimeseriesPoint"
       },
+      "ToolAnswer": {
+        "properties": {
+          "data": {
+            "title": "Data"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          }
+        },
+        "type": "object",
+        "title": "ToolAnswer"
+      },
       "ToolStatus": {
         "properties": {
           "id": {
@@ -18895,6 +19119,10 @@
     {
       "name": "libraries",
       "description": "Video libraries: add, scan, remove, plus duplicate and cleanup helpers."
+    },
+    {
+      "name": "file-details",
+      "description": "Everything the media tools can read from one video, image or audio file."
     },
     {
       "name": "library-folders",

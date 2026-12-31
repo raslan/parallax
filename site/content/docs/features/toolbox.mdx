@@ -12,11 +12,13 @@ It is on **Videos → Toolbox** and **Audio → Toolbox**.
 ## Using it
 
 1. Open **Toolbox** and choose the folder you want to work in, the same way as on [Files](/docs/features/files). Use **View & Filter** to narrow the list.
-2. Click **Add fix** and choose what you want done. Each fix becomes a chip. Click a chip to change its settings, or the × to remove it.
-3. Select the files.
-4. Click **Fix** in the bar that appears at the bottom of the page once something is selected.
+2. In the options, click **Add fix** and choose what you want done. You can search the list. Each fix gets its own section with its settings, and an × to remove it. On a smaller screen, click **Options** first.
+3. Click **Select** and [pick the files](/docs/features/files#picking-files).
+4. Click **Fix**.
 
 You can stack as many fixes as you like. They are all applied in a single pass, so each file is only processed once.
+
+The page shows what your fixes would do before you start. With **Trim**, each file shows its length before and after. A file that is shorter than what you want to cut says so, and a **Skip** link leaves those out. With **Rotate**, the pictures turn.
 
 ## The fixes
 
@@ -65,10 +67,10 @@ Apart from that repackaging, a fixed file stays in the same format, with the sam
 
 Before a trimmed file replaces anything, Parallax checks that it came out the length you asked for. If it did not, the file is left as it was and the job says why. A fix also never writes over a different file that already has the new name.
 
-**Keep originals** is a switch on the page next to the fixes, and it is on by default. Each fixed file replaces the old one, and the old one is moved to an `_originals` folder next to it so you can go back. See [Originals](/docs/features/originals). Tags and chapters are kept, and so are the file's dates and permissions, so apps that watch the folder do not see a brand new file.
+**Keep originals** is a switch under the fixes, and it is on by default. Each fixed file replaces the old one, and the old one is moved to an `_originals` folder next to it so you can go back. See [Originals](/docs/features/originals). Tags and chapters are kept, and so are the file's dates and permissions, so apps that watch the folder do not see a brand new file.
 
 ## While it runs
 
-The job runs in the background, with a banner showing progress. You can cancel it, and it also appears on the [Jobs](/docs/getting-started/how-parallax-works#jobs) page. If you have given Docker a graphics card, video fixes that need re-encoding use it. See [Hardware acceleration](/docs/advanced/hardware-acceleration). If the graphics card fails partway through, the banner offers **Retry with CPU**, which re-runs only the files that failed, on the processor.
+The job runs in the background, and each file shows how far along it is, then the result with an **Undo**, the same way as in [Compress](/docs/features/compress#while-it-runs). You can stop it from the menu in the top bar or on the [Jobs](/docs/general-concepts/jobs) page. If you have given Docker a graphics card, video fixes that need re-encoding use it. See [Hardware acceleration](/docs/advanced/hardware-acceleration). If the graphics card fails partway through, the page offers **Retry with CPU**, which re-runs only the files that failed, on the processor.
 
 How many files a job handles at once is set by **Concurrent video transcodes (per GPU)** and **Concurrent audio transcodes** under **Settings → Transcoder**.

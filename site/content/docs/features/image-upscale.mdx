@@ -10,22 +10,22 @@ By default your original is not touched. The new picture is saved next to it wit
 ## Using it
 
 1. Open **Images → Upscale** and choose the folder you want to work in, the same way as on [Images](/docs/features/files). Use **View & Filter** to narrow the list.
-2. Select the pictures you want.
-3. Click the bar showing the current choice (it starts as **Fast · 4×**) to open the upscale settings, and choose a quality and a size.
+2. Click **Select** and [pick the pictures](/docs/features/files#picking-files) you want.
+3. Choose a quality and a size in the options. On a smaller screen, click **Options** first, which starts as **Fast · 4×**.
 4. Click **Upscale**.
 
-The bar at the bottom tells you how big the largest picture will become. Very large results (over 150 megapixels) are skipped, and Parallax lists any it skipped and why.
+While you pick, the page tells you how big the largest picture will become. Very large results (over 150 megapixels) are skipped, and Parallax lists any it skipped and why.
 
 ## HEIC, HEIF and AVIF pictures
 
-Upscale can read HEIC and HEIF (iPhone) and AVIF pictures, but it always saves the result as a **JPEG**. Parallax does not write HEIC or AVIF files. When you select any of these, the bar at the bottom says how many will be saved as JPEG, for example "2 of the selected images will be saved as JPEG (transparent areas turn white)", before you click **Upscale**.
+Upscale can read HEIC and HEIF (iPhone) and AVIF pictures, but it always saves the result as a **JPEG**. Parallax does not write HEIC or AVIF files. When you select any of these, the page says how many will be saved as JPEG, for example "2 of the selected images will be saved as JPEG (transparent areas turn white)", before you click **Upscale**.
 
 - With **Keep both**, `IMG_1.HEIC` gives you `IMG_1_4x.jpg` next to it, and the original is not touched.
 - With **Replace** or **Overwrite**, the new picture is `IMG_1.jpg`. If a different picture called `IMG_1.jpg` is already there, the new one is called `IMG_1_1.jpg` instead, so nothing is ever overwritten by accident. With **Overwrite**, the confirmation tells you how many of the pictures are HEIC, HEIF or AVIF, because those are deleted and a JPEG named after each one (as described above) appears in their place.
 - A picture with see-through parts (some AVIF files) is saved with a white background, because JPEG has no transparency.
 - A HEIC file that holds several pictures is skipped with a note, the same as an animated image.
 
-## Settings
+## Options
 
 <Shot id="features/image-upscale/options" />
 
@@ -42,18 +42,18 @@ Upscale can read HEIC and HEIF (iPhone) and AVIF pictures, but it always saves t
 
 ## Your originals
 
-The **Originals** choice in the upscale settings decides what happens to the original picture:
+The **Originals** choice in the options decides what happens to the original picture:
 
 - **Keep both** saves the new copy next to the original, which is not changed. This is the default.
-- **Replace** gives the new picture the original's place and moves the original to `_originals`, so you can [restore it](/docs/features/originals). Restoring puts the original back and removes the new picture. If a picture is a Live Photo, a prompt tells you its clip goes to `_originals` with it.
+- **Replace** gives the new picture the original's place and moves the original to `_originals`, so you can [restore it](/docs/features/originals). Restoring puts the original back and removes the new picture. If a picture is a Live Photo, a prompt tells you its clip goes to `_originals` with it. If Parallax could not check for Live Photos, it asks as well.
 - **Overwrite** gives the new picture the original's place and deletes the original. Parallax asks you to confirm first, and the confirmation says how many Live Photo clips are deleted along with their pictures.
 
 The new picture also takes over the original's dates and permissions in every mode. With **Replace** and **Overwrite** that means a photo manager that watches the folder does not see a brand new file. With **Keep both** the copy is still a new file with a new name, but it sorts next to the original by date.
 
 ## Speed and graphics cards
 
-If your machine has a separate graphics card that Docker can use, Parallax uses it automatically and upscaling is much faster. Without one it still works on the processor, only more slowly. **Use CPU only**, a switch at the bottom of the upscale settings, forces the processor. See [Hardware acceleration](/docs/advanced/hardware-acceleration) for how to give Docker a card.
+If your machine has a separate graphics card that Docker can use, Parallax uses it automatically and upscaling is much faster. Without one it still works on the processor, only more slowly. **Use CPU only**, a switch in the options, forces the processor. See [Hardware acceleration](/docs/advanced/hardware-acceleration) for how to give Docker a card.
 
-Only one upscale job runs at a time.
+Only one upscale job runs at a time. Each picture shows how far along it is.
 
 The models are by Philip Hofmann, released under the CC BY 4.0 licence, and are bundled with Parallax.

@@ -23,11 +23,13 @@ Next to the trail is a switch with three choices, which decides what the page sh
 - **Folder** lists only the files directly in the folder you opened. This is the default.
 - **Recurse** lists the folder and everything below it.
 
-Every other page that works on files, such as Compress and Duplicates, uses the same folder and switch, so what you pick here carries over to them.
+Every other page that works on files, such as Compress and Duplicates, uses the same folder and switch. The folder you are in, your filters, the name you typed and the sorting all come with you when you go from one page to another, and they are still there after you reload the page. They last until you close the browser tab. The files you picked stay behind.
+
+When a folder holds a lot of folders, only the first ones are shown, with a button for the rest, so your files are never far down the page.
 
 ## View & Filter
 
-The **View & Filter** button opens a panel (a side panel on a computer and a drawer on a phone). A number on the button says how many filters are on.
+The **View & Filter** button opens a panel (a side panel on a computer and a drawer on a phone). A number on the button says how many filters are on, and each one also shows as a chip above the files. Click a chip to change it, or its **×** to remove it.
 
 <Shot id="features/files/view-filter" />
 
@@ -58,9 +60,9 @@ The list view adds columns for the **Content date** and the **Date modified**.
 
 <Shot id="features/files/list" />
 
-Click a video to play it. If there are subtitle files next to it, a captions button appears and you can choose the language. You can zoom into the picture: pinch on a phone, or scroll the wheel with a mouse, then drag to look around. Pinch back out to return to normal size. The controls stay where they are.
+Click a video to play it. The **i** button in the player shows everything known about the file; see [Details about a file](#details-about-a-file). If there are subtitle files next to it, a captions button appears and you can choose the language. You can zoom into the picture: pinch on a phone, or scroll the wheel with a mouse, then drag to look around. Pinch back out to return to normal size. The controls stay where they are.
 
-Click a card to pick it, or drag a box around several. The bar at the bottom shows how many you picked and has **Select all** and **Delete**. Delete asks you to confirm, then moves the files into an `_originals` folder instead of erasing them, so you can restore them later from [Originals](/docs/features/originals). Each card's menu also has **Delete** for one file.
+To delete files, [pick them](#picking-files) and click **Delete**. It asks you to confirm, then moves the files into an `_originals` folder instead of erasing them, so you can restore them later from [Originals](/docs/features/originals). Each card's menu also has **Delete** for one file.
 
 </Tab>
 <Tab value="Images">
@@ -93,6 +95,25 @@ You can filter and sort by codec and bitrate, and filter by sample rate and by m
 
 </Tab>
 </Tabs>
+
+## Picking files
+
+The pages that do something to files, such as Files, Compress and Toolbox, all let you pick them the same way.
+
+Normally a click opens a file. Click **Select** and a click picks it instead. You can also tick the box on a card, drag a box around several files, or hold **Shift** and click to pick everything in between. On a phone, press and hold a file to start picking.
+
+While you are picking, a row above the files has:
+
+- **All**, **None** and **Invert**.
+- **Smart**, which picks for you. Describe the files you want with the same conditions as [Filters](/docs/general-concepts/filters). Some pages also have ready-made choices there.
+- On some pages a **Skip** link, for picked files the page would do nothing useful with, such as videos that are already in the format you chose.
+- How many files you picked and how big they are together.
+
+**Cancel** or the Escape key drops your picks. A file that a filter hides is dropped too, so nothing happens to a file you cannot see. A file that is waiting or being worked on in a job cannot be picked until the job is done with it.
+
+## Details about a file
+
+Every player and picture viewer has an **i** button. It opens a panel with a short summary, then everything stored in the file: its tracks, chapters, tags and more. You can search it, copy one value or all of them, and see the raw output.
 
 ## Playing things
 

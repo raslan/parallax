@@ -7,23 +7,23 @@ Duplicates finds files that are really the same thing, even when they look diffe
 
 It lives in **Videos → Duplicates**, **Images → Duplicates** and **Audio → Duplicates**. They share the same idea, with different ways of deciding what counts as "the same".
 
-Like the [Files](/docs/features/files) pages, each one takes its library, folder and **All / Folder / Recurse** switch from the trail above the results. Extract and the matching work on the folder and scope you have open, so you can look for duplicates in one folder, or across the whole library. **View & Filter** holds the same chips as the bar on the page, plus the usual filters.
+Like the [Files](/docs/features/files) pages, each one takes its library, folder and **All / Folder / Recurse** switch from the trail above the results. Extract and the matching work on the folder and scope you have open, so you can look for duplicates in one folder, or across the whole library. **View & Filter** narrows what is compared.
 
 <Tabs items={["Videos", "Images", "Audio"]}>
 <Tab value="Videos">
 
 <Shot id="features/duplicates/results" />
 
-You choose what counts as "the same". Each choice is a chip in a row, and **a pair of videos is only matched when every chip agrees**. Click a chip to adjust it, the × to remove it, or **Add criterion** to bring in another.
+You choose what counts as "the same". Each choice is a criterion in the panel beside the results, and **a pair of videos is only matched when every criterion agrees**. Click one to adjust it, the × to remove it, or **Add criterion** to bring in another. On a smaller screen, click **Options** to open the panel.
 
 The ones that look at details Parallax already knows are instant:
 
 - **Exact size** means the files are exactly the same size.
-- **Duration** means they run for the same time, give or take a few seconds. Click the chip to set how many.
+- **Duration** means they run for the same time, give or take a few seconds. Open it to set how many.
 - **Resolution** and **Orientation** need the picture size and shape (landscape, portrait or square) to match.
-- **Content date** or **Date modified** looks for videos whose date is within a window of days. In the **Add** menu it is called **Date**. Click the chip to choose which date to compare, **Content date** (when the video was made or uploaded) or **Date modified** (the file's own date), and how many days. The chip shows the one you chose.
+- **Content date** or **Date modified** looks for videos whose date is within a window of days. In the list it is called **Date**. Open it to choose which date to compare, **Content date** (when the video was made or uploaded) or **Date modified** (the file's own date), and how many days.
 - **Bitrate** allows a percentage difference in how much data each second of video holds.
-- **Filename** matches names that share most of their words, ignoring the file type, with a similarity you set by clicking the chip (starting at 60%). So `Holiday 2021 beach.mp4` and `Holiday 2021 beach copy.mkv` match.
+- **Filename** matches names that share most of their words, ignoring the file type, with a similarity you set (starting at 60%). So `Holiday 2021 beach.mp4` and `Holiday 2021 beach copy.mkv` match.
 
 Three more look inside the files, so they need a short preparation step first:
 
@@ -38,7 +38,7 @@ You start with Exact size, Duration and Visual switched on. Because all of them 
 
 <Shot id="features/duplicates/images" />
 
-Images are matched by how they look, so a picture saved at a different size or with different compression still counts. As with video, each choice is a chip and a pair is only matched when every chip agrees. You start with **Visual** alone, which has a **Min similarity** setting: a higher number only matches pictures that are almost identical, and a lower number catches looser look-alikes. You can add **Exact size**, **Resolution**, **Content date**, **Orientation** and **Filename** to narrow it down.
+Images are matched by how they look, so a picture saved at a different size or with different compression still counts. As with video, a pair is only matched when every criterion agrees. You start with **Visual** alone, which has a **Min similarity** setting: a higher number only matches pictures that are almost identical, and a lower number catches looser look-alikes. You can add **Exact size**, **Resolution**, **Content date**, **Orientation** and **Filename** to narrow it down.
 
 Click **Extract**. If some images in the folder you have open have not been prepared for comparison yet, a short background job does that first, and then the groups appear.
 
@@ -47,7 +47,7 @@ Click **Extract**. If some images in the folder you have open have not been prep
 
 <Shot id="features/duplicates/audio" />
 
-Audio has four chips: **Exact size**, **Duration**, **Content date** (or **Date modified**, whichever you choose in the chip, with a window in seconds) and **Shared audio**. As with video, every chip you switch on has to match. You start with Duration (within 2 seconds) and Shared audio, which compares how the music actually sounds, so a song saved at two different bitrates is found. Take **Duration** off to also find a shorter edit of a track, or a longer version of it.
+Audio has four criteria: **Exact size**, **Duration**, **Content date** (or **Date modified**, whichever you choose, with a window in seconds) and **Shared audio**. As with video, every one you add has to match. You start with Duration (within 2 seconds) and Shared audio, which compares how the music actually sounds, so a song saved at two different bitrates is found. Take **Duration** off to also find a shorter edit of a track, or a longer version of it.
 
 Click **Find duplicates** to compare the sound, and the groups appear when it finishes. Shared audio has the same three settings as on video, described in [Shared audio](#shared-audio) below.
 
@@ -60,15 +60,15 @@ The criteria that look inside the files need information that Parallax collects 
 
 It is as lazy as it can be. It uses the instant checks first to rule out files that cannot possibly match and only does the slow work on the ones left. It also skips anything it has already done, so running it again later only handles new files or new settings.
 
-Shared audio is the one exception to skipping finished work. It listens to the whole soundtrack of each file once and remembers it, so that slow part only happens the first time for a file that has not changed. A file with no usable audio is tried again on every run. The comparing is not remembered: which files get compared depends on your other chips, and the two sliders change what counts, so it is done again each time you press the button, and its results replace everything the last run measured. Only files that pass your other chips are listened to, and each one is only compared with files in its own group. For example, with Duration on, a 3 minute song is never compared with a 40 minute one. If you cancel a run it stops within a few seconds and leaves what the last finished run measured as it was.
+Shared audio is the one exception to skipping finished work. It listens to the whole soundtrack of each file once and remembers it, so that slow part only happens the first time for a file that has not changed. A file with no usable audio is tried again on every run. The comparing is not remembered: which files get compared depends on your other criteria, and the two sliders change what counts, so it is done again each time you press the button, and its results replace everything the last run measured. Only files that pass your other criteria are listened to, and each one is only compared with files in its own group. For example, with Duration on, a 3 minute song is never compared with a 40 minute one. If you cancel a run it stops within a few seconds and leaves what the last finished run measured as it was.
 
-**Turning those chips off makes Shared audio much slower.** Without Exact size, Duration or another chip that splits the library into groups, every file is compared with every other file, and the number of comparisons grows with the square of the library. For two hour films, we measured about 20 milliseconds per comparison and about 1.4 MB of memory per film. A library of 1,000 films would be roughly half a million comparisons, around three hours of comparing and over a gigabyte of memory, on top of listening to each film once (about 20 seconds each on a fast disk, longer on a slow or network drive). Songs are far quicker, at about a fifth of a millisecond per comparison. When you can, keep a chip that splits the library into smaller groups, such as Filename or Content date. The job's log (click the job on the [Jobs](/docs/general-concepts/jobs) page) says at the start how many files and comparisons it has to do, and warns when there are more than 50,000.
+**Removing the others makes Shared audio much slower.** Without Exact size, Duration or another criterion that splits the library into groups, every file is compared with every other file, and the number of comparisons grows with the square of the library. For two hour films, we measured about 20 milliseconds per comparison and about 1.4 MB of memory per film. A library of 1,000 films would be roughly half a million comparisons, around three hours of comparing and over a gigabyte of memory, on top of listening to each film once (about 20 seconds each on a fast disk, longer on a slow or network drive). Songs are far quicker, at about a fifth of a millisecond per comparison. When you can, keep one that splits the library into smaller groups, such as Filename or Content date. The job's log (click the job on the [Jobs](/docs/general-concepts/jobs) page) says at the start how many files and comparisons it has to do, and warns when there are more than 50,000.
 
-Once it has finished, changing chips updates the results straight away with no waiting. If files change, or you add a chip that needs more preparation than you have done, a yellow banner tells you the results may be incomplete and offers to run it again. The banner is on all three pages. The same banner appears when **Sounds alike** or **Shared for at least** no longer match the settings the last run used, whichever way you moved them. Parallax remembers those settings with the run, so the banner still shows after you reload the page, as long as there are groups on screen. Each page remembers your chips and sliders between visits.
+Once it has finished, changing the criteria updates the results straight away with no waiting. If files change, or you add one that needs more preparation than you have done, a yellow banner tells you the results may be incomplete and offers to run it again. The banner is on all three pages. The same banner appears when **Sounds alike** or **Shared for at least** no longer match the settings the last run used, whichever way you moved them. Parallax remembers those settings with the run, so the banner still shows after you reload the page, as long as there are groups on screen. Each page remembers your criteria and sliders between visits.
 
 ## Shared audio
 
-Shared audio finds files that contain the same sound even when they are different lengths. It is what finds a short clip cut out of a long video, or a track and its shorter edit. Click the chip to see its three settings:
+Shared audio finds files that contain the same sound even when they are different lengths. It is what finds a short clip cut out of a long video, or a track and its shorter edit. Open it to see its three settings:
 
 - **Sounds alike** (starts at 75%, and goes from 65% to 95%) is how closely a stretch of audio has to match to count as the same. Raise it for strict matches. Lower it a little for copies with worse sound, such as a recording of a recording. Below about 65%, unrelated music started to match in our tests, so the slider stops there. Near the bottom of its range, expect more false matches with music that is quiet or repetitive.
 - **Shared for at least** (starts at 10 seconds) is how long matching audio has to run without a break to count. Raise it to ignore short snippets that only sound similar, like a bit of the same background music. A clip shorter than this setting has to match all the way through, so short clips are not left out.
@@ -113,14 +113,16 @@ For video it looks at, in this order:
 
 Audio goes complete copy first, then lossless over lossy, then quality for its size, then sample rate and number of channels. Images go bigger picture first, then lossless over lossy, then quality for its size. Photo details such as the date, camera and location do not count, so a copy that lost them can still be the one kept.
 
-When copies are identical in every way Parallax can see, it keeps the first one it found.
+When copies are equally good, the one you starred in [Observatory](/docs/observatory/favorites) is kept. A favorite that is the worse copy does not win: the better one is kept, and you are warned before the favorite goes. If nothing tells copies apart, Parallax keeps the first one it found.
+
+Copies are only ticked for you when at least one criterion compares the file itself or its name: **Exact size**, **Byte hash**, **Visual**, **Shared audio** or **Filename**. With only the others, such as **Duration**, unrelated files can end up in one group, so nothing is ticked and you choose yourself.
 
 With Shared audio, the longer file is usually the one to keep and the shorter one is ticked, because the longer one is the complete copy. Look before you delete. A short clip that is part of a long video is not always something you want gone, and an extended edition is not a copy of the theatrical cut.
 
-You can change the ticks however you like. If you tick or untick a copy and then change a chip or the files change, your choices stay as you left them while you are on the page. Only the copies you did not touch follow the new suggestions. Picking another library or folder starts fresh.
+You can change the ticks however you like. If you tick or untick a copy and then change a criterion or the files change, your choices stay as you left them while you are on the page. Only the copies you did not touch follow the new suggestions. Picking another library or folder starts fresh. **None** unticks everything, and **Suggested** brings the suggestion back.
 
-The bar above the groups shows how many files are selected and how much space you would get back.
+The row above the groups shows how many groups there are, how many files are selected and how much space you would get back. While Parallax works out the groups again, **Delete** waits. A file that a job is working on cannot be ticked.
 
 A copy you starred in Observatory is marked with a star, and the confirmation warns you if one is about to be deleted.
 
-**Delete selected** asks you to confirm and then moves those files into an `_originals` folder next to where each one was, and removes them from the library. They are not gone for good until you delete them from the [Originals](/docs/features/originals) page, so you can still change your mind. This works the same for video, images and audio.
+**Delete** asks you to confirm and then moves those files into an `_originals` folder next to where each one was, and removes them from the library. They are not gone for good until you delete them from the [Originals](/docs/features/originals) page, so you can still change your mind. This works the same for video, images and audio.

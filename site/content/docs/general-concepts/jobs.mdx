@@ -12,15 +12,19 @@ Anything that takes a while in Parallax runs as a job in the background, so the 
 There are two places.
 
 - The **Jobs** page, from the pulse icon in the top bar or the command palette, lists everything. Running and waiting jobs are at the top and finished ones are in **History**.
-- The pulse icon in the top bar opens a small menu with the same list, so you can check on things without leaving the page you are on. A badge on it counts active jobs.
+- The pulse icon in the top bar opens a small menu with the same list, so you can check on things without leaving the page you are on. While something runs, the words next to it say what, such as "Compressing 3 of 12".
 
-Parallax also pops up a message when a job finishes, and the number of active jobs appears in the browser tab's title so you can see it from another tab.
+The pages that started a job also show its progress on the files themselves.
+
+Parallax pops up a message when a job finishes, which also says if some of its files failed, and the number of active jobs appears in the browser tab's title so you can see it from another tab.
 
 ## What you can do with a job
 
 Each job shows its type, how far along it is, the file it is working on and how long ago it was started. A finished job also says how long it took, not counting time spent waiting its turn. Click a job to open its **log**, which is the best place to look when something goes wrong. A job that failed opens its log by itself.
 
 You can **cancel** a job that is running or waiting. A job that is waiting for its turn is simply removed from the queue. **Clear history** removes finished jobs from the list.
+
+A file can only be in one job at a time. While it is waiting or being worked on, you cannot add it to another job or delete it.
 
 ## How many run at once
 

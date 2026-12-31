@@ -56,89 +56,93 @@ export default [
     id: "features/duplicates/results",
     kind: "still",
     route: "/duplicates",
-    alt: "The Duplicates page: a row of criteria chips, a count of duplicate groups found, and the first group with its copies side by side.",
+    alt: "The Duplicates page: how many groups were found, a group with its copies side by side and the one to keep marked, and beside it the panel with the criteria that have to match.",
     waitFor: [/Duplicates/],
     setup: async (page) => {
       await page.getByRole("button", { name: /^extract$/i }).click();
       await page
-        .getByText(/duplicate groups? found/)
+        .getByText(/\d groups?/)
         .first()
         .waitFor({ timeout: 120000 });
+      await page.getByRole("button", { name: /^extract$/i }).waitFor({ timeout: 120000 });
     },
-    crop: { rect: { x: 240, y: 80, width: 1184, height: 700 } },
+    crop: { rect: { x: 240, y: 72, width: 1184, height: 600 } },
   },
   {
     id: "features/compress/select",
     kind: "still",
     route: "/compress",
-    alt: "The Compress page with the output settings bar, a quick-select card for files that are not HEVC, and the file grid with the estimated saving on each card.",
-    waitFor: [/Select all that are/i, /Big Buck Bunny/],
+    alt: "The Compress page with several videos picked: the row with All, None, Invert, Smart and Skip, the estimated saving on each card, and the encoding options beside the files.",
+    waitFor: [/Big Buck Bunny/],
     setup: async (page) => {
+      await page.getByRole("button", { name: "Select", exact: true }).click();
       await page
-        .getByText(/not HEVC/)
-        .first()
+        .getByRole("group", { name: "Selection", exact: true })
+        .getByRole("button", { name: "All", exact: true })
         .click();
-      await page
-        .getByText(/12 selected|selected/i)
-        .first()
-        .waitFor({ timeout: 10000 })
-        .catch(() => {});
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(600);
     },
-    crop: { rect: { x: 240, y: 80, width: 1184, height: 520 } },
+    crop: { rect: { x: 240, y: 72, width: 1184, height: 700 } },
+    budgetKB: 220,
   },
   {
     id: "features/compress/settings",
     kind: "still",
     route: "/compress",
-    alt: "The encoding settings drawer: video format, encoding speed, quality slider, maximum resolution, audio handling, and the estimated size and saving.",
-    viewport: { width: 1440, height: 1260 }, // tall enough for the whole drawer, Audio block and estimates included
-    waitFor: [/Encoding settings/],
+    alt: "The encoding options: video format, encoding speed, quality slider, maximum resolution, audio handling, and the estimated size and saving.",
+    viewport: { width: 1440, height: 1300 }, // tall enough for every option and the estimates
+    waitFor: [/Encoding options/],
     setup: async (page) => {
-      await page.getByText("Encoding settings").first().click();
-      await page.getByText("Max resolution").first().waitFor();
+      const panel = page.getByRole("complementary", { name: "Encoding options" });
+      for (const name of [/^Encoding speed/, /^Max resolution/, /^Audio/])
+        await panel.getByRole("button", { name }).click();
+      await page.waitForTimeout(600);
     },
-    crop: {
-      selectors: ["[role=dialog], [data-state=open][class*=fixed]"],
-      pad: 0,
-    },
+    crop: { selectors: ["aside[aria-label='Encoding options']"], pad: 0 },
   },
   {
     id: "features/toolbox/fixes",
     kind: "still",
     route: "/toolbox",
-    alt: "The Toolbox page with two fixes added, Trim and Normalize volume, shown as chips above the file grid.",
+    alt: "The Toolbox page with two fixes added, Trim and Rotate: each video shows its length before and after, and its picture turned.",
     waitFor: [/Add fix/, /Big Buck Bunny/],
     setup: async (page) => {
-      await page.getByRole("button", { name: /add fix/i }).click();
-      await page.getByRole("menuitem", { name: "Trim" }).click();
-      await page.keyboard.press("Escape"); // close the menu if picking left it open
-      await page.waitForTimeout(300);
-      await page.getByRole("button", { name: /add fix/i }).click();
-      await page.getByRole("menuitem", { name: "Normalize volume" }).click();
-      await page.keyboard.press("Escape");
+      for (const name of ["Trim", "Rotate"]) {
+        await page.getByRole("button", { name: "Add fix" }).click();
+        await page
+          .getByRole("button", { name: new RegExp(`^${name}`) })
+          .last()
+          .click();
+        await page.waitForTimeout(300);
+      }
+      await page.locator("input[type=number]").nth(1).fill("5");
       await page.evaluate(() => document.activeElement?.blur());
       await page.mouse.move(5, 5);
+      await page.waitForTimeout(600);
     },
-    crop: { rect: { x: 240, y: 80, width: 1184, height: 520 } },
+    crop: { rect: { x: 240, y: 72, width: 1184, height: 560 } },
   },
   {
     id: "features/splice/merge",
     kind: "still",
     route: "/splice",
-    alt: "The merge drawer listing three videos in order, a notice that they can be joined without re-encoding, an output name and a one-chapter-per-file switch.",
+    alt: "Splice's Arrange step: the trail of steps, three videos in order with arrows to move them, and a notice that they can be joined without re-encoding.",
     waitFor: [/Join videos into one new file/i, /Tears of Steel/],
     setup: async (page) => {
       await page.getByPlaceholder("Filter by name…").fill("Part");
       const cards = page.locator("main img");
       await cards.nth(2).waitFor();
       for (const i of [0, 1, 2]) await cards.nth(i).click();
-      await page.getByRole("button", { name: /^merge$/i }).click();
+      await page.getByRole("button", { name: "Next: Arrange" }).click();
       await page
         .getByText(/Stream copy/)
         .first()
         .waitFor({ timeout: 15000 });
+      await page.mouse.move(5, 5);
+      await page.waitForTimeout(600);
     },
-    crop: { rect: { x: 960, y: 0, width: 480, height: 500 } },
+    crop: { rect: { x: 240, y: 72, width: 1184, height: 620 } },
   },
   {
     id: "features/originals/list",

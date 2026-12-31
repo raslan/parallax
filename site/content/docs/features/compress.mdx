@@ -12,15 +12,15 @@ It is on **Videos → Compress** and **Audio → Compress**.
 ## The short version
 
 1. Open **Compress** and choose the folder you want to work in, the same way as on [Files](/docs/features/files). Use **View & Filter** to narrow the list.
-2. Choose how you want the files to come out in **Encoding settings**.
-3. Select the files to compress.
-4. Click **Compress** in the bar that appears at the bottom of the page once something is selected.
+2. Choose how you want the files to come out under **Options**.
+3. Click **Select** and pick the files to compress.
+4. Click **Compress**. The button says how many files it will work on.
 
 The page shows a live estimate of how much space you will save before you start, so you can try different settings first without changing anything.
 
-## Encoding settings
+## Encoding options
 
-Click the bar that says **Encoding settings** to open the settings drawer. The page stays usable while it is open, and the estimates update as you change things.
+On a wide screen the options are already open beside your files. Otherwise click **Options**, which also shows the main choices at a glance. Each option folds away and shows what it is set to. The page stays usable while they are open, and the estimates update as you change things. Use the arrows at the top to make the panel wider.
 
 <Tabs items={["Videos", "Audio"]}>
 <Tab value="Videos">
@@ -95,9 +95,11 @@ The same quality number does not give the same size on every kind of graphics ca
 
 ## Choosing files
 
-Select files by ticking them, dragging a box around them, or using **All** and **None**. There is also a search box.
+Click **Select** and pick files the same way as on every other page. See [Picking files](/docs/features/files#picking-files).
 
-Cards labelled **Select all that are** pick a group for you and show how many files it covers and what the saving would be. A card only shows up when there are files for it to select.
+If some of the videos you picked are already in the format you chose, a **Skip** link appears, for example **Skip 4 HEVC**. Compressing those again costs quality and may save little, so one click leaves them out. On the audio page it is for files that are already at or below your bitrate.
+
+**Smart** has ready-made choices that pick a group for you. They show how many files each one covers and what the saving would be, and one only shows up when there are files for it to select.
 
 For video:
 
@@ -107,7 +109,7 @@ For video:
 
 For audio:
 
-- **not Opus** (or whichever format you chose) selects files that are not already in that format. It goes by the sound inside the file, not the file name, so Opus in an `.m4a` file counts as Opus. Files already at or below your target bitrate are selected too, but Compress skips them and leaves them as they are.
+- **not Opus** (or whichever format you chose) selects files that are not already in that format. It goes by the sound inside the file, not the file name, so Opus in an `.m4a` file counts as Opus. Files already at or below your target bitrate are selected too, but Compress leaves them as they are.
 - **above 128k** (or whichever bitrate you chose) selects only the files that are above your target.
 - **over 50 MB** selects the big files.
 
@@ -115,7 +117,7 @@ Every video card also shows the saving it would get.
 
 ## Keeping your originals
 
-**Keep originals** is a switch in the settings panel, and it is on by default. When it is on, the old version of each file is moved to an `_originals` folder next to it and the new, smaller one takes its place. You can look through, restore or delete them on the [Originals](/docs/features/originals) page.
+**Keep originals** is a switch in the options, and it is on by default. When it is on, the old version of each file is moved to an `_originals` folder next to it and the new, smaller one takes its place. You can look through, restore or delete them on the [Originals](/docs/features/originals) page.
 
 If you switch it off, the original is replaced and you cannot get it back. Leave it on until you are sure you like the result.
 
@@ -127,8 +129,12 @@ The new file keeps the old one's dates and permissions, so a media server or pho
 
 ## While it runs
 
-Compressing happens in the background. A banner on the page shows which file Parallax is working on and how far along it is, and you can cancel at any time. It also appears on the [Jobs](/docs/getting-started/how-parallax-works#jobs) page. The space you save is added to your totals on the Home page.
+Compressing happens in the background, and you see it on the files themselves. A file that is waiting is dark and says **Queued**. The one being worked on clears from left to right with a percentage, and in a list its row fills up. When a file is done it shows how much smaller it got.
 
-If you have given Docker a graphics card, Parallax uses it to compress video faster. See [Hardware acceleration](/docs/advanced/hardware-acceleration) if you want to set that up. If the graphics card fails partway through, the banner offers **Retry with CPU**, which re-runs only the files that failed, on the processor.
+If **Keep originals** was on, a finished file also has **Undo**, which puts the original back. It is there until you reload the page. After that, use [Originals](/docs/features/originals).
+
+You can queue another batch while one is running: the button then says, for example, **Add 3 to queue**. The top bar shows what is running on every page, and its menu lets you stop it. It also appears on the [Jobs](/docs/general-concepts/jobs) page. The space you save is added to your totals on the Home page.
+
+If you have given Docker a graphics card, Parallax uses it to compress video faster. See [Hardware acceleration](/docs/advanced/hardware-acceleration) if you want to set that up. If the graphics card fails partway through, the page offers **Retry with CPU**, which re-runs only the files that failed, on the processor.
 
 To compress several files at the same time, change **Concurrent video transcodes (per GPU)** under **Settings → Transcoder**. Music has its own **Concurrent audio transcodes** setting on the same tab, because it always runs on the processor. These control how many files one job handles at once. **Concurrent jobs** in **Settings → General** is a different setting, for how many whole jobs run side by side.

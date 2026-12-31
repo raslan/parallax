@@ -9,55 +9,59 @@ Splice joins videos together. It is useful when a film came in several parts, or
 
 ## Merging videos
 
+Splice takes you through three steps: **Pick**, **Arrange** and **Options**. The trail at the top shows where you are and what you chose so far, and you can click it to go back.
+
 1. Open **Videos → Splice** and choose a folder, the same way as on [Files](/docs/features/files). Everything you merge has to come from the same library.
-2. Select two or more videos. To narrow the list down, use **View & Filter** above it: it works just like the filters in [Tidying a library](/docs/features/cleanup#building-a-filter) (length, frame rate, dates, size, resolution, orientation and name). Searching for a common part of the name, like "Part", is a quick way to find them. A video that a filter hides is unticked, so only what you can see is merged.
-3. Click **Merge** in the bar that appears at the bottom of the page. A drawer opens on the right.
-4. Drag the videos into the order you want them to play. The **Name**, **Duration**, **Content date**, **Added to library** and **Date modified** buttons sort the list for you, and **Reverse** flips it.
-5. Check the output folder and name, then click the merge button at the bottom.
+2. Select two or more videos. To narrow the list down, use **View & Filter** above it: it works just like the filters in [Tidying a library](/docs/features/cleanup#building-a-filter) (length, frame rate, dates, size, resolution, orientation and name). Searching for a common part of the name, like "Part", is a quick way to find them. The number on each one is its place in the merge. A video that you hide by changing a filter or opening another folder is unticked. To pick from several folders, switch to **Recurse** or **All**.
+3. Click **Next: Arrange**, and put the videos in the order you want them to play. Drag them or use the arrows. **Sort by** orders them by name, duration or date for you, and **Reverse** flips the list.
+4. Click **Next: Options**, and check the output folder and name.
+5. Click **Merge**.
+
+You can leave the page halfway and come back later. The merge you were arranging is still there until you close the browser tab.
 
 ## Choosing the sound
 
-A video with more than one audio track has an **Audio** menu on its row in the drawer. It starts on the track the file plays by default, marked with a star, so there is nothing to do if that is the one you want. A track with no language is shown as "English (untagged)". If you merge episodes often, you can set the default language on all of them first with [Audio Controls](/docs/tools/audio-controls).
+A video with more than one audio track has an **Audio** menu on its row in the **Arrange** step. It starts on the track the file plays by default, marked with a star, so there is nothing to do if that is the one you want. A track with no language is shown as "English (untagged)". If you merge episodes often, you can set the default language on all of them first with [Audio Controls](/docs/tools/audio-controls).
 
 ## Where the new video goes
 
-**Output folder** in the drawer shows where the new video will be saved. It starts as the closest folder that holds all the videos you picked, so videos from one folder stay in that folder.
+**Output folder** in the **Options** step shows where the new video will be saved. It starts as the closest folder that holds all the videos you picked, so videos from one folder stay in that folder.
 
 Click **Change** to choose another folder. It has to be inside the same library, so the new video still shows up in Parallax. The folder has to exist already.
 
 ## Two ways of joining
 
-Parallax looks at your videos and tells you which way it will join them.
+Parallax looks at your videos and tells you in the **Arrange** step which way it will join them.
 
-**Stream copy** is used when all the videos match each other (same format, size, frame rate and the sound you picked). The picture and sound are joined as they are. It is very fast and loses no quality at all. The drawer shows the total length and the size it will come to.
+**Stream copy** is used when all the videos match each other (same format, size, frame rate and the sound you picked). The picture and sound are joined as they are. It is very fast and loses no quality at all. The page shows the total length and the size it will come to.
 
-**Re-encode needed** appears when the videos differ, for example one is 1080p and another is 720p. Parallax then has to make a new video from all of them, and the drawer shows a few extra choices:
+**Re-encode needed** appears when the videos differ, for example one is 1080p and another is 720p. Parallax then has to make a new video from all of them, and you get a few extra choices:
 
 - **Codec**, **Quality** and **Speed** work like they do in [Compress](/docs/features/compress).
-- One video is marked with a star. The result takes that video's size and frame rate, and the others are scaled to fit with black bars where needed. Click a different video's star to change it.
+- In the **Arrange** step, one video is marked with a star. The result takes that video's size and frame rate, and the others are scaled to fit with black bars where needed. Click a different video's star to change it.
 - A video with no sound gets silence added so everything lines up.
 - **Encode on CPU** turns off the graphics card. It is there in case your graphics card has trouble with the job.
 
 ## Other options
 
-**Output name** is the name of the new file. The ending (like `.mp4`) is chosen for you. If a file with that name already exists in the folder, the drawer tells you and waits for you to pick another.
+**Output name** is the name of the new file. The ending (like `.mp4`) is chosen for you. If a file with that name already exists in the folder, the page tells you and waits for you to pick another.
 
 **One chapter per file** puts a chapter marker where each original video starts, so you can jump between them in a player that supports chapters. It is switched on by default.
 
 The merged video is a brand new file. It does not take over the title, artist, description or other tags of any of the videos you merged, and it gets today's date. If you want a title on it, add one afterwards in [Organize](/docs/tools/organize#changing-the-tags-inside-files).
 
-**Keep subtitles** joins the subtitles inside your videos into the new one, with their times moved to match. It is off by default. They come through as plain text, so special fonts and positioning are lost, and picture based subtitles are left out. The drawer warns you before you merge when this applies. Subtitle files sitting beside your videos are not joined.
+**Keep subtitles** joins the subtitles inside your videos into the new one, with their times moved to match. It is off by default. They come through as plain text, so special fonts and positioning are lost, and picture based subtitles are left out. The page warns you before you merge when this applies. Subtitle files sitting beside your videos are not joined.
 
 The merged video does keep the cover picture of the first video in your list, if its file type can hold one. It has one picture and one sound track, so other audio languages and fonts are not carried over. They are still in your originals.
 
-If the folder is short on space, the drawer warns you before you start.
+If the folder is short on space, the page warns you before you start.
 
 ## Your originals are safe
 
 Splice always keeps your originals. They are only moved into the `_originals` folder after the new video has been made and checked, and a merge that fails or is cancelled leaves everything exactly as it was. You can find the originals on the [Originals](/docs/features/originals) page.
 
-If a graphics card fails during a merge, Parallax says so, and the banner offers **Retry with CPU** so you do not have to start over.
+If a graphics card fails during a merge, Parallax says so and offers **Retry with CPU** so you do not have to start over.
 
 ## Coming later
 
-A second tab, **Snip**, is planned. It will cut parts out of a video as separate clips.
+A second tool, **Snip**, is planned. It will cut parts out of a video as separate clips.
