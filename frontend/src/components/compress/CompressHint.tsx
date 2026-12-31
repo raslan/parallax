@@ -22,7 +22,7 @@ export function CompressHint({
       <button
         type="button"
         onClick={() => onLeaveOut(new Set(already.map((f) => f.id)))}
-        className="touch-target font-medium text-primary underline-offset-2 hover:underline focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
+        className="touch-target font-medium text-primary underline decoration-primary/40 underline-offset-4 hover:decoration-current focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
       >
         Leave {one ? "it" : "them"} out
       </button>

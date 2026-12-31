@@ -45,6 +45,7 @@ function Page({
         onStart={mode.start}
         onStop={mode.stop}
         onAll={() => mode.pick(selection.orderedIds)}
+        onNone={selection.selectNone}
         onInvert={() => mode.pick(selection.orderedIds.filter((id) => !selection.selected.has(id)))}
         allDisabled={selection.selected.size === files.length}
         options={{
@@ -142,7 +143,7 @@ describe("ActionRow", () => {
     expect(screen.getByTestId("ran").textContent).toBe("3");
   });
 
-  it("All and Invert change the picks and stay in the mode", () => {
+  it("All, Invert and None change the picks and stay in the mode", () => {
     render(<Page />);
     gone("All");
     fireEvent.click(button("Select"));
@@ -153,8 +154,9 @@ describe("ActionRow", () => {
     fireEvent.click(button("Invert"));
     expect(button("Select f1.mp4").getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByRole("status").textContent).toContain("1 selected");
-    fireEvent.click(button("Select f1.mp4"));
+    fireEvent.click(button("None"));
     expect(screen.getByRole("status").textContent).toContain("0 selected");
+    expect(button("None").hasAttribute("disabled")).toBe(true);
     expect(button("Cancel")).toBeTruthy();
   });
 
@@ -219,6 +221,6 @@ describe("ActionRow", () => {
     expect(button(/^Options\s*HEVC$/)).toBeTruthy();
     expect(button("Run")).toBeTruthy();
     fireEvent.click(button("Select"));
-    for (const name of ["All", "Invert", "Cancel"]) expect(button(name)).toBeTruthy();
+    for (const name of ["All", "None", "Invert", "Cancel"]) expect(button(name)).toBeTruthy();
   });
 });

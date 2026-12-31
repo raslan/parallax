@@ -22,6 +22,7 @@ type Props = {
   onStart: () => void;
   onStop: () => void;
   onAll: () => void;
+  onNone: () => void;
   onInvert?: () => void;
   allDisabled?: boolean;
   onSmart?: () => void;
@@ -40,11 +41,13 @@ type Props = {
 /** The ways of picking files. */
 function Picks({
   onAll,
+  onNone,
   onInvert,
   onSmart,
   allDisabled = false,
+  count,
   extra,
-}: Pick<Props, "onAll" | "onInvert" | "onSmart" | "allDisabled" | "extra">) {
+}: Pick<Props, "onAll" | "onNone" | "onInvert" | "onSmart" | "allDisabled" | "count" | "extra">) {
   const pick = (label: string, onClick: () => void, disabled = false) => (
     <Button
       type="button"
@@ -52,7 +55,10 @@ function Picks({
       size="sm"
       onClick={onClick}
       disabled={disabled}
-      className={cn(TOUCH, "px-2 text-muted-foreground")}
+      className={cn(
+        TOUCH,
+        "px-2 underline decoration-foreground/40 underline-offset-4 hover:decoration-current disabled:no-underline",
+      )}
     >
       {label}
     </Button>
@@ -60,6 +66,7 @@ function Picks({
   return (
     <>
       {pick("All", onAll, allDisabled)}
+      {pick("None", onNone, count === 0)}
       {onInvert && pick("Invert", onInvert)}
       {extra}
       {onSmart && pick("Smart select", onSmart)}
