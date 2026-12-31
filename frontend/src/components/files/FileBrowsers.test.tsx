@@ -124,6 +124,28 @@ it("a merged video says so, not how it compares with one of its parts", async ()
   expect(screen.getByText("Done")).toBeTruthy();
 });
 
+it.each(["grid", "list"] as const)(
+  "turns the pictures in a %s, except a finished file's",
+  async (viewMode) => {
+    const view = render(
+      <VideoFileBrowser
+        {...common}
+        items={videos as unknown as VideoFile[]}
+        viewMode={viewMode}
+        cardSize={200}
+        turn={90}
+        onToggle={() => {}}
+        onPlay={() => {}}
+      />,
+    );
+    await job("video", "toolbox_fix", { state: "done", result_size: 1000 }, "completed");
+    const turned = [...view.container.querySelectorAll("img")].map((i) =>
+      i.classList.contains("rotate-90"),
+    );
+    expect(turned).toEqual([false, true]);
+  },
+);
+
 it("a waiting audio file says so and cannot be picked", async () => {
   const onToggle = vi.fn();
   render(

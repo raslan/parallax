@@ -89,7 +89,7 @@ export function FileList<T extends ListFile>({
   /** The page's sort: makes the list's own headers clickable. */
   sort?: ListSort;
   contentDate: (file: T) => number | null;
-  thumbnail?: (file: T) => ReactNode;
+  thumbnail?: (file: T, job: FileJob | undefined) => ReactNode;
   /**
    * A page's own extras. `listHeader` alone swaps the list to the row's plain codec, duration
    * and size cells with `trailing` after them; with `cells` too, the rows keep the name and path
@@ -216,7 +216,7 @@ export function FileList<T extends ListFile>({
                   beside={trailing ? undefined : state}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onOpen(f)}
-                  thumbnail={thumbnail?.(f)}
+                  thumbnail={thumbnail?.(f, job)}
                   name={plain ? undefined : <FileRowName filename={f.filename} path={f.path} />}
                   columns={plain ? undefined : cells ? cells(f) : ownCells(f)}
                   trailing={

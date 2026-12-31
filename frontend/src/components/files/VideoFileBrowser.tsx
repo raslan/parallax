@@ -13,11 +13,25 @@ import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { formatBitrate, formatDuration } from "@/lib/format";
 import { isBusy } from "@/lib/jobFilesStore";
+import { cn } from "@/lib/utils";
 import type { FileJob } from "@/types/jobFile";
 import type { VideoFile } from "@/types/file";
 
 // Real height of the shared card footer, as Organize's browser uses it.
 const CARD_CHROME = 48;
+
+type Turn = 90 | 180 | 270;
+// A picture on its side is scaled to fit its frame: 4:3 on a card, 56 by 32 in a row.
+const TURNS: Record<Turn, string> = {
+  90: "rotate-90 scale-75",
+  180: "rotate-180",
+  270: "-rotate-90 scale-75",
+};
+const ROW_TURNS: Record<Turn, string> = {
+  90: "rotate-90 scale-57",
+  180: "rotate-180",
+  270: "-rotate-90 scale-57",
+};
 
 const COLUMNS: FileColumn<VideoFile>[] = [
   {
@@ -80,6 +94,7 @@ export function VideoFileBrowser({
   selecting,
   jobs,
   place,
+  turn,
 }: {
   sort?: ListSort;
   /** The page's select mode, on or off; left out where a click always selects. */
@@ -88,6 +103,8 @@ export function VideoFileBrowser({
   jobs?: { onUndo: (job: FileJob) => Promise<void> };
   /** The file's number among the picked ones, shown in its tick where their order matters. */
   place?: (file: VideoFile) => number | undefined;
+  /** Turns the pictures by this many degrees, to show what a rotation would do to the files. */
+  turn?: Turn;
   /** Adds Delete to each file's menu. Only the Files page deletes from here. */
   onDelete?: (file: VideoFile) => void;
   /**
@@ -140,6 +157,14 @@ export function VideoFileBrowser({
                   place={place?.(f)}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onPlay(f)}
+                  thumbnail={
+                    <VideoThumbnail
+                      fileId={f.id}
+                      scannedAt={f.scanned_at}
+                      alt={f.filename}
+                      imgClassName={cn("w-full h-full object-cover", !job && turn && TURNS[turn])}
+                    />
+                  }
                   badge={job ? <FileJobBadge job={job} /> : cardBadge?.(f)}
                   overlay={<FileJobBar job={job} name={f.filename} />}
                   footer={
@@ -169,12 +194,12 @@ export function VideoFileBrowser({
       columns={COLUMNS}
       sort={sort}
       contentDate={(f) => f.file_date}
-      thumbnail={(f) => (
+      thumbnail={(f, job) => (
         <VideoThumbnail
           fileId={f.id}
           scannedAt={f.scanned_at}
           alt={f.filename}
-          imgClassName="h-8 w-14 object-cover rounded"
+          imgClassName={cn("h-8 w-14 object-cover rounded", !job && turn && ROW_TURNS[turn])}
           iconClassName="h-3.5 w-3.5 text-muted-foreground"
           fallbackClassName="h-8 w-14 bg-muted rounded"
         />
