@@ -33,6 +33,9 @@ const DOING: Record<string, string> = {
   audio_tracks: "Changing audio tracks",
 };
 
+/** What a job of this type is doing to a file: "Compressing". */
+export const doingWord = (type: string): string => DOING[type] ?? jobLabel(type);
+
 /** What is running, in words for the header. `short` is for a narrow one; null when nothing is. */
 export function jobWords(jobs: readonly Job[]): { long: string; short: string } | null {
   const running = jobs.filter((j) => j.status === "running");
@@ -49,7 +52,7 @@ export function jobWords(jobs: readonly Job[]): { long: string; short: string } 
   if (running.length > 1) {
     return { long: `${running.length} jobs running${after}`, short: `${running.length} jobs` };
   }
-  const doing = DOING[job.type] ?? jobLabel(job.type);
+  const doing = doingWord(job.type);
   if (job.total_files > 1) {
     const at = `${Math.min(job.processed_files + 1, job.total_files).toLocaleString()} of ${job.total_files.toLocaleString()}`;
     return { long: `${doing} ${at}${after}`, short: at };

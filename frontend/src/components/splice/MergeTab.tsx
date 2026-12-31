@@ -7,6 +7,7 @@ import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
 import { PageJobNotes } from "@/components/jobs/PageJobNotes";
 import { SmartSelectDialog } from "@/components/SmartSelectDialog";
 import { StepBar } from "@/components/StepBar";
+import { spliceSteps } from "@/lib/spliceSteps";
 import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
@@ -37,8 +38,6 @@ import type { VideoFile } from "@/types/file";
 import { ArrangeStep } from "./ArrangeStep";
 import { OptionsStep } from "./OptionsStep";
 import { PickStep } from "./PickStep";
-
-const STEPS = ["Pick", "Arrange", "Options"];
 
 export function MergeTab() {
   const [scroller, pageRef] = useScrollParent();
@@ -280,6 +279,16 @@ export function MergeTab() {
     notice,
   };
   const tooFew = count < 2 ? "Select at least two files" : undefined;
+  const checked = step > 0 && !preflightError ? preflight : undefined;
+  const steps = spliceSteps({
+    count,
+    seconds: orderedFiles.reduce<number | null>(
+      (sum, f) => (sum === null || f.duration === null ? null : sum + f.duration),
+      0,
+    ),
+    verdict: checked?.verdict ?? null,
+    output: checked ? `${effectiveName}${checked.output_ext}` : null,
+  });
   const freeFiles = (filteredFiles ?? []).filter((f) => !busy.has(f.id));
   const placeOf = new Map(ids.map((id, i) => [id, i + 1]));
 
@@ -310,7 +319,7 @@ export function MergeTab() {
         onSelect={(found, add) => (add ? mode.pick([...selected, ...found]) : pickShown(found))}
       />
 
-      <StepBar steps={STEPS} current={step} reachable={ids.length < 2 ? 0 : 2} onStep={setStep} />
+      <StepBar steps={steps} current={step} reachable={ids.length < 2 ? 0 : 2} onStep={setStep} />
 
       {step === 0 ? (
         <PickStep

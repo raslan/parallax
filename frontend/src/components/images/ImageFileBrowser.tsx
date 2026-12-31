@@ -5,8 +5,8 @@ import { FileGridCard } from "@/components/FileSelectGrid";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import {
   FileJobBadge,
-  FileJobBar,
-  FileJobResult,
+  FileJobFooter,
+  FileJobVeil,
   WithFileJob,
 } from "@/components/files/FileJobState";
 import type { RowAction } from "@/components/RowMenu";
@@ -110,17 +110,19 @@ export function ImageFileBrowser({
           <WithFileJob kind="image" file={f}>
             {(said) => {
               const job = jobs && said;
+              const busy = isBusy(job);
               return (
                 <FileGridCard
                   file={f}
                   selected={selected.has(f.id)}
                   selecting={selecting}
-                  selectable={!isBusy(job)}
+                  selectable={!busy}
+                  className={job?.phase === "running" ? "border-primary" : undefined}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onOpen(f)}
                   actions={actions(f)}
-                  badge={job ? <FileJobBadge job={job} /> : badge(f)}
-                  overlay={<FileJobBar job={job} name={f.filename} />}
+                  badge={busy ? undefined : job ? <FileJobBadge job={job} /> : badge(f)}
+                  overlay={<FileJobVeil job={job} name={f.filename} />}
                   thumbnail={
                     <ImageThumbnail
                       imageId={f.id}
@@ -131,8 +133,8 @@ export function ImageFileBrowser({
                     />
                   }
                   footer={
-                    job && !isBusy(job) ? (
-                      <FileJobResult job={job} codecNow={f.extension} onUndo={jobs?.onUndo} />
+                    job && job.phase !== "queued" ? (
+                      <FileJobFooter job={job} codecNow={f.extension} onUndo={jobs?.onUndo} />
                     ) : (
                       <div className="flex items-center gap-2 text-3xs text-muted-foreground">
                         <span className="font-mono">{dimensions(f)}</span>

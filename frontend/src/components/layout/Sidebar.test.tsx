@@ -1,15 +1,19 @@
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { act, render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { Link, MemoryRouter } from "react-router";
 import { qk } from "@/lib/api";
+import { setSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import { Sidebar } from "./Sidebar";
+import { SidebarToggle } from "./SidebarToggle";
 
 afterEach(() => {
   cleanup();
-  localStorage.clear();
+  setSidebarCollapsed(false);
 });
+
+const rail = () => screen.getByRole("complementary");
 
 const at = (path: string, { video = 1, image = 1 } = {}) => {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -24,6 +28,10 @@ const at = (path: string, { video = 1, image = 1 } = {}) => {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
+        <SidebarToggle />
+        <Link to="/">go home</Link>
+        <Link to="/files">go videos</Link>
+        <Link to="/images">go images</Link>
         <Sidebar />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -85,6 +93,7 @@ describe("Sidebar", () => {
     fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
     const expand = () => screen.getByRole("button", { name: "Expand sidebar" });
     expect(expand().getAttribute("aria-expanded")).toBe("false");
+    expect(rail().dataset.wide).toBe("false");
     expect(screen.getByRole("link", { name: "Compress" }).getAttribute("href")).toBe("/compress");
     cleanup();
     at("/settings?tab=ai");
@@ -94,6 +103,38 @@ describe("Sidebar", () => {
     fireEvent.click(expand());
     cleanup();
     at("/files");
+    expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeDefined();
+  });
+
+  it("opens over the page while the mouse rests on it, not for a finger, and stays narrow", () => {
+    vi.useFakeTimers();
+    at("/files");
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    const wait = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
+    fireEvent.pointerEnter(rail(), { pointerType: "touch" });
+    wait(1000);
+    expect(rail().dataset.wide).toBe("false");
+    fireEvent.pointerEnter(rail(), { pointerType: "mouse" });
+    expect(rail().dataset.wide).toBe("false");
+    wait(1000);
+    expect(rail().dataset.wide).toBe("true");
+    expect(screen.getByRole("button", { name: "Expand sidebar" })).toBeDefined();
+    fireEvent.pointerLeave(rail(), { pointerType: "mouse" });
+    wait(1000);
+    expect(rail().dataset.wide).toBe("false");
+    vi.useRealTimers();
+  });
+
+  it("opens and stays open for another area, not for another page of the same one", () => {
+    at("/files");
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    fireEvent.click(screen.getByRole("link", { name: "Compress" }));
+    expect(rail().dataset.wide).toBe("false");
+    fireEvent.click(screen.getByRole("link", { name: "go home" }));
+    fireEvent.click(screen.getByRole("link", { name: "go videos" }));
+    expect(rail().dataset.wide).toBe("false");
+    fireEvent.click(screen.getByRole("link", { name: "go images" }));
+    expect(rail().dataset.wide).toBe("true");
     expect(screen.getByRole("button", { name: "Collapse sidebar" })).toBeDefined();
   });
 });

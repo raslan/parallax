@@ -7,6 +7,7 @@ import { useIsDesktop } from "@/hooks/useIsDesktop";
 import { usePlaceLink } from "@/hooks/usePlaceLink";
 import { SECTIONS, useSectionNav } from "./nav-config";
 import { JobsMenu } from "./JobsMenu";
+import { SidebarToggle } from "./SidebarToggle";
 import { SlidingTabs } from "./SlidingTabs";
 import { UserMenu } from "./UserMenu";
 import { cn } from "@/lib/utils";
@@ -38,6 +39,7 @@ export function Header({
   const onSettingsPage = useLocation().pathname === "/settings";
   return (
     <header className="app-header flex shrink-0 items-center gap-3 border-b bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))]">
+      {desktop && <SidebarToggle />}
       <Link to="/" aria-label="Parallax home" className="touch-target flex items-center gap-2.5">
         <ParallaxLogo className="h-5 w-5 shrink-0" />
         <span className="hidden text-sm font-semibold tracking-tight text-foreground sm:inline">

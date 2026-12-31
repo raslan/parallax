@@ -3,8 +3,8 @@ import { Trash2 } from "lucide-react";
 import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
 import {
   FileJobBadge,
-  FileJobBar,
-  FileJobResult,
+  FileJobFooter,
+  FileJobVeil,
   WithFileJob,
 } from "@/components/files/FileJobState";
 import type { RowAction } from "@/components/RowMenu";
@@ -148,12 +148,14 @@ export function VideoFileBrowser({
           <WithFileJob kind="video" file={f}>
             {(said) => {
               const job = jobs && said;
+              const busy = isBusy(job);
               return (
                 <FileGridCard
                   file={f}
                   selected={selected.has(f.id)}
                   selecting={selecting}
-                  selectable={!isBusy(job)}
+                  selectable={!busy}
+                  className={job?.phase === "running" ? "border-primary" : undefined}
                   place={place?.(f)}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onPlay(f)}
@@ -165,11 +167,11 @@ export function VideoFileBrowser({
                       imgClassName={cn("w-full h-full object-cover", !job && turn && TURNS[turn])}
                     />
                   }
-                  badge={job ? <FileJobBadge job={job} /> : cardBadge?.(f)}
-                  overlay={<FileJobBar job={job} name={f.filename} />}
+                  badge={busy ? undefined : job ? <FileJobBadge job={job} /> : cardBadge?.(f)}
+                  overlay={<FileJobVeil job={job} name={f.filename} />}
                   footer={
-                    job && !isBusy(job) ? (
-                      <FileJobResult job={job} codecNow={f.codec_name} onUndo={jobs?.onUndo} />
+                    job && job.phase !== "queued" ? (
+                      <FileJobFooter job={job} codecNow={f.codec_name} onUndo={jobs?.onUndo} />
                     ) : undefined
                   }
                   actions={actions(f)}

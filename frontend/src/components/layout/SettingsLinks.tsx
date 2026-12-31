@@ -1,6 +1,5 @@
 import { Link, useLocation } from "react-router";
 import { cn } from "@/lib/utils";
-import { RailItem } from "./RailItem";
 import { SETTINGS_SECTIONS, useSettingsSection } from "./settings-nav";
 
 /** The Settings sections as a list, for the sidebar and the phone's slide-out. */
@@ -20,16 +19,15 @@ export function SettingsLinks({
 
   return SETTINGS_SECTIONS.map(({ id, label, icon: Icon }) => (
     // Not NavLink: it ignores the query, so it would mark every section as the open one.
-    <RailItem key={id} label={label} collapsed={collapsed}>
-      <Link
-        to={`/settings?tab=${id}`}
-        onClick={onSelect}
-        aria-current={id === openId ? "page" : undefined}
-        className={rowClass(id === openId)}
-      >
-        <Icon className="h-4 w-4 shrink-0" />
-        <span className={cn(collapsed && "sr-only")}>{label}</span>
-      </Link>
-    </RailItem>
+    <Link
+      key={id}
+      to={`/settings?tab=${id}`}
+      onClick={onSelect}
+      aria-current={id === openId ? "page" : undefined}
+      className={rowClass(id === openId)}
+    >
+      <Icon className="h-4 w-4 shrink-0" />
+      <span className={cn("transition-opacity", collapsed && "opacity-0")}>{label}</span>
+    </Link>
   ));
 }

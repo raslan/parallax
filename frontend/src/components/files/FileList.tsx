@@ -7,7 +7,7 @@ import {
   type SortDir,
 } from "@/components/FileSelectGrid";
 import { RelativeTime } from "@/components/RelativeTime";
-import { FileJobBar, FileJobCells, WithFileJob } from "@/components/files/FileJobState";
+import { FileJobCells, FileJobFill, WithFileJob } from "@/components/files/FileJobState";
 import type { RowAction } from "@/components/RowMenu";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { useStackedList } from "@/hooks/useStackedList";
@@ -230,11 +230,11 @@ export function FileList<T extends ListFile>({
                         ) : (
                           (state ?? trailing(f))
                         ))}
-                      <FileJobBar job={job} name={f.filename} />
+                      <FileJobFill job={job} name={f.filename} />
                     </>
                   }
                   actions={actions(f)}
-                  className="pl-3 pr-3 hover:bg-muted/20 stacked:h-20"
+                  className="isolate pl-3 pr-3 hover:bg-muted/20 stacked:h-20"
                 />
               );
             }}

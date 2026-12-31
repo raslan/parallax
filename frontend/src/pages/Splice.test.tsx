@@ -613,7 +613,9 @@ describe("Splice, merging", () => {
     await toOptions();
     await waitFor(() => expect(mergeButton().title).toBe("A merge is already running"));
     expect(mergeButton().disabled).toBe(true);
-    expect(button("1. Pick").disabled).toBe(false);
+    expect(screen.getByRole<HTMLButtonElement>("button", { name: /^1. Pick/ }).disabled).toBe(
+      false,
+    );
   });
 
   it("says the files are safe beside Retry with CPU", async () => {

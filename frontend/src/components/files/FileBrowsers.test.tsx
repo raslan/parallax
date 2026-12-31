@@ -36,13 +36,20 @@ const audio = [1, 2].map((id) => row(id, "mp3"));
 const videos = [1, 2].map((id) => row(id, "mp4"));
 
 /** Puts file 1 of the kind in a job. */
-async function job(kind: CatalogueKind, type: string, file: Partial<JobFile>, status = "running") {
+async function job(
+  kind: CatalogueKind,
+  type: string,
+  file: Partial<JobFile>,
+  status = "running",
+  progress?: Record<string, number>,
+) {
   const { path } = { image: images, audio, video: videos }[kind][0]!;
   const files = [
     { id: 1, path, state: "queued", size: 1000, codec: "png", result_path: null, error: null },
   ].map((f) => ({ result_size: null, ...f, ...file }) as JobFile);
   const read = () => Promise.resolve({ kind, files });
-  const at = (s: string) => ({ id: 1, type, status: s, processed_files: 0 }) as unknown as Job;
+  const at = (s: string) =>
+    ({ id: 1, type, status: s, processed_files: 0, file_progress: progress }) as unknown as Job;
   await act(async () => {
     followJobs([at("running")], read, () => {});
     await vi.advanceTimersByTimeAsync(10);
@@ -98,6 +105,15 @@ describe.each(["grid", "list"] as const)("images in a %s", (viewMode) => {
     expect(screen.getByText("Queued")).toBeTruthy();
     fireEvent.click(screen.getAllByText("f1.png")[0]!);
     expect(calls.onToggle).not.toHaveBeenCalled();
+  });
+
+  it("a file being worked on says how far along it is", async () => {
+    show(false);
+    await job("image", "image_compress", { state: "running" }, "running", { "1": 0.43 });
+    const bar = screen.getByRole("progressbar", { name: "Progress of f1.png" });
+    expect(bar.getAttribute("aria-valuenow")).toBe("43");
+    expect(screen.getByText("43%")).toBeTruthy();
+    if (viewMode === "grid") expect(screen.getByText("Compressing")).toBeTruthy();
   });
 
   it("an upscaled image is not shown as one that grew", async () => {
