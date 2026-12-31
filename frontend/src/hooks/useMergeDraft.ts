@@ -10,6 +10,8 @@ export interface MergeDraft {
   step: number;
   /** The picked files, in the order they are merged. */
   order: number[];
+  /** Each picked file's path: a removed library's ids are given out again to other files. */
+  paths: Record<number, string>;
   sortMode: SortMode | null;
   reverse: boolean;
   /** Null: the name is guessed from the files. */
@@ -29,6 +31,7 @@ const NEW_DRAFT: MergeDraft = {
   library: null,
   step: 0,
   order: [],
+  paths: {},
   sortMode: null,
   reverse: false,
   name: null,
@@ -43,13 +46,53 @@ const NEW_DRAFT: MergeDraft = {
   keepSubtitles: false,
 };
 
+const SORT_MODES: readonly SortMode[] = ["name", "duration", "date", "added", "modified"];
+
+const isNumber = (v: unknown): v is number => Number.isFinite(v);
+const isText = (v: unknown): v is string => typeof v === "string";
+const isFlag = (v: unknown): v is boolean => typeof v === "boolean";
+const isSortMode = (v: unknown): v is SortMode => SORT_MODES.includes(v as SortMode);
+const isObject = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+function or<T, F>(value: unknown, is: (v: unknown) => v is T, fallback: F): T | F {
+  return is(value) ? value : fallback;
+}
+
+/** The entries of a stored map that are of the right type. */
+function mapOf<T>(value: unknown, is: (v: unknown) => v is T): Record<number, T> {
+  if (!isObject(value)) return {};
+  return Object.fromEntries(Object.entries(value).filter((e): e is [string, T] => is(e[1])));
+}
+
 function read(): MergeDraft {
+  let stored: unknown;
   try {
-    const stored = JSON.parse(sessionStorage.getItem(KEY) ?? "{}") as Partial<MergeDraft>;
-    return { ...NEW_DRAFT, ...stored };
+    stored = JSON.parse(sessionStorage.getItem(KEY) ?? "null");
   } catch {
     return NEW_DRAFT;
   }
+  if (!isObject(stored)) return NEW_DRAFT;
+  const paths = mapOf(stored.paths, isText);
+  const order: unknown[] = Array.isArray(stored.order) ? stored.order : [];
+  return {
+    library: or(stored.library, isNumber, null),
+    step: stored.step === 1 || stored.step === 2 ? stored.step : 0,
+    order: order.filter((id): id is number => isNumber(id) && paths[id] !== undefined),
+    paths,
+    sortMode: or(stored.sortMode, isSortMode, null),
+    reverse: or(stored.reverse, isFlag, NEW_DRAFT.reverse),
+    name: or(stored.name, isText, null),
+    outputDir: or(stored.outputDir, isText, null),
+    chapters: or(stored.chapters, isFlag, NEW_DRAFT.chapters),
+    codec: or(stored.codec, isText, NEW_DRAFT.codec),
+    crf: or(stored.crf, isNumber, null),
+    speed: or(stored.speed, isText, NEW_DRAFT.speed),
+    referenceId: or(stored.referenceId, isNumber, null),
+    forceCpu: or(stored.forceCpu, isFlag, NEW_DRAFT.forceCpu),
+    audioPicks: mapOf(stored.audioPicks, isNumber),
+    keepSubtitles: or(stored.keepSubtitles, isFlag, NEW_DRAFT.keepSubtitles),
+  };
 }
 
 function write(draft: MergeDraft) {
@@ -64,6 +107,7 @@ function write(draft: MergeDraft) {
 const USED = {
   step: 0,
   order: [],
+  paths: {},
   name: null,
   outputDir: null,
   referenceId: null,
@@ -93,14 +137,19 @@ export function useMergeDraft(libraryId: number | null, byId: Map<number, VideoF
     if (draft.library === null) patch({ library: libraryId });
     else {
       selectNone();
-      const cleared = { step: 0, order: [], referenceId: null, outputDir: null, audioPicks: {} };
-      patch({ library: libraryId, ...cleared });
+      patch({ ...USED, library: libraryId, name: draft.name });
     }
   } else {
     const order = syncOrder(draft.order, selected, byId);
-    if (order.length !== draft.order.length || order.some((id, i) => id !== draft.order[i])) {
+    const unnoted = order.flatMap((id) => {
+      const file = draft.paths[id] === undefined ? byId.get(id) : undefined;
+      return file ? [[id, file.path] as const] : [];
+    });
+    const moved = order.some((id, i) => id !== draft.order[i]);
+    if (moved || order.length !== draft.order.length || unnoted.length > 0) {
       const gone = draft.referenceId !== null && !selected.has(draft.referenceId);
-      patch(gone ? { order, referenceId: null } : { order });
+      const paths = { ...draft.paths, ...Object.fromEntries(unnoted) };
+      patch(gone ? { order, paths, referenceId: null } : { order, paths });
     }
   }
 

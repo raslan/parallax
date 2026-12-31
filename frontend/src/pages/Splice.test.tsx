@@ -13,6 +13,10 @@ const calls = vi.hoisted(() => ({
   jobs: [] as unknown[],
   libraries: 1,
   dragEnd: undefined as ((e: unknown) => void) | undefined,
+  marquee: {} as {
+    onMarqueeStart?: (additive: boolean) => void;
+    onMarquee?: (keys: number[]) => void;
+  },
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -68,16 +72,23 @@ vi.mock("@/components/VirtualizedGrid", () => ({
   VirtualizedGrid: <T,>({
     items,
     renderItem,
+    onMarqueeStart,
+    onMarquee,
   }: {
     items: T[];
     renderItem: (i: T) => React.ReactNode;
-  }) => (
-    <div>
-      {items.map((i, n) => (
-        <div key={n}>{renderItem(i)}</div>
-      ))}
-    </div>
-  ),
+    onMarqueeStart?: (additive: boolean) => void;
+    onMarquee?: (keys: number[]) => void;
+  }) => {
+    calls.marquee = { onMarqueeStart, onMarquee };
+    return (
+      <div>
+        {items.map((i, n) => (
+          <div key={n}>{renderItem(i)}</div>
+        ))}
+      </div>
+    );
+  },
 }));
 
 class ResizeObserverStub {
@@ -316,7 +327,7 @@ describe("Splice, filters and the draft", () => {
     cleanup();
     patchSection("video", { search: "a" });
     renderPage();
-    await screen.findByText(/2 selected/);
+    await screen.findByText("bravo.mp4");
     fireEvent.change(nameBox(), { target: { value: "alp" } });
     expect(await screen.findByText(/1 selected/)).toBeTruthy();
   });
@@ -347,6 +358,121 @@ describe("Splice, other ways of picking", () => {
     fireEvent.click(button("Select 1"));
     expect(await screen.findByText(/1 selected/)).toBeTruthy();
     expect(button("Select alpha.mp4, number 1")).toBeTruthy();
+  });
+});
+
+const stored = () =>
+  JSON.parse(sessionStorage.getItem("parallax-splice") ?? "{}") as Record<string, unknown>;
+
+describe("Splice, while the files load", () => {
+  it("shows the draft's count and offers no way to change the picks", async () => {
+    renderPage();
+    await pickTwo();
+    cleanup();
+    let arrive: (v: CatalogueRow[]) => void = () => {};
+    calls.catalogue.mockReturnValue(new Promise<CatalogueRow[]>((r) => (arrive = r)));
+    renderPage();
+    expect(await screen.findByText(/2 selected/)).toBeTruthy();
+    for (const name of ["All", "None", "Invert", "Smart select"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+    expect(button("Next: Arrange").disabled).toBe(true);
+    act(() => arrive(rows));
+    await screen.findByText("bravo.mp4");
+    expect(screen.getByText(/2 selected/)).toBeTruthy();
+    expect(button("Next: Arrange").disabled).toBe(false);
+  });
+});
+
+/** Back on the page with alpha picked, in a folder that does not show it. */
+const elsewhere = async () => {
+  renderPage();
+  await pick("alpha.mp4");
+  cleanup();
+  renderPage("/splice?path=sub");
+  await screen.findByText("charlie.mp4");
+};
+
+describe("Splice, picks kept out of view", () => {
+  it("leaves All on while a shown file is unpicked, and All and Invert keep them", async () => {
+    await elsewhere();
+    expect(button("All").disabled).toBe(false);
+    fireEvent.click(button("All"));
+    expect(screen.getByText(/2 selected/)).toBeTruthy();
+    expect(button("All").disabled).toBe(true);
+    fireEvent.click(button("Invert"));
+    expect(screen.getByText(/1 selected/)).toBeTruthy();
+    fireEvent.click(button("Invert"));
+    expect(screen.getByText(/2 selected/)).toBeTruthy();
+    fireEvent.click(button("None"));
+    expect(screen.getByText(/0 selected/)).toBeTruthy();
+  });
+
+  it("keeps them through a plain drag", async () => {
+    await elsewhere();
+    act(() => calls.marquee.onMarqueeStart?.(false));
+    act(() => calls.marquee.onMarquee?.([3]));
+    expect(screen.getByText(/2 selected/)).toBeTruthy();
+    act(() => calls.marquee.onMarquee?.([]));
+    expect(screen.getByText(/1 selected/)).toBeTruthy();
+  });
+
+  it("keeps them through Smart select's Select", async () => {
+    calls.catalogue.mockResolvedValue(rows.map((r) => ({ ...r, duration: 5 })));
+    await elsewhere();
+    fireEvent.click(button("Smart select"));
+    fireEvent.click(button("Add filter"));
+    fireEvent.click(screen.getByRole("option", { name: "Duration" }));
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "60" } });
+    fireEvent.click(button("Select 1"));
+    expect(await screen.findByText(/2 selected/)).toBeTruthy();
+  });
+});
+
+describe("Splice, a stored draft", () => {
+  it.each([
+    ["not an object", "null"],
+    ["not JSON", "{"],
+    [
+      "of the wrong types",
+      JSON.stringify({
+        library: "10",
+        step: "2",
+        order: "1,2",
+        paths: 3,
+        sortMode: 4,
+        name: 5,
+        outputDir: {},
+        codec: null,
+        crf: "low",
+        speed: 1,
+        referenceId: "1",
+        audioPicks: null,
+      }),
+    ],
+  ])("that is %s starts afresh", async (_, value) => {
+    sessionStorage.setItem("parallax-splice", value);
+    renderPage();
+    await pickTwo();
+    fireEvent.click(button("Next: Arrange"));
+    await screen.findByRole("button", { name: "Reverse" });
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+  });
+
+  it("drops a pick whose id now belongs to another file, with its choices", async () => {
+    renderPage();
+    await pickTwo();
+    cleanup();
+    sessionStorage.setItem(
+      "parallax-splice",
+      JSON.stringify({ ...stored(), referenceId: 1, audioPicks: { 1: 1, 2: 1 } }),
+    );
+    calls.catalogue.mockResolvedValue([row(1, "other.mp4"), row(2, "bravo.mp4")]);
+    renderPage();
+    expect(await screen.findByText(/1 selected/)).toBeTruthy();
+    expect(button("Select other.mp4").getAttribute("aria-pressed")).toBe("false");
+    await waitFor(() => expect(stored()).toMatchObject({ order: [2], referenceId: null }));
+    expect(stored().audioPicks).toEqual({ 2: 1 });
   });
 });
 

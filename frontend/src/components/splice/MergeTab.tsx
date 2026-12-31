@@ -92,14 +92,27 @@ export function MergeTab() {
   const visibleIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
   useSelectionOrder(selection.setOrder, visibleIds);
 
-  // A file that left the library drops out of the merge.
+  const ready = allFiles !== null && draft.library === libraryId;
+
+  // A file that left the library drops out, with what was chosen for it. So does a pick whose id
+  // the database has since given to another file.
   useEffect(() => {
-    if (!allFiles) return;
-    setSelected((prev) => {
-      const next = new Set([...prev].filter((id) => byId.has(id)));
-      return next.size === prev.size ? prev : next;
-    });
-  }, [setSelected, allFiles, byId, selected]);
+    if (!ready) return;
+    const stale = new Set(
+      Object.entries(draft.paths)
+        .filter(([id, path]) => byId.get(Number(id))?.path !== path)
+        .map(([id]) => Number(id)),
+    );
+    if (stale.size === 0) return;
+    const rest = <T,>(map: Record<number, T>) =>
+      Object.fromEntries(Object.entries(map).filter(([id]) => !stale.has(Number(id))));
+    setSelected((prev) => new Set([...prev].filter((id) => !stale.has(id))));
+    patch((d) => ({
+      paths: rest(d.paths),
+      audioPicks: rest(d.audioPicks),
+      referenceId: d.referenceId !== null && stale.has(d.referenceId) ? null : d.referenceId,
+    }));
+  }, [setSelected, patch, ready, draft.paths, byId]);
 
   // The one rule for what is unpicked: what a folder, scope, filter or name change made here hides.
   // Against what was last shown, so coming back to a kept merge takes nothing out of it.
@@ -115,15 +128,26 @@ export function MergeTab() {
     setSelected((prev) => new Set([...prev].filter((id) => !hidden.has(id))));
   }, [setSelected, shownIds]);
 
+  // Picks a kept merge holds that are not shown here: only None takes those out.
+  const shown = new Set(visibleIds);
+  const outOfView = [...selected].filter((id) => !shown.has(id));
+  const marqueeBase = useRef<ReadonlySet<number>>(new Set());
+  const marqueeProps = {
+    onMarqueeStart: (additive: boolean) => {
+      marqueeBase.current = new Set(additive ? selected : outOfView);
+    },
+    onMarquee: (keys: readonly (string | number)[]) =>
+      setSelected(new Set([...marqueeBase.current, ...(keys as readonly number[])])),
+  };
   const busy = useBusyIds("video");
-  const mode = useSelectMode(selection, { always: true, busy });
+  const mode = useSelectMode({ ...selection, marqueeProps }, { always: true, busy });
+  const pickShown = (found: number[]) => mode.pick([...outOfView, ...found]);
 
   const orderedFiles = useMemo(
     () => draft.order.map((id) => byId.get(id)).filter((f): f is VideoFile => !!f),
     [draft.order, byId],
   );
   const ids = orderedFiles.map((f) => f.id);
-  const ready = allFiles !== null && draft.library === libraryId;
   if (ready && draft.step > 0 && ids.length < 2) patch({ step: 0 });
   const step = ready ? draft.step : 0;
   useScrollTopOnChange(step > 0 ? scroller : null, String(step));
@@ -248,12 +272,14 @@ export function MergeTab() {
   const notice = (
     <PageJobNotes jobs={jobs} retryText="The GPU encoder failed. Your files are untouched." />
   );
+  // Until the files are in, the draft is all there is to count, and picking would empty it.
+  const count = ready ? ids.length : draft.order.length;
   const picked = {
-    count: ids.length,
+    count,
     bytes: sumSizeOf(orderedFiles, selected),
     notice,
   };
-  const tooFew = ids.length < 2 ? "Select at least two files" : undefined;
+  const tooFew = count < 2 ? "Select at least two files" : undefined;
   const freeFiles = (filteredFiles ?? []).filter((f) => !busy.has(f.id));
   const placeOf = new Map(ids.map((id, i) => [id, i + 1]));
 
@@ -281,7 +307,7 @@ export function MergeTab() {
         rows={freeFiles}
         registry={videoFields}
         hasSelection={ids.length > 0}
-        onSelect={(found, add) => mode.pick(add ? [...selected, ...found] : found)}
+        onSelect={(found, add) => (add ? mode.pick([...selected, ...found]) : pickShown(found))}
       />
 
       <StepBar steps={STEPS} current={step} reachable={ids.length < 2 ? 0 : 2} onStep={setStep} />
@@ -302,17 +328,19 @@ export function MergeTab() {
             <ActionRow
               {...picked}
               selecting={mode.selecting}
-              onAll={() => mode.pick(visibleIds)}
-              onNone={selectNone}
-              onInvert={() => mode.pick(visibleIds.filter((id) => !selected.has(id)))}
-              allDisabled={selected.size === freeFiles.length}
-              onSmart={() => setSmartOpen(true)}
+              {...(ready && {
+                onAll: () => pickShown(visibleIds),
+                onNone: selectNone,
+                onInvert: () => pickShown(visibleIds.filter((id) => !selected.has(id))),
+                onSmart: () => setSmartOpen(true),
+              })}
+              allDisabled={freeFiles.every((f) => selected.has(f.id))}
             >
               <TapHint content={tooFew}>
                 <Button
                   size="sm"
                   onClick={() => setStep(1)}
-                  disabled={ids.length < 2}
+                  disabled={!ready || count < 2}
                   title={tooFew}
                   className="pointer-coarse:h-11"
                 >
