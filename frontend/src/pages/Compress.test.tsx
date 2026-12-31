@@ -215,6 +215,15 @@ describe("selecting on Compress", () => {
     expect(calls.start).not.toHaveBeenCalled();
   });
 
+  it("offers to skip them also when every pick has the codec already", async () => {
+    calls.catalogue.mockResolvedValue([{ ...row(1, "top.mp4"), codec: "hevc" }]);
+    renderPage("/compress");
+    fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Skip 1 HEVC" }));
+    expect(screen.getByRole("status").textContent).toContain("0 selected");
+    expect(screen.getByRole("button", { name: "Compress" }).hasAttribute("disabled")).toBe(true);
+  });
+
   it("points out the files that have the codec already, and leaves them out on request", async () => {
     localStorage.setItem("parallax-browse-scope:video", "all");
     calls.catalogue.mockResolvedValue([
