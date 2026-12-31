@@ -44,6 +44,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
     unwritable_folder,
+    version_of,
 )
 from app.services.job_files import InFlight
 from app.services.originals import keep_aside
@@ -269,6 +270,7 @@ def _compress_one(
     base = os.path.splitext(src)[0]
     tmp = temp_sibling_path(src, ext, "compressing")  # fs watcher skips `.compressing*`
     final = base + ext
+    version = version_of(src)
     if reason := output_name_taken(src, final) or unwritable_folder(src):
         return False, reason
 
@@ -329,7 +331,7 @@ def _compress_one(
                 note_cb(note)
         file_props.copy_props(src, tmp)
         move_aside = partial(keep_aside, SessionLocal, "audio") if keep_original else None
-        if taken := replace_source(tmp, src, final, move_aside):
+        if taken := replace_source(tmp, src, final, move_aside, version):
             return False, taken
 
         _rescan_after_compress(src, final, ext)

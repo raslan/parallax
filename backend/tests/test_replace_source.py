@@ -14,6 +14,7 @@ from app.services import (
     audio_toolbox,
     common,
     compressor,
+    file_props,
     image_replace,
     toolbox,
 )
@@ -246,3 +247,27 @@ def test_a_failed_move_off_the_scratch_disk_leaves_the_photo(
     assert _files(media) == {"a.heic": b"original"}
     with fs_db() as db:
         assert db.get(ImageFile, image_id).path == str(src)
+
+
+@pytest.mark.media
+@needs_ffmpeg
+@pytest.mark.parametrize("keep", [True, False], ids=["keep", "delete"])
+@pytest.mark.parametrize("name,result,job", JOBS, ids=IDS)
+def test_a_file_replaced_while_the_job_ran_is_left_alone(
+    media, monkeypatch, name, result, job, keep
+):
+    """A restore, a tag edit or another job put something else there."""
+    src = _source(media / name)
+    real = file_props.copy_props
+
+    def then_replaced(old, new):
+        real(old, new)
+        (media / "newer").write_bytes(b"the restored original")
+        os.replace(media / "newer", src)
+
+    monkeypatch.setattr(file_props, "copy_props", then_replaced)
+
+    ok, error = job(src, keep)
+
+    assert not ok and "changed while" in error
+    assert _files(media) == {name: b"the restored original"}

@@ -29,6 +29,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
     unwritable_folder,
+    version_of,
     write_queued_logs,
 )
 from app.services.compress_audio import (
@@ -602,10 +603,8 @@ def _compress_one(
         return False, "Cancelled", None, False
     src = file_path
     base, ext = os.path.splitext(src)
-    # .m4v uses the restrictive ipod muxer which rejects HEVC/AV1 regardless of tags.
-    # Force to .mp4 (standard mp4 muxer) so -tag:v hvc1 can do its job.
-    _IPOD_EXTS = {".m4v"}
-    if codec in ("hevc", "av1") and ext.lower() in _IPOD_EXTS:
+    # The .m4v (ipod) muxer refuses HEVC and AV1 whatever their tag, so those go into .mp4.
+    if codec in ("hevc", "av1") and ext.lower() == ".m4v":
         out_ext = ".mp4"
         changing_container = True
     elif ext.lower() in _NEEDS_REMUX:
@@ -616,6 +615,7 @@ def _compress_one(
         changing_container = False
     tmp = temp_sibling_path(src, out_ext, "compressing")
     dst = src if out_ext == ext.lower() else (base + out_ext)
+    version = version_of(src)
     reason = output_name_taken(src, dst) or unwritable_folder(src)
     streams = None if reason else _probe_streams(src)
     combined = None
@@ -779,7 +779,7 @@ def _compress_one(
 
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         move_aside = partial(keep_aside, SessionLocal, "video") if keep_original else None
-        if taken := replace_source(tmp, src, dst, move_aside):
+        if taken := replace_source(tmp, src, dst, move_aside, version):
             return False, taken, None, False
         return True, None, dst, False
 

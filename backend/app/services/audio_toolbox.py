@@ -38,6 +38,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
     unwritable_folder,
+    version_of,
 )
 from app.services.job_files import InFlight
 from app.services.originals import keep_aside
@@ -275,6 +276,7 @@ def _toolbox_fix_one(
         return False, "Source file missing"
     if reason := unwritable_folder(src):
         return False, reason
+    version = version_of(src)
 
     db = SessionLocal()
     try:
@@ -404,9 +406,13 @@ def _toolbox_fix_one(
                 return False, "Cancelled"
             what = "trimmed" if trimming else "new"
             problem = media_length.trim_mismatch(duration, written, trim_start, trim_end, what=what)
-            if problem:
-                _safe_remove(tmp)
-                return False, problem
+        else:
+            problem = media_length.cut_short(src, tmp, job_id=job_id)
+            if should_cancel(job_id):
+                problem = "Cancelled"
+        if problem:
+            _safe_remove(tmp)
+            return False, problem
 
         # Tags first: the pictures then go into the same ID3 block.
         for note in [
@@ -418,7 +424,7 @@ def _toolbox_fix_one(
                 note_cb(note)
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         move_aside = partial(keep_aside, SessionLocal, "audio") if keep_original else None
-        if taken := replace_source(tmp, src, final, move_aside):
+        if taken := replace_source(tmp, src, final, move_aside, version):
             return False, taken
 
         if final != src:

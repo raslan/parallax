@@ -11,7 +11,7 @@ packet, and by whole seconds for a low frame rate with B-frames.)
 import contextlib
 import subprocess
 import threading
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 
 from app.services.common import kill_on_cancel
 
@@ -20,6 +20,7 @@ from app.services.common import kill_on_cancel
 _SHORT_TOLERANCE = 0.5
 _LONG_TOLERANCE = 1.0
 _CUT_SHORT_TOLERANCE = 2.0
+_KEYFRAME_TOLERANCE = 0.5  # how far before the asked start a stream-copy trim may begin
 
 
 def packet_length(
@@ -91,17 +92,19 @@ def cut_short(
     *,
     video: bool = False,
     source_audio: Sequence[int] | None = None,
+    less: float = 0.0,
     job_id: int | None = None,
 ) -> str | None:
-    """A message when a re-encoded file lost part of `src`, else None. `source_audio` limits which
-    of `src`'s audio tracks count, when some were removed on purpose. Blocking (reads both)."""
+    """A message when a rewritten file lost part of `src`, else None: ffmpeg ends well when a read
+    fails partway. `source_audio` limits which of `src`'s audio tracks count, when some were
+    removed on purpose, and `less` is how much shorter it may be. Blocking (reads both)."""
     source = packet_length(src, video=video, audio=source_audio, job_id=job_id)
     if source is None:
         return None  # nothing to compare with
     written = packet_length(out, video=video, job_id=job_id)
     if written is None:
         return "The new file could not be read, so the original was left untouched"
-    if written >= source - _CUT_SHORT_TOLERANCE:
+    if written >= source - less - _CUT_SHORT_TOLERANCE:
         return None
     return (
         f"The new file came out {written:.0f} s long instead of about {source:.0f} s, "
@@ -152,3 +155,20 @@ def trim_mismatch(
         f"The {what} file came out {output_length:.0f} s long instead of about "
         f"{expected:.0f} s, so the original was left untouched"
     )
+
+
+def fix_mismatch(
+    src: str, out: str, duration: float, fixes: Mapping, job_id: int | None
+) -> str | None:
+    """A message when a video that Toolbox rewrote is not as long as its `fixes` make it, else
+    None. `duration` is the source's own length, needed for a trim. Blocking (reads both)."""
+    start, end = (float(fixes.get(key) or 0) for key in ("trim_start", "trim_end"))
+    moved = (fixes.get("sync_offset_ms") or 0) / 1000
+    if start <= 0 and end <= 0:
+        # Moving the sound earlier shortens a video whose sound runs longest.
+        return cut_short(src, out, video=True, less=max(0.0, -moved), job_id=job_id)
+    # Stream copy keeps from the keyframe before; a delayed audio track, with no cut at the end,
+    # makes the file longer by its delay.
+    extra = (_KEYFRAME_TOLERANCE if start > 0 else 0.0) + (max(0.0, moved) if end <= 0 else 0.0)
+    written = packet_length(out, video=True, job_id=job_id)
+    return trim_mismatch(duration, written, start, end, extra=extra)

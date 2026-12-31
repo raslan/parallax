@@ -199,3 +199,51 @@ def test_a_short_video_result_never_replaces_the_source(tmp_path, monkeypatch):
     assert (tmp_path / "v.mp4").read_bytes() == before
     assert _leftovers(tmp_path) == []
     assert not (tmp_path / "_originals").exists()
+
+
+@pytest.mark.media
+@pytest.mark.parametrize(
+    "fix", [{"faststart": True}, {"normalize": True}, {"rotate_deg": 90}, {"sync_offset_ms": 300}]
+)
+def test_any_video_fix_that_comes_out_short_leaves_the_source(tmp_path, monkeypatch, fix):
+    src = _video(tmp_path)
+    before = (tmp_path / "v.mp4").read_bytes()
+    _short_output(monkeypatch, tb)
+
+    ok, error, final, _ = tb._toolbox_fix_one(src, fix, 1, keep_original=False, force_cpu=True)
+
+    assert not ok and final is None
+    assert "2 s long instead of about 20 s" in error
+    assert (tmp_path / "v.mp4").read_bytes() == before
+    assert _leftovers(tmp_path) == []
+
+
+@pytest.mark.media
+def test_a_track_moved_earlier_may_shorten_the_video_by_as_much(tmp_path):
+    src = str(tmp_path / "a.mp4")
+    picture = ("-f", "lavfi", "-i", "color=s=64x64:r=10:d=5")
+    ffmpeg(*picture, "-f", "lavfi", "-i", "sine=d=12", "-c:v", "libx264", "-c:a", "aac", src)
+
+    ok, error, final, _ = tb._toolbox_fix_one(
+        src, {"sync_offset_ms": -5000}, 1, keep_original=False, force_cpu=True
+    )
+
+    assert ok, error
+    assert media_length.packet_length(final, video=True) == pytest.approx(7, abs=0.5)
+
+
+@pytest.mark.media
+@pytest.mark.parametrize("fix", [{"normalize": True}, {"channel_op": "mono"}])
+def test_any_audio_fix_that_comes_out_short_leaves_the_source(
+    catalogue_db, tmp_path, monkeypatch, fix
+):
+    src = tone(tmp_path / "a.mp3", 20)
+    _catalogue(catalogue_db, src, duration=20.0)
+    before = (tmp_path / "a.mp3").read_bytes()
+    _short_output(monkeypatch, at)
+
+    ok, error = _trim(src, **fix)
+
+    assert not ok
+    assert "2 s long instead of about 20 s" in error
+    assert (tmp_path / "a.mp3").read_bytes() == before

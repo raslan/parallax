@@ -31,6 +31,7 @@ from app.services.common import (
     should_cancel,
     temp_sibling_path,
     unwritable_folder,
+    version_of,
     write_queued_logs,
 )
 from app.services.compressor import (
@@ -65,7 +66,7 @@ from app.services.retry_cpu import gpu_failure_message, mark_gpu_failed, softwar
 
 _HEVC_ENCODERS = {"libx265", "hevc_nvenc", "hevc_qsv", "hevc_amf", "hevc_vaapi"}
 
-_TRIM_KEYFRAME_TOLERANCE = 0.5  # seconds — how close a preceding keyframe must be
+_TRIM_KEYFRAME_TOLERANCE = media_length._KEYFRAME_TOLERANCE  # how near the keyframe must be
 # to trust a stream-copy trim at trim_start. Beyond this, ffmpeg's copy-mode seek
 # silently snaps back to that earlier keyframe while the requested duration is
 # still computed from the (unreached) target — producing a barely-trimmed or
@@ -430,6 +431,7 @@ def _toolbox_fix_one(
     base, ext = os.path.splitext(src)
     if reason := unwritable_folder(src):
         return False, reason, None, False
+    version = version_of(src)
 
     duration = 0.0
     try:
@@ -734,30 +736,16 @@ def _toolbox_fix_one(
         encoded = True
         problem = lost_to_format_change(err_path)
         _cleanup(err_path)
+        problem = problem or media_length.fix_mismatch(src, tmp, duration, settings, job_id)
+        if should_cancel(job_id):
+            problem = "Cancelled"
         if problem:
             _cleanup(tmp)
             return False, problem, None, False
 
-        if trimming:
-            # Stream copy keeps from the keyframe before; a delayed audio track, with no cut at
-            # the end, makes the file longer by its delay.
-            extra = _TRIM_KEYFRAME_TOLERANCE if trim_start > 0 else 0.0
-            if trim_end <= 0:
-                extra += max(0.0, (settings.get("sync_offset_ms") or 0) / 1000)
-            written = media_length.packet_length(tmp, video=True, job_id=job_id)
-            if should_cancel(job_id):
-                _cleanup(tmp)
-                return False, "Cancelled", None, False
-            problem = media_length.trim_mismatch(
-                duration, written, trim_start, trim_end, extra=extra
-            )
-            if problem:
-                _cleanup(tmp)
-                return False, problem, None, False
-
         file_props.copy_props(src, tmp)  # keep dates, mode, xattrs: not a "new" file to other apps
         move_aside = partial(keep_aside, SessionLocal, "video") if keep_original else None
-        if taken := replace_source(tmp, src, dst, move_aside):
+        if taken := replace_source(tmp, src, dst, move_aside, version):
             return False, taken, None, False
         return True, None, dst, False
 

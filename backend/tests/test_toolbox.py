@@ -534,7 +534,7 @@ class _FakePopen:
         _FakePopen.last_cmd = cmd
         self.stdout = _EmptyReadline()
         self.returncode = 0
-        if os.path.isabs(cmd[-1]):
+        if cmd[0] == "ffmpeg" and os.path.isabs(cmd[-1]):  # a probe ends with the source
             with open(cmd[-1], "wb") as f:
                 f.write(b"fake output")
 
@@ -545,7 +545,7 @@ class _FakePopen:
         pass
 
 
-def _patch_ffprobe_duration(monkeypatch, duration: float):
+def _patch_ffprobe_duration(monkeypatch, duration: float, cut=0.0):
     real_run = subprocess.run
 
     def fake_run(cmd, *a, **k):
@@ -560,14 +560,14 @@ def _patch_ffprobe_duration(monkeypatch, duration: float):
     monkeypatch.setattr(subprocess, "run", fake_run)
     monkeypatch.setattr(
         "app.services.media_length.packet_length",
-        lambda path, **k: duration - 3 if ".compressing" in path else duration,
+        lambda path, **k: duration - cut if ".compressing" in path else duration,
     )
 
 
 def test_toolbox_fix_one_force_reencode_when_keyframe_far(monkeypatch, tmp_path):
     src = tmp_path / "movie.mp4"
     src.write_bytes(b"fake")
-    _patch_ffprobe_duration(monkeypatch, 60.0)
+    _patch_ffprobe_duration(monkeypatch, 60.0, cut=3)
     monkeypatch.setattr(
         "app.services.toolbox._nearest_keyframe_at_or_before", lambda path, target: 0.0
     )
@@ -589,7 +589,7 @@ def test_toolbox_fix_one_force_reencode_when_keyframe_far(monkeypatch, tmp_path)
 def test_toolbox_fix_one_keeps_copy_when_keyframe_near(monkeypatch, tmp_path):
     src = tmp_path / "movie.mp4"
     src.write_bytes(b"fake")
-    _patch_ffprobe_duration(monkeypatch, 60.0)
+    _patch_ffprobe_duration(monkeypatch, 60.0, cut=3)
     monkeypatch.setattr(
         "app.services.toolbox._nearest_keyframe_at_or_before", lambda path, target: 2.9
     )
@@ -611,7 +611,7 @@ def test_toolbox_fix_one_keeps_copy_when_keyframe_near(monkeypatch, tmp_path):
 def test_toolbox_fix_one_remuxes_webm_to_mkv_on_forced_reencode(monkeypatch, tmp_path):
     src = tmp_path / "movie.webm"
     src.write_bytes(b"fake")
-    _patch_ffprobe_duration(monkeypatch, 60.0)
+    _patch_ffprobe_duration(monkeypatch, 60.0, cut=3)
     monkeypatch.setattr(
         "app.services.toolbox._nearest_keyframe_at_or_before", lambda path, target: 0.0
     )
@@ -1139,6 +1139,7 @@ def test_toolbox_reads_the_depth_from_the_source(monkeypatch, tmp_path, pix_fmt,
             _FakePopen(cmd, **k) if cmd[0] == "ffmpeg" else real_popen(cmd, *a, **k)
         ),
     )
+    monkeypatch.setattr("app.services.media_length.packet_length", lambda path, **k: 5.0)
     monkeypatch.setattr(tb, "encoder_for_codec", lambda codec: "hevc_vaapi")
 
     ok, err, _final, _gpu = _toolbox_fix_one(
