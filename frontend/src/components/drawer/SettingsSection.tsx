@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronDown, X } from "lucide-react";
+import { IconButton } from "@/components/IconButton";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import type { useDrawer } from "@/hooks/useDrawer";
 import { cn } from "@/lib/utils";
@@ -39,14 +40,13 @@ export function SettingsSection({
     </>
   );
   const remove = onRemove && (
-    <button
-      type="button"
-      aria-label={`Remove ${title}`}
+    <IconButton
+      label={`Remove ${title}`}
       onClick={onRemove}
       className="touch-target mr-2 flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/20 hover:text-destructive focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"
     >
       <X className="h-3.5 w-3.5" aria-hidden />
-    </button>
+    </IconButton>
   );
   const frame = "min-w-0 overflow-hidden rounded-lg border border-border/60 bg-px-elevated";
 
