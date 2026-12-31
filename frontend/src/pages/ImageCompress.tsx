@@ -352,7 +352,10 @@ export function ImageCompress() {
   const deleteNote = keepOriginal
     ? null
     : `The motion clip${doomed !== 1 ? "s" : ""} of ${doomed} Live Photo${doomed !== 1 ? "s" : ""} will be permanently deleted.`;
+  // The selection can change under the open dialog (a file leaves, another tab's job takes it).
+  if (livePrompt && liveSettled && (!liveReady || livePhotos.length === 0)) setLivePrompt(false);
   const confirmLive = (choice: ImageCompressLivePhotos) => {
+    if (!liveReady) return;
     changeLivePref(choice);
     setLivePrompt(false);
     void start(choice);
@@ -589,6 +592,7 @@ export function ImageCompress() {
       </TooltipProvider>
       {livePrompt && (
         <LivePhotoDialog
+          checking={!liveSettled}
           count={livePhotos.length}
           initial={liveChoice}
           keepClipDisabledReason={keepClipReason}

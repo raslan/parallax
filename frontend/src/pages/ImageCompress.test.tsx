@@ -618,6 +618,75 @@ describe("ImageCompress", () => {
       expect(note?.textContent).toMatch(/Strip metadata is on, and it needs a JPEG result/);
     });
 
+    describe("when the selection changes under the open dialog", () => {
+      const clip = (name: string) => ({ clip_name: name, clip_size: 10, shared: false });
+
+      /** Both images are Live Photos, picked, with the dialog set to delete their clips. */
+      async function openDialog(after: (ids: number[]) => Promise<unknown>) {
+        vi.mocked(imageApi.liveClips).mockImplementation(((ids: number[]) =>
+          ids.length === 2
+            ? Promise.resolve({ clips: { 1: clip("a.mov"), 2: clip("b.mov") } })
+            : after(ids)) as never);
+        const { qc } = renderPage();
+        await tick("a.jpg");
+        await tick("b.png");
+        await toggleKeepOriginals();
+        await clickCompress();
+        const { dialog } = await liveDialog();
+        fireEvent.click(within(dialog).getByRole("button", { name: /Remove the motion/ }));
+        const leave = async (...left: ReturnType<typeof img>[]) => {
+          mockImages(left);
+          await act(() => qc.invalidateQueries({ queryKey: ["catalogue"] }));
+        };
+        return { dialog, leave };
+      }
+      const b = img(2, "b.png", ".png", 6 * MB);
+
+      it("says no count and cannot be confirmed while the clips are looked up again", async () => {
+        let answer!: (v: unknown) => void;
+        const { dialog, leave } = await openDialog(() => new Promise((r) => (answer = r)));
+        await leave(b);
+        const checking = await within(dialog).findByRole("button", {
+          name: "Checking for Live Photos…",
+        });
+        expect((checking as HTMLButtonElement).disabled).toBe(true);
+        expect(within(dialog).queryByText(/\d+ Live Photos?/)).toBeNull();
+        fireEvent.click(checking);
+        expect(imageCompressApi.start).not.toHaveBeenCalled();
+        await act(async () => answer({ clips: { 2: clip("b.mov") } }));
+        expect(
+          await within(dialog).findByText(/clip of 1 Live Photo will be permanently deleted/),
+        ).toBeDefined();
+        fireEvent.click(within(dialog).getByRole("button", { name: "Delete and compress" }));
+        await waitFor(() =>
+          expect(imageCompressApi.start).toHaveBeenCalledWith(
+            expect.objectContaining({ file_ids: [2], live_photos: "remove_motion" }),
+          ),
+        );
+      });
+
+      it("closes without starting when no Live Photo is left", async () => {
+        const { leave } = await openDialog(() => Promise.resolve({ clips: {} }));
+        await leave(b);
+        await waitFor(() => expect(heading()).toBeNull());
+        expect(imageCompressApi.start).not.toHaveBeenCalled();
+      });
+
+      it("closes when the new lookup fails, and Compress then spares the clips", async () => {
+        const { leave } = await openDialog(() => Promise.reject(new Error("boom")));
+        await leave(b);
+        await waitFor(() => expect(heading()).toBeNull());
+        expect(imageCompressApi.start).not.toHaveBeenCalled();
+        // The delete was never confirmed; the PNG had already made the saved choice Skip.
+        await clickCompress();
+        await waitFor(() =>
+          expect(imageCompressApi.start).toHaveBeenCalledWith(
+            expect.objectContaining({ file_ids: [2], live_photos: "skip" }),
+          ),
+        );
+      });
+    });
+
     it("warns in the same dialog before removing the motion without keeping originals", async () => {
       renderPage();
       await tick("a.jpg");
