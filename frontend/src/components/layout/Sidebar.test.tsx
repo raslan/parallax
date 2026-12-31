@@ -6,7 +6,6 @@ import { Link, MemoryRouter } from "react-router";
 import { qk } from "@/lib/api";
 import { setSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
 import { Sidebar } from "./Sidebar";
-import { SidebarToggle } from "./SidebarToggle";
 
 afterEach(() => {
   cleanup();
@@ -28,7 +27,6 @@ const at = (path: string, { video = 1, image = 1 } = {}) => {
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[path]}>
-        <SidebarToggle />
         <Link to="/">go home</Link>
         <Link to="/files">go videos</Link>
         <Link to="/images">go images</Link>
@@ -122,6 +120,27 @@ describe("Sidebar", () => {
     fireEvent.pointerLeave(rail(), { pointerType: "mouse" });
     wait(1000);
     expect(rail().dataset.wide).toBe("false");
+    vi.useRealTimers();
+  });
+
+  it("names the open area beside its button", () => {
+    at("/image-compress");
+    expect(rail().textContent).toMatch(/^Images/);
+    cleanup();
+    at("/settings");
+    expect(rail().textContent).toMatch(/^Settings/);
+  });
+
+  it("closes at once when collapsed, though the mouse is still on it", () => {
+    vi.useFakeTimers();
+    at("/files");
+    fireEvent.pointerEnter(rail(), { pointerType: "mouse" });
+    act(() => void vi.advanceTimersByTime(1000));
+    fireEvent.click(screen.getByRole("button", { name: "Collapse sidebar" }));
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(rail().dataset.wide).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: "Expand sidebar" }));
+    expect(rail().dataset.wide).toBe("true");
     vi.useRealTimers();
   });
 

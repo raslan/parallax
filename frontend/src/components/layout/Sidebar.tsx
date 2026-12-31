@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useRef } from "react";
 import { NavLink, useLocation } from "react-router";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
+import { IconButton } from "@/components/IconButton";
 import { usePeek } from "@/hooks/usePeek";
 import { usePlaceLink } from "@/hooks/usePlaceLink";
 import { setSidebarCollapsed, useSidebarCollapsed } from "@/hooks/useSidebarCollapsed";
@@ -28,17 +30,18 @@ function useOpenForArea(area: string | null) {
 }
 
 /**
- * The pages of the open area. Collapsed (`SidebarToggle`) it is a rail of icons, which opens over
- * the page for a look, without moving it.
+ * The pages of the open area. Collapsed it is a rail of icons, which opens over the page for a
+ * look, without moving it. Its button stays in one place, so it never leaves the mouse on it.
  */
 export function Sidebar({ className }: { className?: string }) {
-  const { items, activeTab } = useSectionNav();
+  const { items, section, activeTab } = useSectionNav();
   const placeLink = usePlaceLink();
   const collapsed = useSidebarCollapsed();
   const peek = usePeek();
   const onSettings = useLocation().pathname === "/settings";
   useOpenForArea(onSettings ? "settings" : activeTab);
   const wide = !collapsed || peek.open;
+  const Toggle = collapsed ? PanelLeftOpen : PanelLeftClose;
   const label = cn("transition-opacity", !wide && "opacity-0");
 
   return (
@@ -58,9 +61,26 @@ export function Sidebar({ className }: { className?: string }) {
           wide && collapsed && "shadow-xl",
         )}
       >
+        <div className="flex items-center px-2 pt-2">
+          <IconButton
+            label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-expanded={!collapsed}
+            onClick={() => {
+              peek.close();
+              setSidebarCollapsed(!collapsed);
+            }}
+            className="flex h-9 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-[hsl(var(--sidebar-accent))] hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring pointer-coarse:h-11"
+          >
+            <Toggle className="h-4 w-4" />
+          </IconButton>
+          <p className={cn("truncate text-sm font-medium", label)}>
+            {onSettings ? "Settings" : section.label}
+          </p>
+        </div>
+
         <nav
           aria-label={onSettings ? "Settings sections" : "Pages"}
-          className="flex-1 overflow-x-hidden overflow-y-auto px-2 py-3"
+          className="flex-1 overflow-x-hidden overflow-y-auto px-2 pt-1.5 pb-3"
         >
           <div className="space-y-0.5">
             {onSettings ? (

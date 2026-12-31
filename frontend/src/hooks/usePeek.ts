@@ -18,6 +18,11 @@ export function usePeek() {
 
   return {
     open,
+    /** Closes it now; it opens again the next time the mouse comes to it. */
+    close: () => {
+      clearTimeout(timer.current);
+      setOpen(false);
+    },
     handlers: {
       onPointerEnter: (e: PointerEvent) => {
         if (e.pointerType === "mouse") after(OPEN_MS, true);
