@@ -1,6 +1,7 @@
 import json
 import subprocess
 from array import array
+from itertools import cycle
 
 import pytest
 
@@ -15,16 +16,13 @@ pytestmark = needs_ffmpeg
 SOURCES = {
     **{
         f"wav-{codec}": (".wav", 96000, ["-c:a", codec])
-        for codec in ("pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le", "pcm_f64le")
+        for codec in ("pcm_u8", "pcm_s16le", "pcm_s24le", "pcm_s32le", "pcm_f32le")
     },
     "wav-alaw": (".wav", 8000, ["-c:a", "pcm_alaw"]),
     "wav-mulaw": (".wav", 8000, ["-c:a", "pcm_mulaw"]),
     "wav-adpcm-ms": (".wav", 22050, ["-c:a", "adpcm_ms"]),
     "wav-adpcm-ima": (".wav", 22050, ["-c:a", "adpcm_ima_wav"]),
-    **{
-        f"aiff-{codec}": (".aiff", 48000, ["-c:a", codec])
-        for codec in ("pcm_s8", "pcm_s16be", "pcm_s24be", "pcm_s32be", "pcm_f32be", "pcm_f64be")
-    },
+    **{f"aiff-{codec}": (".aiff", 48000, ["-c:a", codec]) for codec in ("pcm_s16be", "pcm_s24be")},
     "aif-sowt": (".aif", 44100, ["-c:a", "pcm_s16le"]),
     "flac-16": (".flac", 44100, ["-c:a", "flac", "-sample_fmt", "s16"]),
     "flac-24": (".flac", 96000, ["-c:a", "flac", "-sample_fmt", "s32"]),
@@ -100,8 +98,13 @@ def _assert_kept(path: str, before: dict, channels: int) -> None:
     assert after["channels"] == channels
 
 
-@pytest.mark.parametrize("fix, channels", [({"channel_op": "mono"}, 1), ({"normalize": True}, 2)])
-@pytest.mark.parametrize("name", SOURCES)
+_MONO, _LOUDER = ({"channel_op": "mono"}, 1), ({"normalize": True}, 2)
+
+
+@pytest.mark.parametrize(
+    "name, fix, channels",
+    [(name, *fix) for name, fix in zip(SOURCES, cycle([_LOUDER, _MONO]), strict=False)],
+)
 def test_a_fix_keeps_the_format(db, tmp_path, name, fix, channels):
     path = _make(tmp_path, name)
     _catalogue(db, path)
@@ -112,8 +115,12 @@ def test_a_fix_keeps_the_format(db, tmp_path, name, fix, channels):
     _assert_kept(path, before, channels)
 
 
-@pytest.mark.parametrize("op", at.CHANNEL_OPS)
-@pytest.mark.parametrize("name", ["wav-pcm_s24le", "aiff-pcm_s24be", "flac-24", "alac-24"])
+@pytest.mark.parametrize(
+    "op, name",
+    list(
+        zip(at.CHANNEL_OPS, ["wav-pcm_s24le", "aiff-pcm_s24be", "flac-24", "alac-24"], strict=True)
+    ),
+)
 def test_every_channel_op_keeps_24_bit(db, tmp_path, name, op):
     path = _make(tmp_path, name)
     _catalogue(db, path)

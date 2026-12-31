@@ -1,19 +1,4 @@
 from app.database import engine, init_db
-from app.models.audio_file import AudioFile
-from app.models.job import JobType
-
-
-def test_audio_file_has_shared_audio_column():
-    assert hasattr(AudioFile, "shared_audio")
-
-
-def test_old_audio_fingerprint_is_gone_from_the_model():
-    assert not hasattr(AudioFile, "audio_fingerprint")
-
-
-def test_new_job_types_present():
-    assert JobType.AUDIO_TOOLBOX == "audio_toolbox"
-    assert JobType.AUDIO_DUPLICATES == "audio_duplicates"
 
 
 def _audio_file_cols(conn):

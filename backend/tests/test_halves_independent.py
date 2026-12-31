@@ -12,7 +12,10 @@ FRONTEND_PATH = re.compile(r"(^|[\s'\"`])(\.\./)*frontend/")
 
 def _strings(path: Path):
     """String values a program could use as a path. A docstring is documentation, not a path."""
-    tree = ast.parse(path.read_text(encoding="utf-8"))
+    text = path.read_text(encoding="utf-8")
+    if "frontend/" not in text:
+        return
+    tree = ast.parse(text)
     docstrings = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr)}
     for node in ast.walk(tree):
         if (

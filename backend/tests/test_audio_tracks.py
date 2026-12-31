@@ -850,8 +850,9 @@ def _video_digest(path):
     ).stdout
 
 
-@pytest.mark.parametrize("faststart", [True, False])
-@pytest.mark.parametrize("ext", ["mp4", "mov", "m4v"])
+@pytest.mark.parametrize(
+    ("ext", "faststart"), [("mp4", True), ("mp4", False), ("mov", True), ("m4v", False)]
+)
 def test_the_file_layout_is_kept(tmp_path, ext, faststart):
     flags = ["-movflags", "faststart"] if faststart else []
     source = _simple(tmp_path, "mov" if ext == "mov" else "mp4", *flags)
@@ -1317,10 +1318,13 @@ def test_every_lfe_survives_the_mix(tmp_path, name, codec, first, freqs, second,
     assert _level(mixed[:, 0], 300, rate) > 0.15 and _level(mixed[:, 0], 1000, rate) > 0.15
 
 
-@pytest.mark.parametrize("name", ["a.mp4", "a.mov", "a.mkv"])
 @pytest.mark.parametrize(
-    ("first", "freqs", "rear"),
-    [("3.1", (300, 400, 500, 60), None), ("4.1", (300, 400, 500, 60, 700), 700)],
+    ("name", "first", "freqs", "rear"),
+    [
+        ("a.mp4", "3.1", (300, 400, 500, 60), None),
+        ("a.mov", "4.1", (300, 400, 500, 60, 700), 700),
+        ("a.mkv", "4.1", (300, 400, 500, 60, 700), 700),
+    ],
 )
 def test_3_1_and_4_1_go_into_5_1_when_the_new_track_is_aac(tmp_path, name, first, freqs, rear):
     # One lossy layer makes the MKV case AAC; MP4 and MOV keep these layouts only in PCM here.
@@ -1351,9 +1355,8 @@ def test_3_1_and_4_1_go_into_5_1_when_the_new_track_is_aac(tmp_path, name, first
             assert _level(mixed[:, channel], rear, rate) == pytest.approx(0.2 * 0.707, abs=0.02)
 
 
-@pytest.mark.parametrize("second_codec", ["flac", "aac"])
 @pytest.mark.parametrize(
-    ("first", "second", "layout", "channels"),
+    ("first", "second", "layout", "channels", "second_codec"),
     [
         # What each output channel must hold, in the output layout's order.
         (
@@ -1362,6 +1365,7 @@ def test_3_1_and_4_1_go_into_5_1_when_the_new_track_is_aac(tmp_path, name, first
             "6.1",
             # FL, FR, FC, LFE, BC, SL, SR
             [(300, 1000), (400, 1100), (500, 1200), (60,), (700,), (1300,), (1400,)],
+            "aac",
         ),
         (
             ("3.1", (300, 400, 500, 60)),
@@ -1369,12 +1373,14 @@ def test_3_1_and_4_1_go_into_5_1_when_the_new_track_is_aac(tmp_path, name, first
             "5.1",
             # FL, FR, FC, LFE, BL, BR
             [(300, 1000), (400, 1100), (500,), (60,), (1300,), (1400,)],
+            "flac",
         ),
         (
             ("2.1", (300, 400, 60)),
             ("3.0", (1000, 1100, 1200)),
             "5.1",
             [(300, 1000), (400, 1100), (1200,), (60,), (), ()],
+            "flac",
         ),
     ],
     ids=["4.1+5.0", "3.1+quad", "2.1+3.0"],

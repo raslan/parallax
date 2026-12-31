@@ -1,4 +1,4 @@
-from app.services.srt_io import Cue, format_timestamp, parse_srt, write_srt
+from app.services.srt_io import format_timestamp, parse_srt, write_srt
 
 SAMPLE = (
     "﻿1\r\n00:00:01,000 --> 00:00:02,500\r\nHello there.\r\n\r\n"
@@ -38,10 +38,6 @@ def test_roundtrip_keeps_times_and_text():
 def test_timestamp_rounds_to_milliseconds():
     assert format_timestamp(3661.0015) == "01:01:01,002"
     assert format_timestamp(0) == "00:00:00,000"
-
-
-def test_cue_is_a_value():
-    assert Cue(1.0, 2.0, "x") == Cue(1.0, 2.0, "x")
 
 
 def test_a_blank_line_before_the_byte_order_mark_does_not_hide_the_first_cue():

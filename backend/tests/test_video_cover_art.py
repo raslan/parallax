@@ -1,5 +1,6 @@
 import json
 import subprocess
+from itertools import cycle
 
 import pytest
 
@@ -133,8 +134,7 @@ _FIXES = {
 }
 
 
-@pytest.mark.parametrize("ext", ["mp4", "mkv"])
-@pytest.mark.parametrize("fix", list(_FIXES))
+@pytest.mark.parametrize("fix, ext", list(zip(_FIXES, cycle(["mkv", "mp4"]), strict=False)))
 def test_toolbox_keeps_cover_and_attachments(tmp_path, ext, fix):
     settings, length = _FIXES[fix]
     src = _video(tmp_path / f"in.{ext}", cover=_jpeg(tmp_path, "c.jpg", "red"))

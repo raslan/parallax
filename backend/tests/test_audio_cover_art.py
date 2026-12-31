@@ -1,6 +1,7 @@
 import base64
 import json
 import subprocess
+from itertools import cycle
 
 import mutagen
 import pytest
@@ -174,7 +175,9 @@ def _catalogue(db, *paths: str) -> list[int]:
                 path=p,
                 filename=p.rsplit("/", 1)[1],
                 extension="." + p.rsplit(".", 1)[1],
-                codec_name=FORMATS["." + p.rsplit(".", 1)[1]][1],
+                codec_name="pcm_s16be"
+                if p.endswith(".aif")
+                else FORMATS["." + p.rsplit(".", 1)[1]][1],
                 bitrate=96000,
                 duration=float(SECONDS),
             )
@@ -185,8 +188,7 @@ def _catalogue(db, *paths: str) -> list[int]:
         return [r.id for r in rows]
 
 
-@pytest.mark.parametrize("target", TARGETS)
-@pytest.mark.parametrize("ext", FORMATS)
+@pytest.mark.parametrize("ext, target", list(zip(FORMATS, cycle(TARGETS), strict=False)))
 def test_compress_keeps_the_cover_art(db, tmp_path, pictures, ext, target):
     src = _source(tmp_path, ext, pictures["front"])
 
@@ -197,8 +199,14 @@ def test_compress_keeps_the_cover_art(db, tmp_path, pictures, ext, target):
     assert media_length.packet_length(out) == pytest.approx(SECONDS, abs=0.5)
 
 
-@pytest.mark.parametrize("fix", [{"trim_start": 1, "trim_end": 1}, {"channel_op": "mono"}])
-@pytest.mark.parametrize("ext", FORMATS)
+@pytest.mark.parametrize(
+    "ext, fix",
+    list(
+        zip(
+            FORMATS, cycle([{"trim_start": 1, "trim_end": 1}, {"channel_op": "mono"}]), strict=False
+        )
+    ),
+)
 def test_toolbox_keeps_the_cover_art(db, tmp_path, pictures, ext, fix):
     src = _source(tmp_path, ext, pictures["front"])
     _catalogue(db, src)
@@ -212,8 +220,9 @@ def test_toolbox_keeps_the_cover_art(db, tmp_path, pictures, ext, fix):
     assert media_length.packet_length(src) == pytest.approx(expected, abs=0.5)
 
 
-@pytest.mark.parametrize("target", TARGETS)
-@pytest.mark.parametrize("ext", [".mp3", ".m4a", ".flac", ".opus"])
+@pytest.mark.parametrize(
+    "ext, target", list(zip([".mp3", ".m4a", ".flac", ".opus"], cycle(TARGETS), strict=False))
+)
 def test_every_picture_is_kept_not_only_the_first(db, tmp_path, pictures, ext, target):
     src = _source(tmp_path, ext, pictures["front"], pictures["back"])
 

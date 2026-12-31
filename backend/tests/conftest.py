@@ -1,4 +1,5 @@
 import os
+import shutil
 
 import pytest
 from fastapi.testclient import TestClient
@@ -36,7 +37,15 @@ def db(engine):
 
 TEST_USERNAME = "tester"
 TEST_PASSWORD = "test-password-123"
+# The real cost is slow on purpose; test_auth_service.py checks it.
+_REAL_SCRYPT_N = auth_svc._SCRYPT_N
+auth_svc._SCRYPT_N = 2**4
 _TEST_HASH = auth_svc.hash_password(TEST_PASSWORD)
+
+
+@pytest.fixture
+def real_password_cost(monkeypatch):
+    monkeypatch.setattr(auth_svc, "_SCRYPT_N", _REAL_SCRYPT_N)
 
 
 @pytest.fixture(autouse=True)
@@ -249,13 +258,23 @@ def lib_env(client, engine, tmp_path, monkeypatch):
     wipe()
 
 
+@pytest.fixture(scope="session")
+def _empty_db(tmp_path_factory):
+    path = tmp_path_factory.mktemp("empty-db") / "fs.db"
+    e = create_engine(f"sqlite:///{path}")
+    Base.metadata.create_all(bind=e)
+    e.dispose()
+    return path
+
+
 @pytest.fixture
-def fs_db(tmp_path, monkeypatch):
+def fs_db(tmp_path, monkeypatch, _empty_db):
     from sqlalchemy import event
 
     import app.database
     from app.services import audio_scanner, image_scanner, observatory_data, scanner, thumb_warm
 
+    shutil.copyfile(_empty_db, tmp_path / "fs.db")
     engine = create_engine(
         f"sqlite:///{tmp_path / 'fs.db'}", connect_args={"check_same_thread": False}
     )
@@ -266,7 +285,6 @@ def fs_db(tmp_path, monkeypatch):
         cur.execute("PRAGMA foreign_keys=ON")
         cur.close()
 
-    Base.metadata.create_all(bind=engine)
     factory = sessionmaker(bind=engine)
     for mod in (app.database, scanner, audio_scanner, image_scanner, thumb_warm, observatory_data):
         monkeypatch.setattr(mod, "SessionLocal", factory)

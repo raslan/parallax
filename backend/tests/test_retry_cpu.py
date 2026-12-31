@@ -1,22 +1,6 @@
 import json
 
 from app.services import retry_cpu as rc
-from app.services import splice as sp
-
-
-def test_software_encoder_names():
-    assert [rc.software_encoder(c) for c in ("h264", "hevc", "av1")] == [
-        "libx264",
-        "libx265",
-        "libsvtav1",
-    ]
-    assert rc.software_encoder("vp9") == "libx264"
-
-
-def test_splice_still_exposes_the_moved_symbols():
-    assert sp.GPU_FAILED_PREFIX == rc.GPU_FAILED_PREFIX == "GPU encode failed"
-    assert sp.software_encoder is rc.software_encoder
-    assert issubclass(sp.GpuEncodeFailed, RuntimeError)
 
 
 def test_mark_gpu_failed_round_trips_and_dedupes():

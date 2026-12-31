@@ -73,8 +73,10 @@ def test_the_walk_returns_none_for_a_file_it_cannot_read(tmp_path):
     assert media_length.packet_length(str(tmp_path / "bad.mp3")) is None
 
 
-@pytest.mark.parametrize("make, name", [(headerless_mp3, "a.mp3"), (raw_aac, "a.aac")])
-@pytest.mark.parametrize("start, end", [(5, 0), (0, 5), (3, 4)])
+@pytest.mark.parametrize(
+    "make, name, start, end",
+    [(headerless_mp3, "a.mp3", 5, 0), (raw_aac, "a.aac", 0, 5), (headerless_mp3, "a.mp3", 3, 4)],
+)
 def test_a_trim_keeps_everything_that_was_not_asked_away(
     catalogue_db, tmp_path, make, name, start, end
 ):

@@ -6,6 +6,12 @@ from app.services import gpu_accel as ga
 from app.services.gpu_pool import GPUDevice
 
 
+@pytest.fixture(autouse=True)
+def _poll_quickly(monkeypatch):
+    real = ga.time.sleep
+    monkeypatch.setattr(ga.time, "sleep", lambda seconds: real(min(seconds, 0.02)))
+
+
 def cards(n):
     return [GPUDevice("nvidia", str(i), f"GPU {i}", "nvenc") for i in range(n)]
 

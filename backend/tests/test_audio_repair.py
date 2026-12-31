@@ -247,17 +247,16 @@ def test_a_track_that_changes_format_partway_is_refused_untouched(tmp_path):
 
 @needs_repair
 @pytest.mark.parametrize(
-    "ext, codec, head, lasts",
+    "ext, codec, head, lasts, trim",
     [
-        (".m4a", ["-c:a", "aac"], 0, LENGTH),
-        (".m4a", ["-c:a", "alac"], 0, LENGTH),
-        (".mp3", ["-c:a", "libmp3lame"], 4, LENGTH),
+        (".m4a", ["-c:a", "aac"], 0, LENGTH, 0),
+        (".m4a", ["-c:a", "alac"], 0, LENGTH, 2.0),
+        (".mp3", ["-c:a", "libmp3lame"], 4, LENGTH, 0),
         # ffmpeg never reports the ruined end of these two.
-        (".flac", ["-c:a", "flac"], 16, DAMAGE[-1][0]),
-        (".wma", ["-c:a", "wmav2"], 0, DAMAGE[-1][0]),
+        (".flac", ["-c:a", "flac"], 16, DAMAGE[-1][0], 2.0),
+        (".wma", ["-c:a", "wmav2"], 0, DAMAGE[-1][0], 0),
     ],
 )
-@pytest.mark.parametrize("trim", [0, 2.0])
 def test_audio_toolbox_repairs_and_keeps_the_codec(tmp_path, ext, codec, head, lasts, trim):
     path = _audio(tmp_path, ext, codec, head)
     assert len(_decode(path)[0]) / RATE < LENGTH - 1

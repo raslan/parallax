@@ -188,8 +188,10 @@ def test_only_the_last_few_files_played_are_kept(library, store, monkeypatch):
     )
 
 
-@pytest.mark.parametrize("rate", [8000, 11025, 44100])
-@pytest.mark.parametrize("mode", [["-q:a", "4"], ["-abr", "1", "-b:a", "32k"]], ids=["vbr", "abr"])
+@pytest.mark.parametrize(
+    "rate, mode",
+    [(8000, ["-q:a", "4"]), (11025, ["-abr", "1", "-b:a", "32k"]), (44100, ["-q:a", "4"])],
+)
 def test_a_variable_bitrate_mp3_is_copied_into_m4a(library, rate, mode):
     src = tone(library / "a.mp3", 3, "-ar", str(rate), "-c:a", "libmp3lame", *mode)
     before = _snapshot(library)

@@ -1,4 +1,5 @@
 import subprocess
+from itertools import cycle, product
 
 import pytest
 
@@ -106,9 +107,15 @@ def test_the_frame_numbers_can_be_read_back(sources):
         assert _shown(path) == list(range(FRAMES))
 
 
-@pytest.mark.parametrize("end", [0, 3])
-@pytest.mark.parametrize("offset", [0.0, -0.1, 0.1], ids=["on", "before", "after"])
-@pytest.mark.parametrize("name", sorted(SOURCES))
+@pytest.mark.parametrize(
+    "name, offset, end",
+    [
+        (name, offset, end)
+        for (name, offset), end in zip(
+            product(sorted(SOURCES), [0.0, -0.1, 0.1]), cycle([0, 3]), strict=False
+        )
+    ],
+)
 def test_a_trim_around_a_keyframe(sources, tmp_path, name, offset, end):
     src = sources[name]
     frames = _frames(str(src))

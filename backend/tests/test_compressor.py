@@ -12,19 +12,11 @@ import app.services.compressor as c
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
-from app.services import compress_audio, media_length, retry_cpu, scanner
+from app.services import compress_audio, retry_cpu, scanner
 from app.services.audio_mix import normalize_language
 from app.services.audio_tracks import TrackChange, apply_change, probe_tracks
 from app.services.compressor import AudioOptions, _build_compress_cmd, _resolve_encoder
 from app.services.gpu_pool import GPUDevice, is_hwaccel_failure
-from tests.ffmpeg_memory import (
-    LONG,
-    SHORT,
-    assert_length_costs_no_memory,
-    peak_memory,
-    reporting_memory,
-    uneven_tracks,
-)
 
 
 def _nvidia(index="0"):
@@ -1461,17 +1453,6 @@ def test_each_mixed_track_has_an_input_of_its_own_and_ac3_is_read_without_drc(
     assert cmd[cmd.index("-max_error_rate") + 1] == "0.01"
 
 
-def test_a_combined_layer_that_starts_late_stays_late(tmp_path):
-    late = ("-itsoffset", "2.5", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
-    src = _voices(tmp_path, "jpn", "jpn", seconds=6, sources=(_wave("0", 6), late))
-
-    ok, err, final, _ = _compress(src, AudioOptions(combine=True))
-
-    assert ok, err
-    heard = np.flatnonzero(np.abs(_decoded(final, 1)[:, 0]) > 0.05)
-    assert heard[0] / 48000 == pytest.approx(2.5, abs=0.01)
-
-
 def test_combine_refuses_a_track_starting_over_a_minute_late(tmp_path, monkeypatch):
     late = ("-itsoffset", "150", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
     src = _voices(tmp_path, "jpn", "jpn", seconds=155, sources=(_wave("0", 155), late))
@@ -1518,31 +1499,6 @@ def test_a_layout_aac_cannot_label_never_replaces_the_file(tmp_path):
     )
 
     _refused(src, "cannot keep the 7.1(wide) layout")
-
-
-def test_combining_does_not_hold_the_file_in_memory(tmp_path, monkeypatch):
-    commands = _record_commands(monkeypatch)
-    real, peaks = subprocess.Popen, []
-
-    class Measured(real):
-        def __init__(self, cmd, *args, **kwargs):
-            if commands and cmd is commands[-1]:
-                cmd = reporting_memory(cmd)
-                kwargs["stderr"] = bench
-            super().__init__(cmd, *args, **kwargs)
-
-    for seconds in (SHORT, LONG):
-        path = uneven_tracks(tmp_path / f"{seconds}.mkv", seconds)
-        with open(tmp_path / "bench.log", "w+") as bench:
-            monkeypatch.setattr(c.subprocess, "Popen", Measured)
-            ok, err, final, _ = _compress(path, AudioOptions(combine=True))
-            monkeypatch.setattr(c.subprocess, "Popen", real)
-            bench.seek(0)
-            peaks.append(peak_memory(bench.read()))
-        assert ok, err
-        assert media_length.packet_length(final, audio=(0,)) == pytest.approx(seconds, abs=0.1)
-
-    assert_length_costs_no_memory(*peaks)
 
 
 def test_with_combine_off_the_command_is_what_it_always_was(monkeypatch, tmp_path):

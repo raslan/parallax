@@ -21,10 +21,11 @@ def _int_id_paths() -> list[str]:
     return paths
 
 
-@pytest.mark.parametrize("path", _int_id_paths())
-def test_get_with_an_id_too_large_is_not_a_server_error(client, path):
-    r = client.get(path)
-    assert r.status_code < 500, r.text
+def test_get_with_an_id_too_large_is_never_a_server_error(client):
+    paths = _int_id_paths()
+    assert len(paths) > 20
+    broken = [path for path in paths if client.get(path).status_code >= 500]
+    assert broken == []
 
 
 def test_the_answer_is_404(client):

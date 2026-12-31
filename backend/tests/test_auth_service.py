@@ -20,7 +20,7 @@ def user(db):
     return svc.create_user(db, "Alice", "correct horse battery")
 
 
-def test_hash_round_trip_and_format():
+def test_hash_round_trip_and_format(real_password_cost):
     stored = svc.hash_password("hunter2hunter2")
     assert stored.startswith("scrypt$32768$")
     assert svc.verify_password("hunter2hunter2", stored)

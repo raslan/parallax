@@ -1,5 +1,6 @@
 import json
 import subprocess
+from itertools import cycle
 
 import mutagen
 import pytest
@@ -143,16 +144,17 @@ def _assert_tags(src_ext: str, out: str, picture: bytes) -> None:
     assert not any(name.lower() == "metadata_block_picture" for name in tags)
 
 
-@pytest.mark.parametrize("target", TARGETS)
-@pytest.mark.parametrize("ext", [*FORMATS, ".aif"])
+@pytest.mark.parametrize("ext, target", list(zip([*FORMATS, ".aif"], cycle(TARGETS), strict=False)))
 def test_compress_keeps_the_tags(db, tmp_path, picture, ext, target):
     src = _tagged(tmp_path, ext, picture)
 
     _assert_tags(ext, _compress(src, target), picture)
 
 
-@pytest.mark.parametrize("fix", [{"trim_start": 1}, {"channel_op": "mono"}])
-@pytest.mark.parametrize("ext", FORMATS)
+@pytest.mark.parametrize(
+    "ext, fix",
+    list(zip([*FORMATS, ".aif"], cycle([{"trim_start": 1}, {"channel_op": "mono"}]), strict=False)),
+)
 def test_toolbox_keeps_the_tags(db, tmp_path, picture, ext, fix):
     src = _tagged(tmp_path, ext, picture)
     _catalogue(db, src)

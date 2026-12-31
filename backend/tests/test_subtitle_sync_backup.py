@@ -149,10 +149,3 @@ def test_restore_original_route(client, movie, monkeypatch):
         "/api/subtitles/restore-original", json={"video_path": video, "subtitle_path": sub}
     )
     assert r.status_code == 404
-
-
-def test_settings_no_longer_has_auto_sync(client):
-    assert "subtitle_auto_sync" not in client.get("/api/settings").json()
-    r = client.patch("/api/settings", json={"subtitle_auto_sync": True})
-    assert r.status_code == 200
-    assert "subtitle_auto_sync" not in r.json()

@@ -344,6 +344,7 @@ def test_watcher_reconciled_once_per_batch(env):
     assert env.applied[0][2] == frozenset({str(env.dir / "a_2x.jpg"), str(env.dir / "b_2x.jpg")})
 
 
+@pytest.mark.real_models
 def test_real_model_tiles_match_whole_image():
     pytest.importorskip("ncnn")
     from app.services import _image_upscaler_impl as impl

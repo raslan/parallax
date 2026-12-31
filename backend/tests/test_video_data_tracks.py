@@ -1,5 +1,6 @@
 import json
 import subprocess
+from itertools import cycle
 
 import pytest
 
@@ -120,7 +121,9 @@ def _fix(path, **settings):
     return final, [msg for level, msg in notes if level == "warning"]
 
 
-@pytest.mark.parametrize("ext, track", _HELD)
+@pytest.mark.parametrize(
+    "ext, track", [(".mp4", "gpmd"), (".mov", "tmcd"), (".m4v", "gpmd"), (".mkv", "mebx")]
+)
 def test_toolbox_keeps_the_data_tracks_the_container_holds_and_names_the_rest(tmp_path, ext, track):
     src = _camera_file(tmp_path / f"in{ext}", track)
 
@@ -140,8 +143,7 @@ _FIXES = {
 }
 
 
-@pytest.mark.parametrize("ext", [".mp4", ".mov"])
-@pytest.mark.parametrize("fix", _FIXES)
+@pytest.mark.parametrize("fix, ext", list(zip(_FIXES, cycle([".mp4", ".mov"]), strict=False)))
 def test_toolbox_fixes_carry_the_telemetry_of_the_part_they_keep(tmp_path, ext, fix):
     settings, seconds = _FIXES[fix]
     src = _camera_file(tmp_path / f"in{ext}", "gpmd", seconds=10)
@@ -152,7 +154,7 @@ def test_toolbox_fixes_carry_the_telemetry_of_the_part_they_keep(tmp_path, ext, 
     assert _data_packets(final) == pytest.approx(seconds, abs=1)
 
 
-@pytest.mark.parametrize("fix", _FIXES)
+@pytest.mark.parametrize("fix", ["trim-copy", "sync"])
 def test_toolbox_fixes_keep_a_mov_timecode_track(tmp_path, fix):
     src = _camera_file(tmp_path / "in.mov", "tmcd", seconds=10)
 

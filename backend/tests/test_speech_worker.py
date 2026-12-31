@@ -24,7 +24,7 @@ class WhisperModel:
         assert audio.dtype.name == "float32" and kw.get("vad_filter") is True
         def gen():
             for i in range(50):
-                time.sleep(0.2)
+                time.sleep(0.04)
                 yield _Seg(i * 1.0, i * 1.0 + 0.9, f" line {i} ")
         return gen(), _Info()
 """
@@ -104,7 +104,7 @@ def test_cancel_stops_the_worker_between_segments_and_cleans_up(tmp_path, stub_w
             str(audio),
             50.0,
             "en",
-            lambda: time.monotonic() - started > 1.5,
+            lambda: time.monotonic() - started > 0.6,
         )
     assert time.monotonic() - started < 6
     assert [p for p in os.listdir(tmp_path) if "state" in p] == []
@@ -113,7 +113,7 @@ def test_cancel_stops_the_worker_between_segments_and_cleans_up(tmp_path, stub_w
 def test_a_worker_that_will_not_stop_is_terminated(tmp_path, monkeypatch):
     d = tmp_path / "stub"
     d.mkdir()
-    (d / "faster_whisper.py").write_text(STUB.replace("time.sleep(0.2)", "time.sleep(60)"))
+    (d / "faster_whisper.py").write_text(STUB.replace("time.sleep(0.04)", "time.sleep(60)"))
     monkeypatch.syspath_prepend(str(d))
     speech.release_sessions()
     audio = tmp_path / "audio.f32"

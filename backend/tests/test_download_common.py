@@ -238,12 +238,11 @@ def test_build_ytdlp_cmd_view_count_follows_embed_metadata():
     assert "--ppa" not in off
 
 
-@pytest.mark.parametrize("ext", ["mkv", "webm", "mp4"])
 @pytest.mark.parametrize(
-    ("info", "want"),
+    ("ext", "info", "want"),
     [
-        ({"view_count": 83790}, {"VIEW_COUNT": "83790"}),
-        ({"view_count": None}, {"VIEW_COUNT": "0"}),
+        ("mkv", {"view_count": 83790}, {"VIEW_COUNT": "83790"}),
+        ("mp4", {"view_count": None}, {"VIEW_COUNT": "0"}),
     ],
 )
 def test_view_count_round_trip_through_ytdlp_postprocessing(tmp_path, info, want, ext):

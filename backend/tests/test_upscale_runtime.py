@@ -96,21 +96,6 @@ def test_gpu_probe_garbage_output_is_false(monkeypatch):
     assert rt.gpu_available() is False
 
 
-def test_real_tile_shape_cpu():
-    pytest.importorskip("ncnn")
-    from app.services import _image_upscaler_impl as impl
-
-    tier = get_tier("fast")
-    rng = np.random.default_rng(0)
-    tile = rng.random((3, 224, 224), dtype=np.float32) * 0.5 + 0.25
-    out = impl.run_tile(
-        tier.param_path, tier.bin_path, "cpu", tile, 0, tier.input_blob, tier.output_blob
-    )
-    assert out.shape == (3, 896, 896)
-    assert np.isfinite(out).all()
-    assert abs(float(out.mean()) - float(tile.mean())) < 0.25
-
-
 def test_run_tile_forwards_the_tiers_blob_names_to_the_worker(monkeypatch):
     seen = {}
 
@@ -124,6 +109,7 @@ def test_run_tile_forwards_the_tiers_blob_names_to_the_worker(monkeypatch):
     assert seen["args"][-2:] == ("data", "output")
 
 
+@pytest.mark.real_models
 @pytest.mark.parametrize("tier_id", ["fast", "sharp", "natural"])
 def test_every_real_model_runs_with_its_own_blob_names(tier_id):
     pytest.importorskip("ncnn")

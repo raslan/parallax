@@ -16,7 +16,7 @@ def db(fs_db, monkeypatch):
 
 def _clip(path, seconds: int, gop_s: int) -> str:
     """Each second of the picture has its own brightness, so a frame says where it came from."""
-    picture = f"color=black:s=320x240:r=25:d={seconds},geq=lum='16+floor(T)*4':cb=128:cr=128"
+    picture = f"color=black:s=64x48:r=25:d={seconds},geq=lum='16+floor(T)*4':cb=128:cr=128"
     ffmpeg(
         "-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", f"sine=d={seconds}",
         "-c:v", "libx264", "-g", 25 * gop_s, "-pix_fmt", "yuv420p", "-c:a", "aac", path,

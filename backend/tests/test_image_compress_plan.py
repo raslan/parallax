@@ -78,10 +78,6 @@ def test_output_extension(name, fmt, ext):
     assert plan.output_extension(f"/x/{name}", fmt) == ext
 
 
-def test_output_formats():
-    assert plan.OUTPUT_FORMATS == ("same", "jpeg", "webp", "png")
-
-
 def test_result_path_unchanged_extension_is_source():
     assert plan.result_path("/x/a.jpg", "same", lambda p: True) == "/x/a.jpg"
     assert plan.result_path("/x/a.jpeg", "same", lambda p: True) == "/x/a.jpeg"
