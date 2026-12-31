@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from sqlalchemy.orm import sessionmaker
 
@@ -69,6 +71,23 @@ def test_start_rejects_trim_longer_than_duration(client, seeded):
     )
     assert r.status_code == 422
     assert "b.mp3" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("keep", [True, False])
+def test_the_job_says_whether_the_original_is_kept(client, seeded, engine, monkeypatch, keep):
+    async def enqueue(*_args):
+        pass
+
+    monkeypatch.setattr("app.api.audio_toolbox.enqueue", enqueue)
+    _lib, f1, _f2 = seeded
+    r = client.post(
+        "/api/audio-toolbox/start",
+        json={"file_ids": [f1], "normalize": True, "keep_original": keep},
+    )
+    assert r.status_code == 200
+    with sessionmaker(bind=engine)() as db:
+        job = db.get(Job, r.json()["job_id"])
+        assert json.loads(job.settings)["keep_original"] is keep
 
 
 def test_start_rejects_cross_library_selection(client, seeded, engine, tmp_path):

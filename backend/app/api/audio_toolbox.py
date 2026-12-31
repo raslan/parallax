@@ -59,7 +59,7 @@ async def start_audio_toolbox(req: AudioToolboxStartRequest, db: Session = Depen
         type=JobType.AUDIO_TOOLBOX,
         status=JobStatus.PENDING,
         library_id=library_ids.pop(),
-        settings=json.dumps(settings),
+        settings=json.dumps({**settings, "keep_original": req.keep_original}),
         total_files=len(files),
     )
     held = [ClaimedFile(f.id, f.path, f.size or 0, f.codec_name) for f in files]
