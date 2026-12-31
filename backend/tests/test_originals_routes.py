@@ -12,7 +12,7 @@ from app.models.audio_library import AudioLibrary
 from app.models.file import File, FileStatus
 from app.models.library import Library
 from app.models.original import Backup
-from app.services import originals, originals_catalogue
+from app.services import job_files, originals, originals_catalogue
 
 
 @pytest.fixture
@@ -199,3 +199,23 @@ def test_only_a_listed_stray_can_be_deleted_by_path(env):
     )
     assert res.status_code == 404
     assert os.path.exists(live)
+
+
+@pytest.mark.parametrize("held", ["a.webm", "a.mkv"], ids=["the original's place", "the result"])
+def test_a_file_a_job_is_working_on_cannot_be_restored_over(env, held):
+    env.library(Library)
+    original = env.file("a.webm")
+    result = env.file("a.mkv", b"smaller")
+    record = env.back_up("video", original, result)
+    held = str(env.root / held)
+    job_files.claim(7, "video", [job_files.ClaimedFile(1, held, 1)])
+
+    one = env.client.post(f"/api/originals/{record}/restore", json={})
+    many = env.client.post("/api/originals/restore-batch?kind=video", json={"ids": [record]})
+
+    assert one.status_code == 409 and "already in a job" in one.json()["detail"]
+    assert "already in a job" in many.json()["failed"][0]["error"]
+    assert (env.root / "a.mkv").read_bytes() == b"smaller" and not os.path.exists(original)
+
+    job_files.release(7)
+    assert env.client.post(f"/api/originals/{record}/restore", json={}).status_code == 200

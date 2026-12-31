@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.models.image import ImageFile
 from app.models.image_library import ImageLibrary
 from app.models.original import Backup
-from app.services import fs_watcher, observatory_data, originals, stats
+from app.services import fs_watcher, job_files, observatory_data, originals, stats
 from app.services.common import apply_lock
 from app.services.image_scanner import forget_image_row, generate_thumbnail
 from app.services.scanner import grab_frame
@@ -149,6 +149,8 @@ def listing(kind: Kind, db: Session, library_id: int | None = None) -> dict:
 
 
 def _put_back(kind: Kind, db: Session, record: Backup, numbered: bool) -> originals.Restored:
+    # A job would write its own result over what is put back, with the backup already used up.
+    job_files.refuse_busy_paths([record.original_path, record.result_path])
     original_size = record.backup_size + (record.clip_size or 0)
     with apply_lock:  # not while a swap or the watcher is working on the same files
         done = originals.restore(db, record, numbered)
@@ -197,6 +199,9 @@ def restore_batch(kind: Kind, db: Session, ids: list[int], numbered: bool = Fals
             continue
         except originals.Changed:
             result["failed"].append(_failure(record_id, record, "The backup file has changed"))
+            continue
+        except job_files.FilesBusy as busy:
+            result["failed"].append(_failure(record_id, record, str(busy)))
             continue
         except OSError as exc:
             logger.warning("Restore of %s failed", record.backup_path, exc_info=True)

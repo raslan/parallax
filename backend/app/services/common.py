@@ -196,18 +196,34 @@ def _follow_rename(old: str, new: str) -> None:
     follow_rename(old, new)
 
 
+def version_of(path: str) -> str | None:
+    """`file_version`, or None for a file that cannot be read."""
+    try:
+        return file_version(os.stat(path))
+    except OSError:
+        return None
+
+
 def replace_source(
-    tmp: str, src: str, dst: str, move_aside: Callable[[str], MovedAside] | None
+    tmp: str,
+    src: str,
+    dst: str,
+    move_aside: Callable[[str], MovedAside] | None,
+    version: str | None = None,
 ) -> str | None:
     """Put the finished temp file `tmp` in `src`'s place, under the name `dst`.
 
     `move_aside(src)` backs the source up and returns the handle on it; None means the source is
-    deleted. Returns why nothing was done when another file has the name, and raises when the
-    swap fails. Either way the source is left as it was and no partial file stays."""
+    deleted. `version` is what `version_of(src)` said when the job began to read it. Returns why
+    nothing was done when another file has the name or the source is not that version any more
+    (restored, or changed by another job), and raises when the swap fails. Either way the source
+    is left as it was and no partial file stays."""
     with staged_beside(tmp, dst) as staged, output_lock:
         if taken := output_name_taken(src, dst):
             return taken
-        os.stat(src)  # a source deleted while the job ran is not brought back
+        found = file_version(os.stat(src))  # raises: a deleted source is not brought back
+        if version is not None and found != version:
+            return "The file changed while it was being worked on, so nothing was changed"
         kept = move_aside(src) if move_aside else None
         try:
             os.replace(staged, dst)

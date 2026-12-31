@@ -75,6 +75,20 @@ def refuse_busy(kind: Kind, ids: Iterable[int]) -> None:
         _refuse(kind, set(ids))
 
 
+def refuse_busy_paths(paths: Iterable[str | None]) -> None:
+    wanted = set(paths)
+    with _lock:
+        names = [
+            os.path.basename(path)
+            for job in _jobs.values()
+            if not job.released
+            for path, entry in job.entries.items()
+            if path in wanted and entry.state in ("queued", "running")
+        ]
+    if names:
+        raise FilesBusy(names)
+
+
 def claim(job_id: int, kind: Kind, files: Sequence[ClaimedFile]) -> None:
     with _lock:
         _refuse(kind, {f.id for f in files})
