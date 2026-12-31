@@ -1,191 +1,150 @@
-import { useState, useMemo } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { Film, Wrench, Loader2, SearchX } from "lucide-react";
-import { EmptyState } from "@/components/EmptyState";
-import { GridSkeleton } from "@/components/Skeletons";
+import { useMemo, useState } from "react";
+import { Film, SearchX } from "lucide-react";
+import { ActionRow } from "@/components/ActionRow";
 import { ShellBody } from "@/components/browse/ShellBody";
+import { DrawerPage } from "@/components/drawer/DrawerPage";
+import { EmptyState } from "@/components/EmptyState";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
-import { toolboxApi, api } from "@/lib/api";
-import type { VideoFile } from "@/types/file";
-import { FileListHeader, ColHeader } from "@/components/FileSelectGrid";
-import { searchByName, sortByValue } from "@/lib/fileRows";
-import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
-import { videoSortValue } from "@/lib/videoRows";
+import { PageJobNotes } from "@/components/jobs/PageJobNotes";
+import { PageTitle } from "@/components/PageTitle";
+import { GridSkeleton } from "@/components/Skeletons";
+import { SmartSelectDialog } from "@/components/SmartSelectDialog";
+import { VideoFixOptions } from "@/components/toolbox/VideoFixOptions";
+import { FixButton } from "@/components/toolbox/FixButton";
+import { ToolboxListHeader } from "@/components/toolbox/ToolboxListHeader";
+import { TrimBadge, TrimCell } from "@/components/toolbox/TrimPreview";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { VideoPlayerModal } from "@/components/VideoPlayerModal";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useDrawer } from "@/hooks/useDrawer";
+import { useFixes } from "@/hooks/useFixes";
+import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useBulkJob } from "@/hooks/useBulkJob";
-import { useShellPlace } from "@/hooks/useShellPlace";
+import { usePageJobs } from "@/hooks/usePageJobs";
 import { useScrollParent } from "@/hooks/useScrollParent";
 import { useListSelection } from "@/hooks/useSelection";
+import { useSelectMode } from "@/hooks/useSelectMode";
 import { useShellVideoFiles } from "@/hooks/useShellFiles";
+import { useShellPlace } from "@/hooks/useShellPlace";
 import { useShellSort } from "@/hooks/useSort";
-import { VideoPlayerModal } from "@/components/VideoPlayerModal";
+import { useTrim } from "@/hooks/useTrim";
+import { useUndoJobFile } from "@/hooks/useUndoJobFile";
+import { api, toolboxApi } from "@/lib/api";
 import { videoFields } from "@/lib/videoFields";
-import { useGridSize } from "@/hooks/useGridSize";
-import { ToolboxFixChips, type FixKey, type FixValues } from "@/components/toolbox/ToolboxFixChips";
-import { KeepOriginalsToggle } from "@/components/KeepOriginalsToggle";
-import { SelectionBar } from "@/components/SelectionBar";
-import { TapHint } from "@/components/TapHint";
-import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
-import { sumSizeOf } from "@/lib/format";
-import { Button } from "@/components/ui/button";
-import { canRetryCpu } from "@/lib/retryCpu";
-import { PageTitle } from "@/components/PageTitle";
-
-const FIX_LABELS = {
-  done: "Fix complete",
-  failed: "Fix failed",
-  running: (file: string) => `Fixing: ${file}`,
-};
-
-const FIX_DEFAULTS: FixValues = {
-  trimStart: 0,
-  trimEnd: 0,
-  audioChannel: "auto",
-  rotateDeg: 90,
-  syncOffsetMs: 0,
-};
+import { videoSortValue } from "@/lib/videoRows";
+import { searchByName, sortByValue } from "@/lib/fileRows";
+import { VIDEO_SORTS } from "@/lib/fileSort";
+import {
+  fixesLine,
+  VIDEO_FIX_DEFAULTS,
+  VIDEO_FIX_LABELS,
+  VIDEO_FIX_ORDER,
+} from "@/lib/toolboxFixes";
+import type { VideoFile } from "@/types/file";
 
 export function Toolbox() {
-  const queryClient = useQueryClient();
   const [scroller, pageRef] = useScrollParent();
   const { builder, search, setSearch } = useShellPlace("video", videoFields);
   const { evaluate } = builder;
   const { shell, libraryId, files } = useShellVideoFiles();
 
-  const [activeFixes, setActiveFixes] = useState<Set<FixKey>>(() => new Set());
-  const [fixValues, setFixValues] = useState<FixValues>(FIX_DEFAULTS);
+  const fixes = useFixes(VIDEO_FIX_ORDER, VIDEO_FIX_DEFAULTS);
   const [keepOriginal, setKeepOriginal] = useState(true);
-
-  const addFix = (key: FixKey) => setActiveFixes((s) => new Set(s).add(key));
-  const removeFix = (key: FixKey) =>
-    setActiveFixes((s) => {
-      const next = new Set(s);
-      next.delete(key);
-      return next;
-    });
-  const patchFixValues = (patch: Partial<FixValues>) => setFixValues((v) => ({ ...v, ...patch }));
+  const drawer = useDrawer("toolbox", []);
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
   const [gridSize, setGridSize] = useGridSize(200);
   const sort = useShellSort("video", VIDEO_SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
+  const [smartOpen, setSmartOpen] = useState(false);
 
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("video", libraryId);
 
-  const displayFiles = useMemo(
+  const filteredFiles = useMemo(
     () =>
       files
         ? sortByValue(
-            files.filter((f) => evaluate(f)),
+            searchByName(
+              files.filter((f) => evaluate(f)),
+              search,
+            ),
             (f) => videoSortValue(f, sortKey),
             sortDir,
           )
         : null,
-    [files, evaluate, sortKey, sortDir],
+    [files, evaluate, search, sortKey, sortDir],
   );
-  const filteredFiles = useMemo(
-    () => (displayFiles ? searchByName(displayFiles, search) : null),
-    [displayFiles, search],
+  const selection = useListSelection(filteredFiles);
+  const { selected, setSelected, selectNone, orderedIds, selectedFiles } = selection;
+  const jobs = usePageJobs("toolbox_fix");
+  const busy = useBusyIds("video");
+  const mode = useSelectMode(selection, { busy });
+  const free = useMemo(
+    () => (filteredFiles ?? []).filter((f) => !busy.has(f.id)),
+    [filteredFiles, busy],
   );
-  const {
-    selected,
-    toggle: toggleFile,
-    selectAll: selectAllIds,
-    selectNone,
-    orderedIds,
-    selectedFiles,
-    marqueeProps,
-  } = useListSelection(filteredFiles);
 
-  const bulk = useBulkJob("toolbox_fix", (done) => {
-    if (done.status === "completed") {
-      void queryClient.invalidateQueries({ queryKey: ["catalogue"] });
-    }
-  });
+  const { values } = fixes;
+  const trim = useTrim(fixes.has("trim"), values, selectedFiles, setSelected);
+  const hasFix = fixes.inUse.length > 0;
 
-  const hasFix = activeFixes.size > 0;
-
-  const handleStart = () => {
+  const undo = useUndoJobFile("video");
+  const handleStart = async () => {
     if (selectedFiles.length === 0 || !hasFix) return;
-    void bulk.launch(() =>
+    const ids = selectedFiles.map((f) => f.id);
+    const queued = await jobs.queue(() =>
       toolboxApi.start({
-        file_ids: selectedFiles.map((f) => f.id),
-        trim_start: activeFixes.has("trim") ? fixValues.trimStart : 0,
-        trim_end: activeFixes.has("trim") ? fixValues.trimEnd : 0,
-        audio_channel: activeFixes.has("audio") ? fixValues.audioChannel : null,
-        rotate_deg: activeFixes.has("rotate") ? fixValues.rotateDeg : null,
-        normalize: activeFixes.has("normalize"),
-        repair_audio: activeFixes.has("repair"),
-        faststart: activeFixes.has("faststart"),
-        sync_offset_ms:
-          activeFixes.has("sync") && fixValues.syncOffsetMs !== 0 ? fixValues.syncOffsetMs : null,
+        file_ids: ids,
+        trim_start: trim.start,
+        trim_end: trim.end,
+        audio_channel: fixes.has("audio") ? values.audioChannel : null,
+        rotate_deg: fixes.has("rotate") ? values.rotateDeg : null,
+        normalize: fixes.has("normalize"),
+        repair_audio: fixes.has("repair"),
+        faststart: fixes.has("faststart"),
+        sync_offset_ms: fixes.has("sync") && values.syncOffsetMs !== 0 ? values.syncOffsetMs : null,
         keep_original: keepOriginal,
       }),
     );
+    if (queued) mode.stop();
   };
 
-  const sortHeader = (label: string, key: FileSort, className: string) => (
-    <ColHeader
-      label={label}
-      sortKey={key}
-      current={sortKey}
-      dir={sortDir}
-      onSort={sort.toggleSort}
-      className={className}
-    />
-  );
-  const listHeader = (
-    <FileListHeader className="py-1.5 border-b border-border/30 bg-muted/20">
-      {sortHeader("Filename", "name", "flex-1")}
-      {sortHeader("Codec", "codec", "w-14 justify-end shrink-0")}
-      {sortHeader("Duration", "duration", "w-14 justify-end shrink-0")}
-      {sortHeader("Size", "size", "w-16 justify-end shrink-0")}
-    </FileListHeader>
-  );
+  const listHeader = <ToolboxListHeader sort={sort} trimming={trim.trimming} />;
 
-  const body = (
-    <ShellBody
-      shell={shell}
-      scroller={scroller}
-      icon={Film}
-      layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-      sort={sort.control}
-      search={search}
-      onSearch={setSearch}
-      registry={videoFields}
-      builder={builder}
+  const actions = (
+    <ActionRow
+      count={selected.size}
+      bytes={selectedFiles.reduce((sum, f) => sum + f.size, 0)}
+      selecting={mode.selecting}
+      onStart={mode.start}
+      onStop={mode.stop}
+      onAll={() => mode.pick(orderedIds)}
+      onNone={selectNone}
+      onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
+      allDisabled={free.length === 0 || selected.size === free.length}
+      onSmart={() => setSmartOpen(true)}
+      skip={trim.skip}
+      notice={<PageJobNotes jobs={jobs} />}
+      options={{
+        value: fixesLine(fixes.inUse, VIDEO_FIX_LABELS),
+        onOpen: () => drawer.setOpen(true),
+        hidden: drawer.docked && drawer.open,
+      }}
     >
-      {!filteredFiles ? (
-        <GridSkeleton />
-      ) : filteredFiles.length === 0 ? (
-        <EmptyState
-          icon={files && files.length > 0 ? SearchX : Film}
-          title="No files found"
-          description={
-            files && files.length > 0 ? "No files match your filters." : "No files in this folder."
-          }
-          size="sm"
-        />
-      ) : (
-        <VideoFileBrowser
-          items={filteredFiles}
-          viewMode={viewMode}
-          cardSize={gridSize}
-          scrollElement={scroller}
-          selected={selected}
-          onToggle={toggleFile}
-          onPlay={setPlayingFile}
-          marquee={marqueeProps}
-          listHeader={listHeader}
-        />
-      )}
-    </ShellBody>
+      <FixButton
+        count={selected.size}
+        hasFix={hasFix}
+        starting={jobs.starting}
+        queued={jobs.anyActive}
+        onClick={() => void handleStart()}
+      />
+    </ActionRow>
   );
 
   return (
-    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
+    <div ref={pageRef} className="p-4 md:p-8">
       {playingFile && (
         <VideoPlayerModal
           catalogue="video"
@@ -195,64 +154,98 @@ export function Toolbox() {
           onClose={() => setPlayingFile(null)}
         />
       )}
-
-      <div>
-        <PageTitle>Toolbox</PageTitle>
-        <p className="text-sm text-muted-foreground mt-1">
-          Trim, fix audio, rotate, normalize, and other lossless-where-possible per-file fixes.
-          Stack as many as you need — one job, one pass. Originals saved to{" "}
-          <code className="font-mono text-xs">_originals/</code> when enabled.
-        </p>
-      </div>
-
-      <div className="shrink-0 space-y-3">
-        <div className="rounded-lg border bg-card px-4 py-3">
-          <KeepOriginalsToggle checked={keepOriginal} onChange={setKeepOriginal} />
-        </div>
-        <div className="rounded-lg border bg-card p-4">
-          <ToolboxFixChips
-            active={activeFixes}
-            values={fixValues}
-            onAdd={addFix}
-            onRemove={removeFix}
-            onChange={patchFixValues}
-          />
-        </div>
-      </div>
-
-      <BulkJobProgress
-        job={bulk}
-        labels={FIX_LABELS}
-        jobId={bulk.jobId}
-        canRetry={canRetryCpu(bulk.job)}
-        onRetried={bulk.start}
+      <SmartSelectDialog
+        open={smartOpen}
+        onOpenChange={setSmartOpen}
+        options={[]}
+        rows={free}
+        registry={videoFields}
+        hasSelection={selected.size > 0}
+        onSelect={(ids, add) => mode.pick(add ? [...selected, ...ids] : ids)}
       />
 
-      {body}
+      <TooltipProvider delayDuration={150}>
+        <DrawerPage
+          drawer={drawer}
+          title="Options"
+          description="Stack as many as you need — one job, one pass."
+          settings={
+            <VideoFixOptions
+              values={values}
+              onChange={fixes.change}
+              inUse={fixes.inUse}
+              drawer={drawer}
+              onAdd={fixes.add}
+              onRemove={fixes.remove}
+              keepOriginal={keepOriginal}
+              onKeepOriginal={setKeepOriginal}
+            />
+          }
+        >
+          <div className="space-y-6">
+            <div>
+              <PageTitle>Toolbox</PageTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Trim, fix audio, rotate, normalize, and other lossless-where-possible per-file
+                fixes. Stack as many as you need — one job, one pass. Originals saved to{" "}
+                <code className="font-mono text-xs">_originals/</code> when enabled.
+              </p>
+            </div>
 
-      <SelectionBar
-        count={selected.size}
-        bytes={sumSizeOf(filteredFiles ?? [], selected)}
-        onClear={selectNone}
-        onSelectAll={() => selectAllIds(orderedIds)}
-        selectAllDisabled={selected.size === orderedIds.length}
-      >
-        <TapHint content={hasFix ? undefined : "Pick at least one fix"}>
-          <Button
-            size="sm"
-            onClick={handleStart}
-            disabled={!hasFix || bulk.isRunning || bulk.starting}
-            title={!hasFix ? "Pick at least one fix" : undefined}
-          >
-            {bulk.starting ? (
-              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-            ) : (
-              <Wrench className="h-4 w-4 mr-2" />
-            )}
-            Fix
-          </Button>
-        </TapHint>
-      </SelectionBar>
+            <ShellBody
+              shell={shell}
+              scroller={scroller}
+              icon={Film}
+              layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+              sort={sort.control}
+              search={search}
+              onSearch={setSearch}
+              registry={videoFields}
+              builder={builder}
+              actions={actions}
+            >
+              {!filteredFiles ? (
+                <GridSkeleton />
+              ) : filteredFiles.length === 0 ? (
+                <EmptyState
+                  icon={files && files.length > 0 ? SearchX : Film}
+                  title="No files found"
+                  description={
+                    files && files.length > 0
+                      ? "No files match your filters."
+                      : "No files in this folder."
+                  }
+                  size="sm"
+                />
+              ) : (
+                <VideoFileBrowser
+                  items={filteredFiles}
+                  viewMode={viewMode}
+                  cardSize={gridSize}
+                  scrollElement={scroller}
+                  selected={selected}
+                  selecting={mode.selecting}
+                  jobs={{ onUndo: undo }}
+                  onToggle={mode.toggle}
+                  cardBadge={
+                    trim.trimming
+                      ? (f) => <TrimBadge duration={f.duration} start={trim.start} end={trim.end} />
+                      : undefined
+                  }
+                  onPlay={setPlayingFile}
+                  marquee={mode.marqueeProps}
+                  listHeader={listHeader}
+                  trailing={
+                    trim.trimming
+                      ? (f) => <TrimCell duration={f.duration} start={trim.start} end={trim.end} />
+                      : undefined
+                  }
+                />
+              )}
+            </ShellBody>
+          </div>
+        </DrawerPage>
+      </TooltipProvider>
     </div>
   );
 }
