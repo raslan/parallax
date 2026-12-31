@@ -55,9 +55,11 @@ function SelectMark({ name, selected, place, onToggle, className }: MarkProps) {
       )}
     >
       {place !== undefined ? (
-        <span className="text-3xs leading-none font-semibold text-white tabular-nums">{place}</span>
+        <span className="text-3xs leading-none font-semibold text-primary-foreground tabular-nums">
+          {place}
+        </span>
       ) : (
-        selected && <Check className="h-2.5 w-2.5 text-white" />
+        selected && <Check className="h-2.5 w-2.5 text-primary-foreground" />
       )}
     </button>
   );
