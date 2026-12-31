@@ -80,7 +80,7 @@ describe("layoutRows", () => {
     }
   });
 
-  it("lays out 7,000 items in under 100 ms", () => {
+  it.runIf(process.env.SPEED_TESTS)("lays out 7,000 items in under 100 ms", () => {
     const items = Array.from({ length: 7000 }, (_, i) => ({
       id: `i${i}`,
       aspect: 0.5 + (i % 9) / 4,

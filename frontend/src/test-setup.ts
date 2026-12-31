@@ -19,6 +19,7 @@ if (typeof window !== "undefined") {
   if (!("matchMedia" in window)) {
     // Minimal stub — auto-animate only reads `.matches` for prefers-reduced-motion.
     Object.defineProperty(window, "matchMedia", {
+      configurable: true,
       writable: true,
       value: () => ({
         matches: false,

@@ -9,6 +9,10 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Loads jsdom once per worker, not once per file: less than half the time and CPU. Each file
+    // still gets its own context; a worker is replaced when its memory passes the limit.
+    pool: "vmForks",
+    vmMemoryLimit: "1GB",
     // theme tests read the stylesheets as raw text
     css: { include: [/src\/themes\/.*\.css/] },
     setupFiles: ["./src/test-setup.ts"],

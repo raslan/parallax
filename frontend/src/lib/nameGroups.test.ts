@@ -166,6 +166,8 @@ function wordAligned(names: string[], text: string): boolean {
   });
 }
 
+const speed = it.runIf(process.env.SPEED_TESTS); // `npm run test:speed`: they fail on a busy machine
+
 describe("detectNameGroups", () => {
   it("suggests whole words, not the substrings around them", () => {
     const names = many(6, (i) => `holiday_${i}.mp4`);
@@ -394,7 +396,7 @@ describe("detectNameGroups", () => {
     expect(counts).toEqual([...counts].sort((x, y) => y - x));
   });
 
-  it("5000 realistic names run fast", () => {
+  speed("5000 realistic names run fast", () => {
     const names = realisticMix(5000, 41);
     const t0 = performance.now();
     const groups = detectNameGroups(names);
@@ -403,7 +405,7 @@ describe("detectNameGroups", () => {
     expect(ms).toBeLessThan(2000);
   });
 
-  it("20000 realistic names run fast", () => {
+  speed("20000 realistic names run fast", () => {
     const names = realisticMix(20000, 42);
     const t0 = performance.now();
     const groups = detectNameGroups(names);
@@ -412,7 +414,7 @@ describe("detectNameGroups", () => {
     expect(ms).toBeLessThan(4000);
   });
 
-  it("20000 shared-vocabulary names run fast", () => {
+  speed("20000 shared-vocabulary names run fast", () => {
     const rnd = prng(1);
     const vocab = many(300, () => `${pick(rnd, WORDS)}${pick(rnd, ["", "s", "ing", "er"])}`);
     const names = many(20000, () => `${many(6, () => pick(rnd, vocab)).join(" ")}.mp4`);
@@ -423,7 +425,7 @@ describe("detectNameGroups", () => {
     expect(ms).toBeLessThan(4000);
   });
 
-  it("20000 random hex names run fast", () => {
+  speed("20000 random hex names run fast", () => {
     const rnd = prng(2);
     const names = many(20000, () => `${hex(rnd, 32)}.mp4`);
     const t0 = performance.now();
@@ -433,7 +435,7 @@ describe("detectNameGroups", () => {
     expect(ms).toBeLessThan(4000);
   });
 
-  it("20000 long Hangul names run fast", () => {
+  speed("20000 long Hangul names run fast", () => {
     const rnd = prng(3);
     const names = many(
       20000,

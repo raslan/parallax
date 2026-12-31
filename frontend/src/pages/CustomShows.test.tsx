@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach, onTestFinished } from "vitest";
+import { act, render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 
@@ -174,14 +174,17 @@ describe("Custom Shows page", () => {
   });
 
   it("keeps refreshing the cards while a show is syncing, then stops", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     vi.mocked(api.listShows)
       .mockResolvedValueOnce([{ ...show(1, "Alpha"), syncing: true }])
       .mockResolvedValue([show(1, "Alpha")]);
     renderPage();
     expect(await screen.findByText("Syncing")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByText("Syncing")).toBeNull(), { timeout: 4000 });
+    await act(() => vi.advanceTimersByTimeAsync(2000));
+    await waitFor(() => expect(screen.queryByText("Syncing")).toBeNull());
     const calls = vi.mocked(api.listShows).mock.calls.length;
-    await new Promise((r) => setTimeout(r, 2500));
+    await act(() => vi.advanceTimersByTimeAsync(2500));
     expect(vi.mocked(api.listShows).mock.calls.length).toBe(calls);
   });
 

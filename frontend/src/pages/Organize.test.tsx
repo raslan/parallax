@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { StrictMode } from "react";
-import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { describe, it, expect, vi, afterEach, beforeEach, onTestFinished } from "vitest";
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
 
@@ -799,10 +799,12 @@ describe("Organize while a scan is running", () => {
   }, 10_000);
 
   it("shows no error while the folder keeps answering 'scanning'", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    onTestFinished(() => void vi.useRealTimers());
     vi.mocked(api.getOrganizeFolder).mockRejectedValue(new Error('409: {"detail":"scanning"}'));
     renderAt(["/organize"]);
     await screen.findByText("Files");
-    await new Promise((r) => setTimeout(r, 1800));
+    await act(() => vi.advanceTimersByTimeAsync(1800));
     expect(screen.queryByText(/409|scanning/i)).toBeNull();
     expect(screen.queryByText("This folder is gone")).toBeNull();
   }, 10_000);

@@ -594,7 +594,7 @@ describe("Splice, merging", () => {
     await arrange();
     expect(await screen.findByText("Can't merge these files")).toBeTruthy();
     fireEvent.click(button("Next: Options"));
-    expect(screen.getByText("Can't merge these files")).toBeTruthy();
+    expect(await screen.findByText("Can't merge these files")).toBeTruthy();
     expect(mergeButton().disabled).toBe(true);
   });
 
