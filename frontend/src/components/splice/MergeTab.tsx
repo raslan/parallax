@@ -5,6 +5,7 @@ import { ActionRow } from "@/components/ActionRow";
 import { StickyRow } from "@/components/browse/StickyRow";
 import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
 import { PageJobNotes } from "@/components/jobs/PageJobNotes";
+import { SmartSelectDialog } from "@/components/SmartSelectDialog";
 import { StepBar } from "@/components/StepBar";
 import { TapHint } from "@/components/TapHint";
 import { Button } from "@/components/ui/button";
@@ -28,7 +29,6 @@ import { getErrorMessage } from "@/lib/api/client";
 import { searchByName, sortByValue } from "@/lib/fileRows";
 import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
 import { sumSizeOf } from "@/lib/format";
-import { canRetryCpu } from "@/lib/retryCpu";
 import { defaultOutputName, moveById, sortOrder } from "@/lib/spliceOrder";
 import { videoFields } from "@/lib/videoFields";
 import { catalogueToVideoFile } from "@/lib/videoFile";
@@ -46,7 +46,7 @@ export function MergeTab() {
   const { evaluate } = builder;
   const { shell, libraryId, files } = useShellVideoFiles();
 
-  // A merge can hold files from several folders, so it reads the whole library, not the open one.
+  // The whole library: a kept merge may hold files that the open folder does not show.
   const folderId = shell.browse.library;
   const favoritesQ = useQuery({
     queryKey: qk.observatory.data(folderId),
@@ -72,6 +72,7 @@ export function MergeTab() {
   const sort = useShellSort("video", VIDEO_SORTS);
   const { sortKey, sortDir } = sort;
   const [playingFile, setPlayingFile] = useState<VideoFile | null>(null);
+  const [smartOpen, setSmartOpen] = useState(false);
 
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("video", libraryId);
@@ -91,38 +92,31 @@ export function MergeTab() {
   const visibleIds = useMemo(() => (filteredFiles ?? []).map((f) => f.id), [filteredFiles]);
   useSelectionOrder(selection.setOrder, visibleIds);
 
-  // A pick that a filter or the name box hides, or that left the library, stops being picked.
-  // Being in another folder does not.
-  const keptIds = useMemo(
-    () =>
-      allFiles &&
-      searchByName(
-        allFiles.filter((f) => evaluate(f)),
-        search,
-      ).map((f) => f.id),
-    [allFiles, evaluate, search],
-  );
+  // A file that left the library drops out of the merge.
   useEffect(() => {
-    if (!keptIds) return;
-    const keep = new Set(keptIds);
+    if (!allFiles) return;
     setSelected((prev) => {
-      const next = new Set([...prev].filter((id) => keep.has(id)));
+      const next = new Set([...prev].filter((id) => byId.has(id)));
       return next.size === prev.size ? prev : next;
     });
-  }, [setSelected, keptIds, selected]);
+  }, [setSelected, allFiles, byId, selected]);
 
-  // Drag-to-select replaces the picks in view only; `selection`'s own would drop the other folders.
-  const marqueeBase = useRef<ReadonlySet<number>>(new Set());
-  const marqueeProps = {
-    onMarqueeStart: (additive: boolean) => {
-      const inView = new Set(visibleIds);
-      marqueeBase.current = new Set([...selected].filter((id) => additive || !inView.has(id)));
-    },
-    onMarquee: (keys: readonly (string | number)[]) =>
-      setSelected(new Set([...marqueeBase.current, ...(keys as readonly number[])])),
-  };
+  // The one rule for what is unpicked: what a folder, scope, filter or name change made here hides.
+  // Against what was last shown, so coming back to a kept merge takes nothing out of it.
+  const onLibraryList = shell.folders !== undefined && folderId === null;
+  const shownIds = filteredFiles || onLibraryList ? visibleIds : null;
+  const lastShown = useRef<number[] | null>(null);
+  useEffect(() => {
+    if (!shownIds) return;
+    const now = new Set(shownIds);
+    const hidden = new Set(lastShown.current?.filter((id) => !now.has(id)));
+    lastShown.current = shownIds;
+    if (hidden.size === 0) return;
+    setSelected((prev) => new Set([...prev].filter((id) => !hidden.has(id))));
+  }, [setSelected, shownIds]);
+
   const busy = useBusyIds("video");
-  const mode = useSelectMode({ ...selection, marqueeProps }, { always: true, busy });
+  const mode = useSelectMode(selection, { always: true, busy });
 
   const orderedFiles = useMemo(
     () => draft.order.map((id) => byId.get(id)).filter((f): f is VideoFile => !!f),
@@ -193,6 +187,7 @@ export function MergeTab() {
   const merging = allJobs.some(
     (j) => j.type === "splice_merge" && (j.status === "running" || j.status === "pending"),
   );
+  const waiting = merging ? "A merge is already running" : undefined;
   const undo = useUndoJobFile("video");
 
   const canMerge =
@@ -251,10 +246,7 @@ export function MergeTab() {
   );
 
   const notice = (
-    <>
-      <PageJobNotes jobs={jobs} />
-      {jobs.failed.some(canRetryCpu) && <p>The GPU encoder failed. Your files are untouched.</p>}
-    </>
+    <PageJobNotes jobs={jobs} retryText="The GPU encoder failed. Your files are untouched." />
   );
   const picked = {
     count: ids.length,
@@ -262,7 +254,7 @@ export function MergeTab() {
     notice,
   };
   const tooFew = ids.length < 2 ? "Select at least two files" : undefined;
-  const free = visibleIds.filter((id) => !busy.has(id));
+  const freeFiles = (filteredFiles ?? []).filter((f) => !busy.has(f.id));
   const placeOf = new Map(ids.map((id, i) => [id, i + 1]));
 
   return (
@@ -282,12 +274,17 @@ export function MergeTab() {
         <code className="font-mono text-xs">_originals/</code>.
       </p>
 
-      <StepBar
-        steps={STEPS}
-        current={step}
-        reachable={ids.length < 2 ? 0 : merging ? step : 2}
-        onStep={setStep}
+      <SmartSelectDialog
+        open={smartOpen}
+        onOpenChange={setSmartOpen}
+        options={[]}
+        rows={freeFiles}
+        registry={videoFields}
+        hasSelection={ids.length > 0}
+        onSelect={(found, add) => mode.pick(add ? [...selected, ...found] : found)}
       />
+
+      <StepBar steps={STEPS} current={step} reachable={ids.length < 2 ? 0 : 2} onStep={setStep} />
 
       {step === 0 ? (
         <PickStep
@@ -305,15 +302,17 @@ export function MergeTab() {
             <ActionRow
               {...picked}
               selecting={mode.selecting}
-              onAll={() => mode.pick([...new Set([...selected, ...visibleIds])])}
+              onAll={() => mode.pick(visibleIds)}
               onNone={selectNone}
-              allDisabled={free.every((id) => selected.has(id))}
+              onInvert={() => mode.pick(visibleIds.filter((id) => !selected.has(id)))}
+              allDisabled={selected.size === freeFiles.length}
+              onSmart={() => setSmartOpen(true)}
             >
               <TapHint content={tooFew}>
                 <Button
                   size="sm"
                   onClick={() => setStep(1)}
-                  disabled={ids.length < 2 || merging}
+                  disabled={ids.length < 2}
                   title={tooFew}
                   className="pointer-coarse:h-11"
                 >
@@ -357,19 +356,22 @@ export function MergeTab() {
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               ) : (
-                <Button
-                  size="sm"
-                  onClick={() => void handleMerge()}
-                  disabled={!canMerge}
-                  className="pointer-coarse:h-11"
-                >
-                  {jobs.starting ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <Merge className="h-4 w-4" />
-                  )}
-                  Merge {ids.length} files
-                </Button>
+                <TapHint content={waiting}>
+                  <Button
+                    size="sm"
+                    onClick={() => void handleMerge()}
+                    disabled={!canMerge}
+                    title={waiting}
+                    className="pointer-coarse:h-11"
+                  >
+                    {jobs.starting ? (
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                    ) : (
+                      <Merge className="h-4 w-4" />
+                    )}
+                    Merge {ids.length} files
+                  </Button>
+                </TapHint>
               )}
             </ActionRow>
           </StickyRow>

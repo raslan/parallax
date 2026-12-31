@@ -42,6 +42,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       getCatalogue: (...a: unknown[]) => calls.catalogue(...a) as unknown,
       getCatalogueHeavy: (...a: unknown[]) => calls.heavy(...a) as unknown,
       getJobs: () => Promise.resolve(calls.jobs),
+      getJobFiles: () => Promise.resolve({ kind: "video", files: [] }),
     },
     compressApi: { codecs: () => Promise.resolve([]) },
     spliceApi: {
@@ -86,8 +87,12 @@ class ResizeObserverStub {
 }
 vi.stubGlobal("ResizeObserver", ResizeObserverStub);
 Element.prototype.scrollTo = () => {};
+Element.prototype.scrollIntoView = () => {};
 
 import { ConfirmProvider } from "@/components/ConfirmProvider";
+import { useJobsFeed } from "@/hooks/useJobsFeed";
+import { resetJobFiles } from "@/lib/jobFilesStore";
+import { patchSection, reloadPlace } from "@/lib/place";
 import { Splice } from "./Splice";
 
 const row = (id: number, rel_path: string): CatalogueRow => ({
@@ -105,12 +110,21 @@ const row = (id: number, rel_path: string): CatalogueRow => ({
   missing: [],
 });
 
+/** The header, which follows the jobs for the whole app. */
+function Feed() {
+  useJobsFeed();
+  return null;
+}
+
+let client: QueryClient;
 function renderPage(url = "/splice") {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = qc;
   return render(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[url]}>
         <ConfirmProvider>
+          <Feed />
           <Splice />
         </ConfirmProvider>
       </MemoryRouter>
@@ -137,6 +151,8 @@ const rows = [row(1, "alpha.mp4"), row(2, "bravo.mp4"), row(3, "sub/charlie.mp4"
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
+  reloadPlace();
+  resetJobFiles();
   calls.jobs = [];
   calls.libraries = 1;
   calls.catalogue.mockReset().mockResolvedValue(rows);
@@ -218,15 +234,43 @@ describe("Splice, picking", () => {
     expect(button("Select alpha.mp4, number 2").textContent).toBe("2");
   });
 
-  it("keeps the order while files are added from another folder", async () => {
+  const scope = (name: string) => fireEvent.click(screen.getByRole("radio", { name }));
+
+  it("spans folders through Recurse, keeping the order as files are added", async () => {
     renderPage();
     await pickTwo();
-    fireEvent.click(screen.getByRole("link", { name: /sub/ }));
+    scope("Recurse");
     await pick("charlie.mp4");
     expect(button("Select charlie.mp4, number 3")).toBeTruthy();
     fireEvent.click(button("Next: Arrange"));
     await screen.findByRole("button", { name: "Reverse" });
     expect(order()).toEqual(["bravo.mp4", "alpha.mp4", "charlie.mp4"]);
+  });
+
+  it("unpicks what another folder no longer shows", async () => {
+    renderPage();
+    await pickTwo();
+    fireEvent.click(screen.getByRole("link", { name: /sub/ }));
+    await screen.findByText("charlie.mp4");
+    await waitFor(() => expect(screen.getByText(/0 selected/)).toBeTruthy());
+  });
+
+  it("unpicks what a narrower scope no longer shows", async () => {
+    renderPage();
+    await pickTwo();
+    scope("Recurse");
+    await pick("charlie.mp4");
+    scope("Folder");
+    await waitFor(() => expect(screen.getByText(/2 selected/)).toBeTruthy());
+  });
+
+  it("unpicks everything on going to the list of libraries", async () => {
+    calls.libraries = 2;
+    renderPage("/splice?lib=1");
+    await pickTwo();
+    fireEvent.click(screen.getByRole("link", { name: "Libraries" }));
+    fireEvent.click(await screen.findByRole("link", { name: /Movies/ }));
+    expect(await screen.findByText(/0 selected/)).toBeTruthy();
   });
 
   it("unpicks a file the name box hides", async () => {
@@ -236,6 +280,73 @@ describe("Splice, picking", () => {
       target: { value: "alpha" },
     });
     await waitFor(() => expect(screen.getByText(/1 selected/)).toBeTruthy());
+  });
+});
+
+describe("Splice, filters and the draft", () => {
+  const nameBox = () => screen.getByPlaceholderText("Filter by name…");
+
+  it("takes nothing out on coming back with a different filter, or on clearing it", async () => {
+    renderPage();
+    await pickTwo();
+    cleanup();
+    patchSection("video", { search: "alpha" });
+    renderPage();
+    expect(await screen.findByText(/2 selected/)).toBeTruthy();
+    fireEvent.change(nameBox(), { target: { value: "" } });
+    await screen.findByText("bravo.mp4");
+    expect(screen.getByText(/2 selected/)).toBeTruthy();
+  });
+
+  it("takes nothing out on coming back to another folder", async () => {
+    renderPage();
+    await pickTwo();
+    cleanup();
+    renderPage("/splice?path=sub");
+    await screen.findByText("charlie.mp4");
+    expect(screen.getByText(/2 selected/)).toBeTruthy();
+    fireEvent.click(button("Next: Arrange"));
+    await screen.findByRole("button", { name: "Reverse" });
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+  });
+
+  it("unpicks what a filter changed here hides", async () => {
+    renderPage();
+    await pickTwo();
+    cleanup();
+    patchSection("video", { search: "a" });
+    renderPage();
+    await screen.findByText(/2 selected/);
+    fireEvent.change(nameBox(), { target: { value: "alp" } });
+    expect(await screen.findByText(/1 selected/)).toBeTruthy();
+  });
+});
+
+describe("Splice, other ways of picking", () => {
+  it("inverts the picks", async () => {
+    renderPage();
+    await pick("alpha.mp4");
+    fireEvent.click(button("Invert"));
+    expect(button("Select bravo.mp4, number 1")).toBeTruthy();
+    expect(button("Select alpha.mp4").getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("smart selects by conditions only, among the files shown", async () => {
+    calls.catalogue.mockResolvedValue([
+      { ...rows[0]!, duration: 5 },
+      { ...rows[1]!, duration: 500 },
+      { ...rows[2]!, duration: 5 },
+    ]);
+    renderPage();
+    await screen.findByText("alpha.mp4");
+    fireEvent.click(button("Smart select"));
+    expect(screen.queryByRole("group", { name: "Quick selections" })).toBeNull();
+    fireEvent.click(button("Add filter"));
+    fireEvent.click(screen.getByRole("option", { name: "Duration" }));
+    fireEvent.change(screen.getByRole("spinbutton"), { target: { value: "60" } });
+    fireEvent.click(button("Select 1"));
+    expect(await screen.findByText(/1 selected/)).toBeTruthy();
+    expect(button("Select alpha.mp4, number 1")).toBeTruthy();
   });
 });
 
@@ -370,11 +481,26 @@ describe("Splice, merging", () => {
     expect((await screen.findByRole("alert")).textContent).toContain("Output is in use");
   });
 
-  it("waits while a merge runs", async () => {
+  it("holds only the merge itself while another runs, and says why", async () => {
     calls.jobs = [{ id: 3, type: "splice_merge", status: "running", progress: 1 }];
     renderPage();
-    await pickTwo();
-    await waitFor(() => expect(button("Next: Arrange").disabled).toBe(true));
-    expect(button("2. Arrange").disabled).toBe(true);
+    await toOptions();
+    await waitFor(() => expect(mergeButton().title).toBe("A merge is already running"));
+    expect(mergeButton().disabled).toBe(true);
+    expect(button("1. Pick").disabled).toBe(false);
+  });
+
+  it("says the files are safe beside Retry with CPU", async () => {
+    calls.jobs = [{ id: 3, type: "splice_merge", status: "running", progress: 1 }];
+    renderPage();
+    await screen.findByText("alpha.mp4");
+    calls.jobs = [
+      { id: 3, type: "splice_merge", status: "failed", error: "GPU encode failed: no device" },
+    ];
+    await client.invalidateQueries();
+    expect(
+      await screen.findByText("The GPU encoder failed. Your files are untouched."),
+    ).toBeTruthy();
+    expect(button("Retry with CPU")).toBeTruthy();
   });
 });
