@@ -1,5 +1,16 @@
-import { useEffect, type ReactNode, type Ref } from "react";
-import { CheckSquare, Wrench, X } from "lucide-react";
+import { useEffect, type ComponentProps, type ReactNode, type Ref } from "react";
+import {
+  CheckCheck,
+  CheckSquare,
+  CircleMinus,
+  Contrast,
+  ListChecks,
+  SquareDashed,
+  Wrench,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { Tip } from "@/components/Tip";
 import { Button } from "@/components/ui/button";
 import { useElementHeight } from "@/hooks/useElementHeight";
 import { useHoldFiles } from "@/hooks/useHoldFiles";
@@ -28,8 +39,8 @@ type Props = {
   onSmart?: () => void;
   /** A page's own way of selecting. */
   extra?: ReactNode;
-  /** Something about the selection worth fixing, with a link that fixes it. */
-  hint?: ReactNode;
+  /** Picked files the action makes no sense for, and unselecting them: "Skip 50 HEVC". */
+  skip?: { count: number; what: string; why: string; onSkip: () => void } | null;
   /** What else to say, on lines of its own under the row. */
   notice?: ReactNode;
   /** The action's options, said in short; the button opens their drawer. */
@@ -38,39 +49,56 @@ type Props = {
   children?: ReactNode;
 };
 
-/** The ways of picking files. */
-function Picks({
-  onAll,
-  onNone,
-  onInvert,
-  onSmart,
-  allDisabled = false,
-  count,
-  extra,
-}: Pick<Props, "onAll" | "onNone" | "onInvert" | "onSmart" | "allDisabled" | "count" | "extra">) {
-  const pick = (label: string, onClick: () => void, disabled = false) => (
+function PickButton({
+  icon: Icon,
+  label,
+  className,
+  ...props
+}: ComponentProps<typeof Button> & { icon: LucideIcon; label: string }) {
+  return (
     <Button
       type="button"
       variant="ghost"
       size="sm"
-      onClick={onClick}
-      disabled={disabled}
       className={cn(
         TOUCH,
-        "px-2 underline decoration-foreground/40 underline-offset-4 hover:decoration-current disabled:no-underline",
+        "gap-1 px-1.5 max-md:px-1 underline decoration-foreground/40 underline-offset-4 hover:decoration-current disabled:no-underline",
+        className,
       )}
+      {...props}
     >
+      <Icon className="h-3.5 w-3.5" aria-hidden />
       {label}
     </Button>
   );
+}
+
+/** The ways of picking files. */
+function Picks({ onAll, onNone, onInvert, onSmart, allDisabled = false, count, extra }: Props) {
   return (
     <>
-      {pick("All", onAll, allDisabled)}
-      {pick("None", onNone, count === 0)}
-      {onInvert && pick("Invert", onInvert)}
+      <PickButton icon={CheckCheck} label="All" onClick={onAll} disabled={allDisabled} />
+      <PickButton icon={SquareDashed} label="None" onClick={onNone} disabled={count === 0} />
+      {onInvert && <PickButton icon={Contrast} label="Invert" onClick={onInvert} />}
       {extra}
-      {onSmart && pick("Smart select", onSmart)}
+      {onSmart && (
+        <PickButton icon={ListChecks} label="Smart" aria-label="Smart select" onClick={onSmart} />
+      )}
     </>
+  );
+}
+
+function SkipPick({ skip }: Pick<Props, "skip">) {
+  if (!skip) return null;
+  return (
+    <Tip label={skip.why} side="bottom">
+      <PickButton
+        icon={CircleMinus}
+        label={`Skip ${skip.count.toLocaleString()} ${skip.what}`}
+        onClick={skip.onSkip}
+        className="animate-fade-in text-primary decoration-primary/40 hover:text-primary"
+      />
+    </Tip>
   );
 }
 
@@ -133,7 +161,7 @@ const picked = ({ count, bytes }: Pick<Props, "count" | "bytes">) =>
 
 /** Under the row while selecting: the ways of picking at the left, what is picked at the right. */
 function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
-  const { count, summary, options, hint } = props;
+  const { count, summary, options, skip } = props;
   return (
     <div
       ref={rowRef}
@@ -141,10 +169,10 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
       aria-label="Selection"
       className="order-3 flex basis-full animate-fade-in flex-wrap items-center gap-x-4 gap-y-1 text-xs"
     >
-      <div className="-ml-2 flex items-center">
+      <div className="-ml-1.5 flex items-center">
         <Picks {...props} />
+        <SkipPick skip={skip} />
       </div>
-      {hint && <p className="animate-fade-in text-muted-foreground">{hint}</p>}
       <div role="status" className="ml-auto flex min-h-8 items-center gap-2 tabular-nums">
         <span className="font-medium">{picked(props)}</span>
         {count > 0 && summary && (
@@ -180,9 +208,9 @@ function DesktopRow(props: Props) {
   );
 }
 
-/** The phone's version of `SelectionRow`: the estimate and the hint go on the line below. */
+/** The phone's version of `SelectionRow`: the estimate and `skip` go on the line below. */
 function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
-  const { count, summary, hint } = props;
+  const { count, summary, skip } = props;
   return (
     <div
       ref={rowRef}
@@ -190,18 +218,22 @@ function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivEleme
       aria-label="Selection"
       className="order-3 basis-full animate-fade-in text-xs"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <div className="-ml-2 flex items-center">
+      <div className="flex flex-wrap items-center justify-between">
+        <div className="-ml-1 flex items-center">
           <Picks {...props} />
         </div>
         <div role="status" className="ml-auto font-medium tabular-nums">
           {picked(props)}
         </div>
       </div>
-      {/* Reversed: the estimate stays under its count, and a long hint goes below it. */}
+      {/* Reversed: the estimate stays under its count, with or without `skip`. */}
       <div className="flex flex-row-reverse flex-wrap items-center gap-x-3 gap-y-1">
         {count > 0 && summary}
-        {hint && <p className="mr-auto text-muted-foreground">{hint}</p>}
+        {skip && (
+          <div className="-ml-1 mr-auto">
+            <SkipPick skip={skip} />
+          </div>
+        )}
       </div>
     </div>
   );

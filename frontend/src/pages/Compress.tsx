@@ -7,7 +7,6 @@ import {
   EstimateCells,
   SelectionEstimate,
 } from "@/components/compress/CompressEstimates";
-import { CompressHint } from "@/components/compress/CompressHint";
 import { CompressSettings } from "@/components/compress/CompressSettings";
 import { CompressTotals } from "@/components/compress/CompressTotals";
 import { DrawerPage } from "@/components/drawer/DrawerPage";
@@ -38,7 +37,7 @@ import { api, compressApi } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { estimateFile, savingsPct, totalsOf } from "@/lib/compressFile";
 import { compressSettingsLine } from "@/lib/compressLine";
-import { compressSmartSets } from "@/lib/compressSmartSets";
+import { alreadyEncoded, compressSmartSets } from "@/lib/compressSmartSets";
 import { searchByName, sortByValue } from "@/lib/fileRows";
 import { VIDEO_SORTS, type FileSort, type SortOption } from "@/lib/fileSort";
 import { videoFields } from "@/lib/videoFields";
@@ -162,6 +161,7 @@ export function Compress() {
     </FileListHeader>
   );
 
+  const already = alreadyEncoded(selectedFiles, settings);
   const actions = (
     <ActionRow
       count={selected.size}
@@ -175,14 +175,12 @@ export function Compress() {
       onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
       allDisabled={free.length === 0 || selected.size === free.length}
       onSmart={() => setSmartOpen(true)}
-      hint={
-        <CompressHint
-          settings={settings}
-          selectedFiles={selectedFiles}
-          onLeaveOut={(ids) =>
-            setSelected((prev) => new Set([...prev].filter((id) => !ids.has(id))))
-          }
-        />
+      skip={
+        already && {
+          ...already,
+          onSkip: () =>
+            setSelected((prev) => new Set([...prev].filter((id) => !already.ids.has(id)))),
+        }
       }
       notice={
         <>

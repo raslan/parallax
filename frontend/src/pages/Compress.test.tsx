@@ -225,9 +225,8 @@ describe("selecting on Compress", () => {
     await screen.findByText("deep.mp4");
     fireEvent.click(screen.getByRole("button", { name: "Select" }));
     fireEvent.click(screen.getByRole("button", { name: "All" }));
-    expect(screen.getByText(/1 is already HEVC\./)).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Leave it out" }));
-    expect(screen.queryByText(/already HEVC/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Skip 1 HEVC" }));
+    expect(screen.queryByRole("button", { name: /^Skip/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Compress 1 video" }));
     await waitFor(() => expect(calls.start).toHaveBeenCalled());
     expect(calls.start.mock.calls[0]![0]).toMatchObject({ file_ids: [1] });
