@@ -51,16 +51,7 @@ export function OrganizeControls({
 }) {
   const desktop = useIsDesktop();
   return (
-    <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center justify-end gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur-sm md:-mx-8 md:px-8">
-      {viewMode === "list" && tagColumns && <TagColumnsMenu {...tagColumns} />}
-      {desktop && (
-        <ToolbarSearch
-          value={filters.search}
-          onChange={filters.setSearch}
-          placeholder="Filter by name…"
-          className="w-56"
-        />
-      )}
+    <div className="sticky top-0 z-30 -mx-4 flex flex-wrap items-center gap-2 border-b bg-background/85 px-4 py-2 backdrop-blur-sm md:-mx-8 md:px-8">
       <ViewFilterSheet
         layout={{ mode: viewMode, onMode: onViewMode, size, onSize }}
         folderSort={folderSort && sheetSort(folderSort.options, folderSort.state)}
@@ -70,6 +61,19 @@ export function OrganizeControls({
         registry={registry}
         builder={filters}
       />
+      {desktop && (
+        <ToolbarSearch
+          value={filters.search}
+          onChange={filters.setSearch}
+          placeholder="Filter by name…"
+          className="w-56"
+        />
+      )}
+      {viewMode === "list" && tagColumns && (
+        <div className="ml-auto">
+          <TagColumnsMenu {...tagColumns} />
+        </div>
+      )}
     </div>
   );
 }

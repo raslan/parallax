@@ -4,7 +4,7 @@ import { FilterChips } from "@/components/browse/FilterChips";
 import { ViewFilterSheet } from "@/components/browse/ViewFilterSheet";
 import { useIsDesktop } from "@/hooks/useIsDesktop";
 
-/** The name box, View & Filter, and under them a chip for each filter in force. */
+/** View & Filter, the name box, and under them a chip for each filter in force. */
 export function FilterRow<T, S extends string, F extends string>(
   props: Omit<
     ComponentProps<typeof ViewFilterSheet<T, S, F>>,
@@ -23,6 +23,13 @@ export function FilterRow<T, S extends string, F extends string>(
 
   return (
     <>
+      <ViewFilterSheet
+        {...props}
+        open={open}
+        onOpenChange={(v) => (v ? show(null) : setOpen(false))}
+        editClause={editClause}
+        triggerClassName="shrink-0 [&>svg]:mr-0 max-md:w-auto max-md:px-3 max-md:pointer-coarse:w-auto max-md:[&>span:first-of-type]:inline tight:w-9 tight:px-0 tight:[&>span:first-of-type]:hidden"
+      />
       {desktop && (
         <ToolbarSearch
           value={search}
@@ -31,13 +38,6 @@ export function FilterRow<T, S extends string, F extends string>(
           className="w-56 shrink-0 transition-[width] duration-200 ease-out tucked:w-8 tucked:[&_input]:pr-0 tucked:[&_input]:placeholder:text-transparent"
         />
       )}
-      <ViewFilterSheet
-        {...props}
-        open={open}
-        onOpenChange={(v) => (v ? show(null) : setOpen(false))}
-        editClause={editClause}
-        triggerClassName="shrink-0 [&>svg]:mr-0 max-md:w-auto max-md:px-3 max-md:pointer-coarse:w-auto max-md:[&>span:first-of-type]:inline tight:w-9 tight:px-0 tight:[&>span:first-of-type]:hidden"
-      />
       <FilterChips
         builder={builder}
         name={desktop ? "" : search}
