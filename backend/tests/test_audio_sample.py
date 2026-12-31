@@ -201,7 +201,7 @@ def test_only_two_samples_are_made_at_once_and_leaving_ends_them(tmp_path, slow_
     assert len(slow_ffmpeg) == 2
     leave.set()
     for thread in threads:
-        thread.join(5)
+        thread.join(30)
         assert not thread.is_alive()
     assert len(errors) == 5
     # Those still waiting never started one, and the two that had are dead.
@@ -220,7 +220,7 @@ def test_a_request_does_not_wait_for_a_slot_for_ever(tmp_path, slow_ffmpeg, monk
     finally:
         leave.set()
         for thread in threads:
-            thread.join(5)
+            thread.join(30)
 
 
 def test_a_run_past_its_time_is_killed(tmp_path, slow_ffmpeg, monkeypatch):

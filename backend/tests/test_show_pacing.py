@@ -32,7 +32,7 @@ def listing(monkeypatch):
 
 @pytest.fixture
 def downloads(monkeypatch):
-    stats = {"active": 0, "peak": 0, "ceiling": []}
+    stats = {"active": 0, "peak": 0, "ceiling": [], "queued_first": 0}
 
     async def fake(download_id, max_concurrent=2):
         stats["ceiling"].append(max_concurrent)
@@ -40,6 +40,10 @@ def downloads(monkeypatch):
         stats["peak"] = max(stats["peak"], stats["active"])
         for _ in range(5):
             await asyncio.sleep(0)
+        for _ in range(5000 if len(stats["ceiling"]) == 1 else 0):
+            if len(show_pool.pool.queue) >= stats["queued_first"]:
+                break
+            await asyncio.sleep(0.001)
         with show_sync.SessionLocal() as db:
             d = db.get(Download, download_id)
             path = os.path.join(d.output_dir, f"{d.title}.mp4")
@@ -191,6 +195,7 @@ def test_a_waiting_slot_still_counts_against_the_pool(env, tmp_path, listing, do
     b = make_show(env, tmp_path, "Beta")
     listing["https://x.example/Alpha"] = entries("a", 1)
     listing["https://x.example/Beta"] = entries("b", 1)
+    downloads["queued_first"] = 1
     run_all(a, b)
     assert waits == [(5, 1)]
     assert downloads["peak"] == 1
@@ -203,6 +208,7 @@ def test_delay_applies_across_shows(env, tmp_path, listing, downloads, waits):
     b = make_show(env, tmp_path, "Beta")
     listing["https://x.example/Alpha"] = entries("a", 2)
     listing["https://x.example/Beta"] = entries("b", 2)
+    downloads["queued_first"] = 3
     run_all(a, b)
     assert [w for w, _ in waits] == [10, 10, 10]
 

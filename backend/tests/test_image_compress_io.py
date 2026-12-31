@@ -179,6 +179,7 @@ def _cid(path: str) -> str | None:
     return raw.strip() if raw else None
 
 
+@pytest.mark.media
 def test_live_photo_identifier_survives_jpeg(tmp_path):
     heic = os.path.join(_SAMPLES, "live.HEIC")
     mov = os.path.join(_SAMPLES, "live.MOV")
@@ -278,6 +279,7 @@ def test_partial_alpha_png_to_jpeg_blends_onto_white(tmp_path):
     assert 100 < r < 160 and 100 < g < 160 and 100 < b < 160
 
 
+@pytest.mark.media
 def test_strip_removes_makernote_and_camera_exif(tmp_path):
     heic = os.path.join(_SAMPLES, "ordinary.HEIC")
     if not os.path.exists(heic):
