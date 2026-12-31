@@ -8,6 +8,7 @@ import app.services.splice as sp
 import app.services.toolbox as tb
 from app.services import compressor
 from app.services.retry_cpu import software_encoder
+from tests.samples import FOLDER as SAMPLES
 
 pytestmark = pytest.mark.media
 
@@ -71,37 +72,24 @@ def _jpeg(tmp_path, name, color):
 
 
 def _video(path, cover=None, seconds=10):
-    srt = path.parent / "s.srt"
-    at = 6 if seconds > 7 else 0
-    srt.write_text(f"1\n00:00:0{at},000 --> 00:00:0{at + 1},000\nhi\n")
-    mkv = path.suffix == ".mkv"
-    plain = path.with_name(f"plain-{path.name}")
-    _ffmpeg(
-        "-f", "lavfi", "-i", f"testsrc=d={seconds}:s=320x240:r=24",
-        "-f", "lavfi", "-i", f"sine=d={seconds}", "-i", srt,
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-g", "48", "-keyint_min", "48",
-        "-sc_threshold", "0", "-c:a", "aac", "-c:s", "srt" if mkv else "mov_text",
-        "-metadata", "title=Source title", plain,
-    )  # fmt: skip
+    plain = ["-t", seconds, "-i", SAMPLES / f"ten-seconds{path.suffix}"]
     if cover is None:
-        plain.rename(path)
-    elif mkv:
+        _ffmpeg(*plain, "-map", "0", "-c", "copy", path)
+    elif path.suffix == ".mkv":
         font = path.parent / "f.ttf"
         font.write_bytes(_FONT)
         _ffmpeg(
-            "-i", plain, "-map", "0", "-c", "copy",
+            *plain, "-map", "0", "-c", "copy",
             "-attach", cover, "-metadata:s:t:0", "mimetype=image/jpeg",
             "-metadata:s:t:0", "filename=cover.jpg",
             "-attach", font, "-metadata:s:t:1", "mimetype=application/x-truetype-font",
             path,
         )  # fmt: skip
-        plain.unlink()
     else:
         _ffmpeg(
-            "-i", plain, "-i", cover, "-map", "0", "-map", "1", "-c", "copy",
+            *plain, "-i", cover, "-map", "0", "-map", "1", "-c", "copy",
             "-disposition:v:1", "attached_pic", path,
         )  # fmt: skip
-        plain.unlink()
     return path
 
 

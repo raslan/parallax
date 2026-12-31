@@ -17,24 +17,26 @@ from app.services import audio_compressor as ac
 from app.services import audio_cover, media_length
 from app.services import audio_toolbox as at
 from tests.audio_samples import ffmpeg, needs_ffmpeg
+from tests.samples import sample
 
 pytestmark = needs_ffmpeg
 
-SECONDS = 6
+SECONDS = 4
 
 FORMATS = {
-    ".mp3": (["-c:a", "libmp3lame"], "mp3"),
-    ".m4a": (["-c:a", "aac"], "aac"),
-    ".m4b": (["-c:a", "aac", "-f", "mp4"], "aac"),
-    ".flac": (["-c:a", "flac"], "flac"),
-    ".opus": (["-c:a", "libopus"], "opus"),
-    ".ogg": (["-c:a", "libvorbis"], "vorbis"),
-    ".oga": (["-c:a", "libvorbis", "-f", "ogg"], "vorbis"),
-    ".wav": (["-c:a", "pcm_s16le"], "pcm_s16le"),
-    ".aiff": (["-c:a", "pcm_s16be"], "pcm_s16be"),
-    ".aac": (["-c:a", "aac", "-f", "adts"], "aac"),
-    ".wma": (["-c:a", "wmav2"], "wmav2"),
+    ".mp3": "mp3",
+    ".m4a": "aac",
+    ".m4b": "aac",
+    ".flac": "flac",
+    ".opus": "opus",
+    ".ogg": "vorbis",
+    ".oga": "vorbis",
+    ".wav": "pcm_s16le",
+    ".aiff": "pcm_s16be",
+    ".aac": "aac",
+    ".wma": "wmav2",
 }
+SAME_INSIDE = {".m4b": ".m4a", ".oga": ".ogg", ".aif": ".aiff"}
 
 TARGETS = {"opus": ("libopus", ".opus"), "aac": ("aac", ".m4a"), "mp3": ("libmp3lame", ".mp3")}
 
@@ -116,8 +118,7 @@ def _attach(path: str, *images: bytes) -> None:
 
 
 def _source(tmp_path, ext: str, *images: bytes, name: str = "take") -> str:
-    path = str(tmp_path / f"{name}{ext}")
-    ffmpeg("-f", "lavfi", "-i", f"sine=f=440:d={SECONDS}", "-ac", "2", *FORMATS[ext][0], path)
+    path = sample(f"sound{SAME_INSIDE.get(ext, ext)}", tmp_path / f"{name}{ext}")
     if images:
         _attach(path, *images)
         assert _covers(path) == list(images), "the generated source must carry its pictures"
@@ -177,7 +178,7 @@ def _catalogue(db, *paths: str) -> list[int]:
                 extension="." + p.rsplit(".", 1)[1],
                 codec_name="pcm_s16be"
                 if p.endswith(".aif")
-                else FORMATS["." + p.rsplit(".", 1)[1]][1],
+                else FORMATS["." + p.rsplit(".", 1)[1]],
                 bitrate=96000,
                 duration=float(SECONDS),
             )

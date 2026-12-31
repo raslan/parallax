@@ -8,6 +8,8 @@ from sqlalchemy.orm import sessionmaker
 from app.models.original import Backup
 from app.services.gpu_pool import GPUDevice
 from app.services.splice import SpliceCancelled, perform_merge, probe_facts
+from tests.samples import FOLDER as SAMPLES
+from tests.samples import sample
 
 pytestmark = pytest.mark.media
 
@@ -23,12 +25,12 @@ def sessions(tmp_path_factory, monkeypatch):
 
 
 def _clip(path, size="320x240", audio=True, tags=()):
-    args = ["ffmpeg", "-y", "-f", "lavfi", "-i", f"testsrc=duration=1:size={size}:rate=25"]
-    if audio:
-        args += ["-f", "lavfi", "-i", "sine=duration=1:frequency=440:sample_rate=48000"]
-    args += ["-c:v", "libx264", "-pix_fmt", "yuv420p"]
-    if audio:
-        args += ["-c:a", "aac", "-shortest"]
+    if audio and not tags:
+        sample(f"clip-{size}.mp4", path)
+        return
+    args = ["ffmpeg", "-y", "-i", str(SAMPLES / f"clip-{size}.mp4"), "-c", "copy"]
+    if not audio:
+        args += ["-an"]
     for tag in tags:
         args += ["-metadata", tag]
     subprocess.run([*args, str(path)], check=True, capture_output=True)

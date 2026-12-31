@@ -17,6 +17,7 @@ from app.services.audio_mix import normalize_language
 from app.services.audio_tracks import TrackChange, apply_change, probe_tracks
 from app.services.compressor import AudioOptions, _build_compress_cmd, _resolve_encoder
 from app.services.gpu_pool import GPUDevice, is_hwaccel_failure
+from tests.samples import FOLDER as SAMPLES
 
 
 def _nvidia(index="0"):
@@ -1215,13 +1216,17 @@ def _voices(folder, *languages, name="voices.mkv", codec="aac", seconds=3, sourc
     """A picture plus one tone per language ("" for untagged), the first track the default.
     `sources` replaces the tones with lavfi inputs of its own."""
     path = folder / name
-    args = ["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i"]
-    args += [f"testsrc=d={seconds}:s=160x120:r=10"]
-    for n in range(len(languages)):
-        tone = ("-f", "lavfi", "-i", f"sine=f={440 * (n + 1)}:r=48000:d={seconds}")
-        args += sources[n] if sources else tone
-    args += [a for n in range(len(languages) + 1) for a in ("-map", str(n))]
-    args += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", codec]
+    args = ["ffmpeg", "-v", "error", "-y"]
+    if sources:
+        args += ["-f", "lavfi", "-i", f"testsrc=d={seconds}:s=160x120:r=10"]
+        args += [a for n in range(len(languages)) for a in sources[n]]
+        args += [a for n in range(len(languages) + 1) for a in ("-map", str(n))]
+        args += ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", codec]
+    else:
+        args += ["-i", str(SAMPLES / "three-tones.mkv"), "-map", "0:v"]
+        args += [a for n in range(len(languages)) for a in ("-map", f"0:a:{n}")]
+        video = "libx264" if name.endswith(".avi") else "copy"
+        args += ["-c:v", video, "-c:a", "copy" if codec == "aac" else codec]
     for n, language in enumerate(languages):
         args += [f"-metadata:s:a:{n}", f"language={language}"]
         args += [f"-disposition:a:{n}", "default" if n == 0 else "0"]

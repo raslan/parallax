@@ -6,36 +6,25 @@ import pytest
 from app.services import media_length
 from app.services import toolbox as tb
 from tests.audio_samples import ffmpeg, needs_ffmpeg
+from tests.samples import FOLDER as SAMPLES
+from tests.samples import sample
 
 pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 FPS, SECONDS, SIZE = 10, 12, 64
 FRAMES = FPS * SECONDS
 
-_GOP = ["-g", FPS * 2, "-keyint_min", FPS * 2]
-_X264 = [*_GOP, "-sc_threshold", "0", "-c:v", "libx264", "-crf", "10", "-c:a", "aac"]
-_VP9 = [*_GOP, "-c:v", "libvpx-vp9", "-crf", "10", "-b:v", "0", "-c:a", "libopus"]
-_MPEG4 = [*_GOP, "-sc_threshold", "1000000000", "-c:v", "mpeg4", "-q:v", "2", "-c:a", "libmp3lame"]
+# The sample each one is, or is repackaged from, and the file type with anything it adds.
 SOURCES = {
-    "mkv-bframes": ("mkv", [*_X264, "-bf", "2"]),
-    "mkv": ("mkv", [*_X264, "-bf", "0"]),
-    "mkv-late-start": ("mkv", [*_X264, "-bf", "2", "-output_ts_offset", "7"]),
-    "webm": ("webm", _VP9),
-    "avi": ("avi", _MPEG4),
-    "avi-bframes": ("avi", [*_MPEG4, "-bf", "2"]),
-    "mp4-bframes": ("mp4", [*_X264, "-bf", "2"]),
-    "mp4": ("mp4", [*_X264, "-bf", "0"]),
+    "mkv-bframes": ("numbered-bframes.mkv", "mkv", None),
+    "mkv": ("numbered.mkv", "mkv", None),
+    "mkv-late-start": ("numbered-bframes.mkv", "mkv", ["-output_ts_offset", "7"]),
+    "webm": ("numbered.webm", "webm", None),
+    "avi": ("numbered.avi", "avi", None),
+    "avi-bframes": ("numbered-bframes.avi", "avi", None),
+    "mp4-bframes": ("numbered-bframes.mkv", "mp4", []),
+    "mp4": ("numbered.mkv", "mp4", []),
 }
-
-
-def _make(path, codec) -> None:
-    ffmpeg(
-        "-f", "lavfi", "-i",
-        f"color=black:s={SIZE}x{SIZE}:r={FPS}:d={SECONDS},format=yuv420p,"
-        "geq=lum='8+2*N':cb=128:cr=128",
-        "-f", "lavfi", "-i", f"anoisesrc=d={SECONDS}:seed=5",
-        *codec, path,
-    )  # fmt: skip
 
 
 def _frames(path) -> list[tuple[float, bool]]:
@@ -67,9 +56,12 @@ def _frames(path) -> list[tuple[float, bool]]:
 def sources(tmp_path_factory):
     folder = tmp_path_factory.mktemp("keyframes")
     made = {}
-    for name, (extension, codec) in SOURCES.items():
+    for name, (file, extension, repackaged) in SOURCES.items():
         path = folder / f"{name}.{extension}"
-        _make(path, codec)
+        if repackaged is None:
+            sample(file, path)
+        else:
+            ffmpeg("-i", SAMPLES / file, "-c", "copy", *repackaged, path)
         made[name] = path
     return made
 
@@ -145,6 +137,6 @@ def test_a_trim_around_a_keyframe(sources, tmp_path, name, offset, end):
 def test_a_close_following_keyframe_is_not_jumped_to(tmp_path, start):
     src = tmp_path / "dense" / "a.mkv"
     src.parent.mkdir()
-    _make(src, ["-c:v", "libx264", "-crf", "10", "-g", "1", "-c:a", "aac"])
+    ffmpeg("-i", SAMPLES / "numbered.mkv", "-c:v", "libx264", "-crf", "10", "-g", "1", src)
     final, _ = _trim(src, tmp_path, start, 0)
     assert 39 <= _shown(final)[0] <= 41 and _shown(final)[0] <= round(start * FPS + 0.4)

@@ -4,6 +4,7 @@ import pytest
 
 from app.services import toolbox
 from tests.audio_samples import ffmpeg, needs_ffmpeg
+from tests.samples import FOLDER as SAMPLES
 
 pytestmark = [pytest.mark.media, needs_ffmpeg]
 
@@ -14,13 +15,9 @@ def db(fs_db, monkeypatch):
     return fs_db
 
 
-def _clip(path, seconds: int, gop_s: int) -> str:
+def _clip(path, gop_s: int) -> str:
     """Each second of the picture has its own brightness, so a frame says where it came from."""
-    picture = f"color=black:s=64x48:r=25:d={seconds},geq=lum='16+floor(T)*4':cb=128:cr=128"
-    ffmpeg(
-        "-f", "lavfi", "-i", picture, "-f", "lavfi", "-i", f"sine=d={seconds}",
-        "-c:v", "libx264", "-g", 25 * gop_s, "-pix_fmt", "yuv420p", "-c:a", "aac", path,
-    )  # fmt: skip
+    ffmpeg("-i", SAMPLES / f"seconds-gop{gop_s}.mkv", "-c", "copy", path)
     return str(path)
 
 
@@ -36,7 +33,7 @@ def _first_luma(path) -> int:
 
 @pytest.mark.parametrize(("start", "gop_s"), [(13, 2), (13, 10), (43, 10)])
 def test_a_ts_trim_between_keyframes_starts_where_asked(tmp_path, start, gop_s):
-    src = _clip(tmp_path / "take.ts", 50, gop_s)
+    src = _clip(tmp_path / "take.ts", gop_s)
 
     ok, error, final, _ = toolbox._toolbox_fix_one(
         src, {"trim_start": start}, 1, keep_original=False, force_cpu=True

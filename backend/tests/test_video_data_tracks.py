@@ -6,6 +6,7 @@ import pytest
 
 import app.services.toolbox as tb
 from app.services import compressor
+from tests.samples import FOLDER as SAMPLES
 
 pytestmark = pytest.mark.media
 
@@ -38,21 +39,17 @@ def _data_packets(path):
 
 def _camera_file(path, track, seconds=2):
     tmp = path.parent
-    plain = tmp / "plain.mp4"
-    _ffmpeg(
-        "-f", "lavfi", "-i", f"testsrc=d={seconds}:s=128x96:r=10",
-        "-f", "lavfi", "-i", f"sine=d={seconds}",
-        "-c:v", "libx264", "-g", "20", "-c:a", "aac", "-shortest", plain,
-    )  # fmt: skip
+    plain = ["-t", seconds, "-i", SAMPLES / "ten-seconds.mp4"]
+    kept = ["-map", "0:v", "-map", "0:a"]
     built = tmp / "built.mov"
     if track == "tmcd":
-        _ffmpeg("-i", plain, "-map", "0", "-c", "copy", "-timecode", "01:00:00:00", built)
+        _ffmpeg(*plain, *kept, "-c", "copy", "-timecode", "01:00:00:00", built)
     else:
         packets = tmp / "packets.bin"
         packets.write_bytes(b"telemetry!" * seconds)
         _ffmpeg(
-            "-i", plain, "-f", "data", "-raw_packet_size", "10", "-i", packets,
-            "-map", "0", "-map", "1", "-c", "copy", "-tag:d", "gpmd",
+            *plain, "-f", "data", "-raw_packet_size", "10", "-i", packets,
+            *kept, "-map", "1", "-c", "copy", "-tag:d", "gpmd",
             "-bsf:d", "setts=pts=N/TB:dts=N/TB:duration=1/TB", built,
         )  # fmt: skip
         if track == "mebx":

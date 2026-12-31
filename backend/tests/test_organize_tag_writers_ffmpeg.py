@@ -7,6 +7,9 @@ import pytest
 from app.services import organize_tag_plan as plan
 from app.services import organize_tag_writers as writers
 from app.services import organize_tags
+from tests.audio_samples import ffmpeg
+from tests.samples import FOLDER as SAMPLES
+from tests.samples import sample
 
 pytestmark = [
     pytest.mark.skipif(
@@ -14,15 +17,13 @@ pytestmark = [
     )
 ]
 
-_V = ["-f", "lavfi", "-i", "sine=d=1", "-f", "lavfi", "-i", "testsrc=d=1:s=64x64:r=10"]
-_A = ["-f", "lavfi", "-i", "sine=d=1"]
 BUILD = {
-    ".avi": (_V + ["-c:v", "mpeg4", "-c:a", "mp3"], "avi"),
-    ".flv": (_V + ["-c:v", "flv1", "-c:a", "mp3", "-ar", "44100"], "flv"),
-    ".wmv": (_V + ["-c:v", "wmv2", "-c:a", "wmav2"], "asf"),
-    ".wma": (_A + ["-c:a", "wmav2"], "asf"),
-    ".wav": (_A + ["-c:a", "pcm_s16le"], "wav"),
-    ".aiff": (_A + ["-c:a", "pcm_s16be"], "aiff"),
+    ".avi": "numbered.avi",
+    ".flv": "picture.flv",
+    ".wmv": "picture.wmv",
+    ".wma": "sound.wma",
+    ".wav": "sound.wav",
+    ".aiff": "sound.aiff",
 }
 VALUES = {
     "title": "T",
@@ -39,15 +40,12 @@ VALUES = {
 
 
 def _make(tmp_path, ext, *meta):
-    args, fmt = BUILD[ext]
-    path = str(tmp_path / f"src{ext}")
-    cmd = ["ffmpeg", "-v", "error", "-y", *args]
-    for kv in meta:
-        cmd += ["-metadata", kv]
-    r = subprocess.run([*cmd, "-f", fmt, path], capture_output=True, check=False)
-    if r.returncode != 0:
-        pytest.skip(f"ffmpeg cannot build {ext}")
-    return path
+    path = tmp_path / f"src{ext}"
+    if not meta:
+        return sample(BUILD[ext], path)
+    tags = [arg for kv in meta for arg in ("-metadata", kv)]
+    ffmpeg("-i", SAMPLES / BUILD[ext], "-map", "0", "-c", "copy", *tags, path)
+    return str(path)
 
 
 def _md5(path):

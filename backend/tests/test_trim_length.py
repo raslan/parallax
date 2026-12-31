@@ -17,6 +17,7 @@ from tests.audio_samples import (
     stated_length,
     tone,
 )
+from tests.samples import FOLDER as SAMPLES
 
 pytestmark = needs_ffmpeg
 
@@ -146,13 +147,10 @@ def test_a_short_audio_result_never_replaces_the_source(catalogue_db, tmp_path, 
     assert not (tmp_path / "_originals").exists()
 
 
-def _video(tmp_path, name="v.mp4", seconds=20):
-    src = tmp_path / name
-    ffmpeg(
-        "-f", "lavfi", "-i", f"testsrc=d={seconds}:s=64x64:r=10",
-        "-f", "lavfi", "-i", f"sine=d={seconds}",
-        "-c:v", "libx264", "-g", "20", "-pix_fmt", "yuv420p", "-c:a", "aac", src,
-    )  # fmt: skip
+def _video(tmp_path):
+    """20 seconds with a keyframe every two."""
+    src = tmp_path / "v.mp4"
+    ffmpeg("-t", 20, "-i", SAMPLES / "seconds-gop2.mkv", "-c", "copy", src)
     return str(src)
 
 

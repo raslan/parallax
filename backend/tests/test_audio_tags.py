@@ -109,11 +109,7 @@ def _write_tags(path: str) -> None:
 
 
 def _tagged(tmp_path, ext: str, picture: bytes) -> str:
-    if ext == ".aif":
-        path = str(tmp_path / "take.aif")
-        ffmpeg("-f", "lavfi", "-i", "sine=f=440:d=6", "-ac", "2", "-c:a", "pcm_s16be", path)
-    else:
-        path = _source(tmp_path, ext)
+    path = _source(tmp_path, ext)
     _write_tags(path)
     _attach(path, picture)
     return path

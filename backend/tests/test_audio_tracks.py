@@ -40,6 +40,8 @@ from tests.ffmpeg_memory import (
     reporting_memory,
     uneven_tracks,
 )
+from tests.samples import FOLDER as SAMPLES
+from tests.samples import sample
 from tests.test_video_data_tracks import _camera_file, _data_tags
 
 _JOB = 4815
@@ -146,42 +148,29 @@ def _inputs(folder, seconds=4):
 def clip(tmp_path):
     """MKV with video, a jpn AAC track, a default+forced eng Opus track, a subtitle, chapters,
     a font and a cover."""
-    plain = tmp_path / "plain.mkv"
-    _ffmpeg(
-        *_inputs(tmp_path),
-        "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a:0", "aac", "-c:a:1", "libopus",
-        "-c:s", "srt",
-        "-metadata:s:a:0", "language=jpn", "-metadata:s:a:1", "language=eng",
-        "-disposition:a:0", "0", "-disposition:a:1", "default+forced",
-        plain,
-    )  # fmt: skip
-    cover = tmp_path / "cover.jpg"
-    _ffmpeg("-f", "lavfi", "-i", "color=red:s=64x48", "-frames:v", "1", cover)
-    font = tmp_path / "f.ttf"
-    font.write_bytes(b"not really a font")
     folder = tmp_path / "media"
     folder.mkdir()
     path = folder / "clip.mkv"
-    _ffmpeg(
-        "-i", plain, "-map", "0", "-c", "copy",
-        "-disposition:a:0", "0", "-disposition:a:1", "default+forced",
-        "-attach", font, "-metadata:s:t:0", "mimetype=application/x-truetype-font",
-        "-attach", cover, "-metadata:s:t:1", "mimetype=image/jpeg",
-        "-metadata:s:t:1", "filename=cover.jpg",
-        path,
-    )  # fmt: skip
+    sample("rich.mkv", path)
     return path
 
 
 def _simple(folder, ext, *extra):
     """Video plus an untagged first track (the default one) and an eng second track."""
-    webm = ext == "webm"
     path = folder / f"simple.{ext}"
-    sub = {"mkv": "srt", "webm": "webvtt"}.get(ext, "mov_text")
+    if ext in ("mp4", "mov") and not extra:
+        sample(f"two-tracks.{ext}", path)
+        return path
+    if ext in ("mp4", "mov", "m4v"):
+        made = SAMPLES / f"two-tracks.{'mov' if ext == 'mov' else 'mp4'}"
+        tracks = ["-map", "0:v", "-map", "0:a", "-map", "0:s"]
+        _ffmpeg("-i", made, *tracks, "-c", "copy", *extra, path)
+        return path
+    webm = ext == "webm"
     _ffmpeg(
         *_inputs(folder),
         "-c:v", "libvpx" if webm else "libx264", "-pix_fmt", "yuv420p",
-        "-c:a", "libopus" if webm else "aac", "-c:s", sub,
+        "-c:a", "libopus" if webm else "aac", "-c:s", "webvtt" if webm else "srt",
         "-metadata:s:a:1", "language=eng",
         "-disposition:a:0", "default", "-disposition:a:1", "0",
         *extra,

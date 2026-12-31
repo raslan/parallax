@@ -1,5 +1,4 @@
 import logging
-import subprocess
 
 import pytest
 from sqlalchemy.orm import sessionmaker
@@ -8,20 +7,13 @@ import app.services.splice as sp
 from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
+from tests.samples import sample
 
 pytestmark = pytest.mark.media
 
 
 def _clip(path, size="320x240"):
-    subprocess.run(
-        [
-            "ffmpeg", "-y", "-loglevel", "error",
-            "-f", "lavfi", "-i", f"testsrc=duration=1:size={size}:rate=25",
-            "-f", "lavfi", "-i", "sine=duration=1:frequency=440:sample_rate=48000",
-            "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(path),
-        ],
-        check=True,
-    )  # fmt: skip
+    sample(f"clip-{size}.mp4", path)
 
 
 @pytest.fixture
