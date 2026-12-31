@@ -1,4 +1,5 @@
-import { Loader2, Trash2 } from "lucide-react";
+import { Loader2, Trash2, type LucideIcon } from "lucide-react";
+import { ActionRow } from "@/components/ActionRow";
 import { Button } from "@/components/ui/button";
 import { formatSize } from "@/lib/format";
 
@@ -87,5 +88,106 @@ export function DuplicateSummaryBar({
         )}
       </Button>
     </div>
+  );
+}
+
+/**
+ * A Duplicates page's part of the sticky row: Options, the measure button and Delete, and under
+ * them, while there are groups, what is picked.
+ */
+export function DuplicateActions({
+  groups,
+  clustering,
+  selected,
+  recoverable,
+  deleting,
+  onDelete,
+  onSuggested,
+  onNone,
+  options,
+  run,
+}: {
+  groups: number;
+  clustering: boolean;
+  selected: number;
+  recoverable: number;
+  deleting: boolean;
+  onDelete: () => void;
+  onSuggested: () => void;
+  onNone: () => void;
+  options: { value: string; onOpen: () => void; hidden: boolean };
+  /** Extract, or Find duplicates: it reads everything shown, so it needs no selection. */
+  run: {
+    label: string;
+    icon: LucideIcon;
+    busyLabel: string;
+    running: boolean;
+    progress: number;
+    disabled: boolean;
+    onRun: () => void;
+  };
+}) {
+  const Icon = run.icon;
+  return (
+    <ActionRow
+      count={selected}
+      selecting={groups > 0}
+      onSuggested={onSuggested}
+      onNone={onNone}
+      options={options}
+      status={
+        <>
+          {groups.toLocaleString()} group{groups !== 1 ? "s" : ""}
+          {selected > 0 && ` · ${selected.toLocaleString()} selected`}
+          {selected > 0 && recoverable > 0 && ` · ${formatSize(recoverable)} to recover`}
+          {clustering && (
+            <span className="ml-2 inline-flex items-center gap-1 text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" /> recomputing…
+            </span>
+          )}
+        </>
+      }
+    >
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        onClick={run.onRun}
+        disabled={run.disabled}
+        className="pointer-coarse:h-11"
+      >
+        {run.running ? (
+          <>
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            {run.busyLabel} {Math.round(run.progress)}%
+          </>
+        ) : (
+          <>
+            <Icon className="h-3.5 w-3.5" />
+            {run.label}
+          </>
+        )}
+      </Button>
+      <Button
+        type="button"
+        variant="destructive"
+        size="sm"
+        onClick={onDelete}
+        disabled={deleting || selected === 0}
+        className="pointer-coarse:h-11"
+      >
+        {deleting ? (
+          <>
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            Deleting…
+          </>
+        ) : (
+          <>
+            <Trash2 className="h-3.5 w-3.5" />
+            {selected > 0 ? `Delete ${selected.toLocaleString()}` : "Delete"}
+          </>
+        )}
+      </Button>
+    </ActionRow>
   );
 }

@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, Loader2, ShieldCheck } from "lucide-react";
+import { Copy, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { FavoriteMark } from "@/components/FavoriteMark";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { PageTitle } from "@/components/PageTitle";
+import { DrawerPage } from "@/components/drawer/DrawerPage";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useDrawer } from "@/hooks/useDrawer";
 import { DuplicateCriteriaPanel } from "@/components/duplicates/DuplicateCriteriaPanel";
+import { FileJobBadge, WithFileJob } from "@/components/files/FileJobState";
+import { isBusy } from "@/lib/jobFilesStore";
 import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
 import { ListSkeleton } from "@/components/Skeletons";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { WorkingState } from "@/components/WorkingState";
 import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
-import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
-import { Button } from "@/components/ui/button";
+import { DuplicateActions, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useClusterImages } from "@/hooks/useClusterImages";
@@ -31,6 +36,7 @@ import { imageDefaultCriteria } from "@/lib/clusterImages";
 import type { ImageGroup } from "@/lib/clusterImages";
 import {
   LIVE_QUIET_MS,
+  criteriaLine,
   ignoreLiveStream,
   loadCriteria,
   suggestsDeletions,
@@ -50,12 +56,15 @@ function ImageCard({
   img,
   isChecked,
   isSuggested,
+  isHeld,
   onToggle,
   onView,
 }: {
   img: ImageFile;
   isChecked: boolean;
   isSuggested: boolean;
+  /** A job holds it, so it cannot be ticked. */
+  isHeld: boolean;
   onToggle: () => void;
   onView: () => void;
 }) {
@@ -90,13 +99,21 @@ function ImageCard({
           </span>
         </button>
 
-        <Checkbox
-          aria-label={`Select ${img.filename}`}
-          checked={isChecked}
-          onCheckedChange={onToggle}
-          // Further in on touch, so the card's clipped edge does not cut the hit area.
-          className="touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 z-10 h-5 w-5 border-2 bg-background/80 data-[state=checked]:border-destructive data-[state=checked]:bg-destructive data-[state=checked]:text-white"
-        />
+        {isHeld ? (
+          <WithFileJob kind="image" file={img}>
+            {(job) =>
+              job && isBusy(job) && <FileJobBadge job={job} className="absolute top-1.5 left-1.5" />
+            }
+          </WithFileJob>
+        ) : (
+          <Checkbox
+            aria-label={`Select ${img.filename}`}
+            checked={isChecked}
+            onCheckedChange={onToggle}
+            // Further in on touch, so the card's clipped edge does not cut the hit area.
+            className="touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 z-10 h-5 w-5 border-2 bg-background/80 data-[state=checked]:border-destructive data-[state=checked]:bg-destructive data-[state=checked]:text-white"
+          />
+        )}
 
         {isSuggested && (
           <div className="pointer-events-none absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">
@@ -122,11 +139,13 @@ function ImageCard({
 function ClusterCard({
   group,
   deleteIds,
+  busy,
   onToggle,
   onView,
 }: {
   group: ImageGroup;
   deleteIds: Set<number>;
+  busy: ReadonlySet<number>;
   onToggle: (id: number) => void;
   onView: (img: ImageFile) => void;
 }) {
@@ -150,6 +169,7 @@ function ClusterCard({
               img={img}
               isChecked={deleteIds.has(img.id)}
               isSuggested={img.id === group.keep_id && !deleteIds.has(img.id)}
+              isHeld={busy.has(img.id)}
               onToggle={() => onToggle(img.id)}
               onView={() => onView(img)}
             />
@@ -181,13 +201,15 @@ export function ImageDuplicates() {
   const files = useMemo(() => (matching ?? []).filter((f) => f.status === "scanned"), [matching]);
   const { groups, isComputing: clustering } = useClusterImages(files, criteria);
 
+  const busy = useBusyIds("image");
   const { seed, visible } = useMemo(
-    () => seedFromGroups(groups, suggestsDeletions(criteria)),
-    [groups, criteria],
+    () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
+    [groups, criteria, busy],
   );
   const {
     selected: deleteIds,
     toggle: toggleDelete,
+    clear: clearDelete,
     reset: resetDelete,
   } = useSeededSelection(seed, visible);
 
@@ -254,13 +276,7 @@ export function ImageDuplicates() {
   };
 
   const recoverable = sumSizeOf(files, deleteIds);
-  const panel = (
-    <DuplicateCriteriaPanel
-      images
-      criteria={criteria}
-      onChange={(patch) => setCriteria((prev) => ({ ...prev, ...patch }))}
-    />
-  );
+  const drawer = useDrawer("image-duplicates", []);
 
   const body = (
     <ShellBody
@@ -271,13 +287,33 @@ export function ImageDuplicates() {
       onSearch={setSearch}
       registry={imageFields}
       builder={builder}
-      sheetChildren={
-        <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">Duplicate criteria</p>
-          {panel}
-        </div>
-      }
       error={error}
+      actions={
+        <DuplicateActions
+          groups={groups.length}
+          clustering={clustering}
+          selected={deleteIds.size}
+          recoverable={recoverable}
+          deleting={deleting}
+          onDelete={() => void handleDelete()}
+          onSuggested={resetDelete}
+          onNone={clearDelete}
+          options={{
+            value: criteriaLine(criteria),
+            onOpen: () => drawer.setOpen(true),
+            hidden: drawer.docked && drawer.open,
+          }}
+          run={{
+            label: "Extract",
+            icon: ShieldCheck,
+            busyLabel: "Extracting…",
+            running: extracting,
+            progress,
+            disabled: extracting || libraryId === null,
+            onRun: () => void handleExtract(),
+          }}
+        />
+      }
     >
       <div className="space-y-4">
         {scanBar && <ScanMissingBar {...scanBar} />}
@@ -294,17 +330,6 @@ export function ImageDuplicates() {
             action="Extract"
             onAction={() => void handleExtract()}
             disabled={extracting}
-          />
-        )}
-
-        {groups.length > 0 && (
-          <DuplicateSummaryBar
-            groups={groups.length}
-            clustering={clustering}
-            selected={deleteIds.size}
-            recoverable={recoverable}
-            deleting={deleting}
-            onDelete={() => void handleDelete()}
           />
         )}
 
@@ -331,6 +356,7 @@ export function ImageDuplicates() {
                 <ClusterCard
                   group={group}
                   deleteIds={deleteIds}
+                  busy={busy}
                   onToggle={toggleDelete}
                   onView={setViewing}
                 />
@@ -355,38 +381,36 @@ export function ImageDuplicates() {
   );
 
   return (
-    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
-      {/* On a phone the button takes its own line, so the text keeps the width. */}
-      <div className="flex items-start justify-between gap-4 max-sm:flex-wrap">
-        <div>
-          <PageTitle>Image Duplicates</PageTitle>
-          <p className="text-sm text-muted-foreground mt-1">
-            Matching recomputes as you change the criteria. Extract fills in the fingerprints Visual
-            needs, for the folder and scope you have open.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:*:flex-1 pointer-coarse:*:h-11">
-          <Button onClick={() => void handleExtract()} disabled={extracting || libraryId === null}>
-            {extracting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                Extracting… {Math.round(progress)}%
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="h-3.5 w-3.5 mr-2" />
-                Extract
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-
-      <div className="rounded-lg border bg-card p-4">{panel}</div>
-
-      {body}
-
+    <div ref={pageRef} className="p-4 md:p-8">
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
+
+      <TooltipProvider delayDuration={150}>
+        <DrawerPage
+          drawer={drawer}
+          title="Duplicate criteria"
+          description="Images must match on all of these."
+          settings={
+            <DuplicateCriteriaPanel
+              images
+              criteria={criteria}
+              onChange={(patch) => setCriteria((prev) => ({ ...prev, ...patch }))}
+              drawer={drawer}
+            />
+          }
+        >
+          <div className="space-y-6">
+            <div>
+              <PageTitle>Image Duplicates</PageTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Matching recomputes as you change the criteria. Extract fills in the fingerprints
+                Visual needs, for the folder and scope you have open.
+              </p>
+            </div>
+
+            {body}
+          </div>
+        </DrawerPage>
+      </TooltipProvider>
     </div>
   );
 }

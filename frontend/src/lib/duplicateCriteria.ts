@@ -61,6 +61,41 @@ export function suggestsDeletions(c: {
   return !!(c.use_size || c.use_byte_hash || c.use_phash || c.use_audio || c.use_filename);
 }
 
+/** The criteria's names, in the order the pages offer them. */
+export const CRITERION_LABELS = {
+  use_size: "Exact size",
+  use_duration: "Duration",
+  use_resolution: "Resolution",
+  use_content_date: "Date",
+  use_orientation: "Orientation",
+  use_bitrate: "Bitrate",
+  use_filename: "Filename",
+  use_byte_hash: "Byte hash",
+  use_phash: "Visual (pHash)",
+  use_audio: "Shared audio",
+} as const;
+
+export type CriterionFlag = keyof typeof CRITERION_LABELS;
+
+type NamedCriteria = Partial<Record<CriterionFlag, boolean>> & { date_basis?: string };
+
+/** What a criterion in use is called: the date one is named after the date it compares. */
+export function criterionName(flag: CriterionFlag, c: NamedCriteria): string {
+  if (flag !== "use_content_date") return CRITERION_LABELS[flag];
+  return c.date_basis === "modified" ? "Date modified" : "Content date";
+}
+
+/** The criteria in use, in short, for the Options button. */
+export function criteriaLine(c: NamedCriteria): string {
+  const flags = Object.keys(CRITERION_LABELS) as CriterionFlag[];
+  return (
+    flags
+      .filter((f) => c[f])
+      .map((f) => criterionName(f, c))
+      .join(", ") || "none"
+  );
+}
+
 export const AUDIO_CRITERIA_KEY = "parallax-audio-dup-criteria-v1";
 
 /** `loadCriteria` for the audio page. */

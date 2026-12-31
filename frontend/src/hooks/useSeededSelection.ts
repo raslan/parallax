@@ -2,16 +2,18 @@ import { useCallback, useMemo, useState } from "react";
 
 /**
  * The copies shown, and the suggested deletions: every copy except the keeper, or none when
- * `suggest` is off.
+ * `suggest` is off. A copy a job holds (`busy`) is in neither, so it cannot be ticked.
  */
 export function seedFromGroups(
   groups: readonly { files: readonly { id: number }[]; keep_id: number }[],
   suggest = true,
+  busy: ReadonlySet<number> = new Set(),
 ): { seed: Set<number>; visible: Set<number> } {
   const seed = new Set<number>();
   const visible = new Set<number>();
   for (const g of groups) {
     for (const f of g.files) {
+      if (busy.has(f.id)) continue;
       visible.add(f.id);
       if (suggest && f.id !== g.keep_id) seed.add(f.id);
     }

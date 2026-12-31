@@ -8,13 +8,21 @@ import { DEFAULT_AUDIO_CRITERIA } from "@/types/audioDuplicate";
 
 afterEach(cleanup);
 
+const drawer = { sections: { isOpen: () => false, setOpen: () => {} } };
+
 describe("the date chip names the date being compared", () => {
   it("video: Content date or Date modified, with the window beside it", () => {
     const on = { ...defaultCriteria(), use_content_date: true };
-    const { rerender } = render(<DuplicateCriteriaPanel criteria={on} onChange={() => {}} />);
+    const { rerender } = render(
+      <DuplicateCriteriaPanel criteria={on} drawer={drawer} onChange={() => {}} />,
+    );
     expect(screen.getByRole("button", { name: /^Content date/ })).toBeTruthy();
     rerender(
-      <DuplicateCriteriaPanel criteria={{ ...on, date_basis: "modified" }} onChange={() => {}} />,
+      <DuplicateCriteriaPanel
+        criteria={{ ...on, date_basis: "modified" }}
+        drawer={drawer}
+        onChange={() => {}}
+      />,
     );
     expect(screen.getByRole("button", { name: /^Date modified/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Content date/ })).toBeNull();
@@ -27,6 +35,7 @@ describe("the date chip names the date being compared", () => {
     rerender(
       <AudioDuplicateCriteriaPanel
         criteria={{ ...on, date_basis: "modified" }}
+
         onChange={() => {}}
       />,
     );

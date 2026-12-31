@@ -8,7 +8,11 @@ import { useLiveClips } from "@/hooks/useLiveClips";
 import { liveClipNote } from "@/lib/liveClips";
 import { ImageDuplicates } from "./ImageDuplicates";
 
-const calls = vi.hoisted(() => ({ extract: vi.fn(), catalogue: vi.fn() }));
+const calls = vi.hoisted(() => ({
+  extract: vi.fn(),
+  catalogue: vi.fn(),
+  busy: new Set<number>(),
+}));
 
 const row = (id: number, name: string, width: number) => ({
   id,
@@ -57,6 +61,15 @@ vi.mock("@/lib/api", async (importOriginal) => {
   };
 });
 
+vi.mock("@/hooks/useBusyIds", () => ({ useBusyIds: () => calls.busy }));
+vi.mock("@/hooks/useFileJob", () => ({
+  useFileJob: (_kind: string, id: number) =>
+    calls.busy.has(id) ? { phase: "queued", before: { size: 10, codec: null } } : undefined,
+}));
+vi.mock("@/hooks/useMediaQuery", () => ({ useMediaQuery: (q: string) => q.includes("min-width") }));
+vi.mock("@/components/ImageViewerModal", () => ({
+  ImageViewerModal: ({ img }: { img: { filename: string } }) => <div>Viewing {img.filename}</div>,
+}));
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: vi.fn() }));
 vi.mock("@/hooks/useLiveClips", () => ({
   useLiveClips: vi.fn(() => ({ clips: {}, ready: true, settled: true })),
@@ -98,6 +111,7 @@ vi.stubGlobal(
 );
 
 beforeEach(() => {
+  calls.busy = new Set();
   calls.catalogue.mockResolvedValue([row(1, "small.jpg", 10), row(2, "big.jpg", 20)]);
   calls.extract.mockResolvedValue({ job_id: 3, missing: 0 });
 });
@@ -137,7 +151,7 @@ describe("ImageDuplicates", () => {
       settled: true,
     });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Delete 1 Selected" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Delete 1" }));
     expect(await screen.findByText(new RegExp(liveClipNote(1)))).toBeTruthy();
   });
 
@@ -158,5 +172,22 @@ describe("ImageDuplicates", () => {
     await waitFor(() =>
       expect(calls.extract).toHaveBeenCalledWith(7, { folder: "", recurse: false }),
     );
+  });
+
+  it("opens a picture on click and ticks nothing", async () => {
+    renderPage();
+    const box = await screen.findByRole("checkbox", { name: "Select small.jpg" });
+    fireEvent.click(screen.getByRole("button", { name: "View small.jpg" }));
+    expect(await screen.findByText("Viewing small.jpg")).toBeTruthy();
+    expect(box.getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("never ticks a file a job holds", async () => {
+    calls.busy = new Set([1]);
+    renderPage();
+    await screen.findByRole("checkbox", { name: "Select big.jpg" });
+    expect(screen.queryByRole("checkbox", { name: "Select small.jpg" })).toBeNull();
+    expect(screen.getByText("Queued")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete" }).hasAttribute("disabled")).toBe(true);
   });
 });

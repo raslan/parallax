@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Copy, Loader2, ShieldCheck, Play } from "lucide-react";
+import { Copy, ShieldCheck, Play } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { FavoriteMark } from "@/components/FavoriteMark";
 import { RowContextMenu, RowMoreMenu } from "@/components/RowMenu";
@@ -15,8 +15,7 @@ import type { HeavyField } from "@/types/catalogue";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getErrorMessage } from "@/lib/api/client";
-import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
-import { Button } from "@/components/ui/button";
+import { DuplicateActions, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ListSkeleton } from "@/components/Skeletons";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +25,7 @@ import type { DuplicateGroup } from "@/lib/clusterDuplicates";
 import {
   CRITERIA_KEY,
   LIVE_QUIET_MS,
+  criteriaLine,
   audioDialsStale,
   criteriaReachFurther,
   ignoreLiveStream,
@@ -38,6 +38,8 @@ import type { VideoFile } from "@/types/file";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { DuplicateCriteriaPanel } from "@/components/duplicates/DuplicateCriteriaPanel";
+import { FileJobBadge, WithFileJob } from "@/components/files/FileJobState";
+import { isBusy } from "@/lib/jobFilesStore";
 import { formatSize, formatDuration, formatBitrate } from "@/lib/format";
 import { useLiveFiles } from "@/hooks/useLiveFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
@@ -46,6 +48,10 @@ import { WorkingState } from "@/components/WorkingState";
 import { useClusterDuplicates } from "@/hooks/useClusterDuplicates";
 import { movePerLibrary, useMoveToOriginals } from "@/hooks/useMoveToOriginals";
 import { PageTitle } from "@/components/PageTitle";
+import { DrawerPage } from "@/components/drawer/DrawerPage";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useDrawer } from "@/hooks/useDrawer";
 import { TapHint } from "@/components/TapHint";
 
 // Stable reference so `files` doesn't get a fresh `[]` identity every render
@@ -58,12 +64,15 @@ function FileCard({
   file,
   isChecked,
   isSuggested,
+  isHeld,
   onToggle,
   onPlay,
 }: {
   file: VideoFile;
   isChecked: boolean;
   isSuggested: boolean;
+  /** A job holds it, so it cannot be ticked. */
+  isHeld: boolean;
   onToggle: () => void;
   onPlay: () => void;
 }) {
@@ -96,14 +105,23 @@ function FileCard({
           <div className="absolute bottom-3 left-3 hidden touch:block">
             <RowMoreMenu actions={actions} className="bg-black/60 text-white hover:bg-black/80" />
           </div>
-          <Checkbox
-            aria-label={`Select ${file.filename}`}
-            checked={isChecked}
-            onCheckedChange={onToggle}
-            onClick={(e) => e.stopPropagation()}
-            // Further in on touch, so the clipped edge does not cut the hit area.
-            className="touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 z-10 h-5 w-5 border-2 bg-background/80 data-[state=checked]:border-destructive data-[state=checked]:bg-destructive data-[state=checked]:text-white"
-          />
+          {isHeld ? (
+            <WithFileJob kind="video" file={file}>
+              {(job) =>
+                job &&
+                isBusy(job) && <FileJobBadge job={job} className="absolute top-1.5 left-1.5" />
+              }
+            </WithFileJob>
+          ) : (
+            <Checkbox
+              aria-label={`Select ${file.filename}`}
+              checked={isChecked}
+              onCheckedChange={onToggle}
+              onClick={(e) => e.stopPropagation()}
+              // Further in on touch, so the clipped edge does not cut the hit area.
+              className="touch-target pointer-coarse:top-3 pointer-coarse:left-3 absolute top-1.5 left-1.5 z-10 h-5 w-5 border-2 bg-background/80 data-[state=checked]:border-destructive data-[state=checked]:bg-destructive data-[state=checked]:text-white"
+            />
+          )}
           {isSuggested && (
             <div className="absolute top-1.5 right-1.5 bg-primary/90 text-primary-foreground text-3xs font-semibold px-1.5 py-0.5 rounded z-10">
               KEEP
@@ -148,11 +166,13 @@ function FileCard({
 function GroupCard({
   group,
   deleteIds,
+  busy,
   onToggle,
   onPlay,
 }: {
   group: DuplicateGroup;
   deleteIds: Set<number>;
+  busy: ReadonlySet<number>;
   onToggle: (id: number) => void;
   onPlay: (f: VideoFile) => void;
 }) {
@@ -180,6 +200,7 @@ function GroupCard({
               file={f}
               isChecked={deleteIds.has(f.id)}
               isSuggested={f.id === group.keep_id && !deleteIds.has(f.id)}
+              isHeld={busy.has(f.id)}
               onToggle={() => onToggle(f.id)}
               onPlay={() => onPlay(f)}
             />
@@ -316,9 +337,10 @@ export function Duplicates() {
   // pass-through group containing the entire library (spec'd behavior) —
   // auto-selecting the whole library for deletion there would be dangerous, so
   // nothing is seeded or visible in that case and the selection stays empty.
+  const busy = useBusyIds("video");
   const { seed, visible } = useMemo(
-    () => seedFromGroups(groups, suggestsDeletions(criteria)),
-    [groups, criteria],
+    () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
+    [groups, criteria, busy],
   );
   const {
     selected: deleteIds,
@@ -380,7 +402,7 @@ export function Duplicates() {
     0,
   );
 
-  // The criteria are one state shown twice: on the page, and in the sheet with the filters.
+  const drawer = useDrawer("duplicates", []);
   const onCriteria = (patch: Partial<DuplicateCriteria>) =>
     setCriteria((prev) => ({ ...prev, ...patch }));
 
@@ -393,13 +415,33 @@ export function Duplicates() {
       onSearch={setSearch}
       registry={videoFields}
       builder={builder}
-      sheetChildren={
-        <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">Duplicate criteria</p>
-          <DuplicateCriteriaPanel criteria={criteria} onChange={onCriteria} />
-        </div>
-      }
       error={heavyQ.error ? { error: heavyQ.error, retry: () => void heavyQ.refetch() } : null}
+      actions={
+        <DuplicateActions
+          groups={groups.length}
+          clustering={clustering}
+          selected={deleteIds.size}
+          recoverable={recoverable}
+          deleting={deleting}
+          onDelete={() => void handleDelete()}
+          onSuggested={resetDelete}
+          onNone={clearDelete}
+          options={{
+            value: criteriaLine(criteria),
+            onOpen: () => drawer.setOpen(true),
+            hidden: drawer.docked && drawer.open,
+          }}
+          run={{
+            label: "Extract",
+            icon: ShieldCheck,
+            busyLabel: "Extracting…",
+            running: extracting,
+            progress,
+            disabled: extracting || !selectedId,
+            onRun: () => void handleExtract(),
+          }}
+        />
+      }
     >
       <div className="space-y-4">
         {jobError && (
@@ -421,17 +463,6 @@ export function Duplicates() {
           />
         )}
 
-        {groups.length > 0 && (
-          <DuplicateSummaryBar
-            groups={groups.length}
-            clustering={clustering}
-            selected={deleteIds.size}
-            recoverable={recoverable}
-            deleting={deleting}
-            onDelete={handleDelete}
-          />
-        )}
-
         {filesLoading && <ListSkeleton rows={6} />}
 
         {!filesLoading && files.length > 0 && groups.length === 0 && (extracting || clustering) && (
@@ -442,7 +473,7 @@ export function Duplicates() {
           <EmptyState
             icon={Copy}
             title="No duplicates found"
-            description="No files match every enabled criterion. Adjust criteria above, or Extract if a signal is missing."
+            description="No files match every enabled criterion. Adjust criteria in Options, or Extract if a signal is missing."
           />
         )}
 
@@ -469,6 +500,7 @@ export function Duplicates() {
                 <GroupCard
                   group={group}
                   deleteIds={deleteIds}
+                  busy={busy}
                   onToggle={toggleDelete}
                   onPlay={setPlayingFile}
                 />
@@ -481,40 +513,7 @@ export function Duplicates() {
   );
 
   return (
-    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
-      {/* On a phone the button takes its own line, so the text keeps the width. */}
-      <div className="flex items-start justify-between gap-4 max-sm:flex-wrap">
-        <div>
-          <PageTitle>Duplicates</PageTitle>
-          <p className="text-sm text-muted-foreground mt-1">
-            Toggle criteria below — matching recomputes instantly. Extract fills in the
-            visual/audio/byte-hash signals those criteria need, for the folder and scope you have
-            open.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:*:flex-1 pointer-coarse:*:h-11">
-          <Button onClick={handleExtract} disabled={extracting || !selectedId}>
-            {extracting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                Extracting… {Math.round(progress)}%
-              </>
-            ) : (
-              <>
-                <ShieldCheck className="h-3.5 w-3.5 mr-2" />
-                Extract
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-
-      <div className="rounded-lg border bg-card p-4">
-        <DuplicateCriteriaPanel criteria={criteria} onChange={onCriteria} />
-      </div>
-
-      {body}
-
+    <div ref={pageRef} className="p-4 md:p-8">
       {playingFile && (
         <VideoPlayerModal
           catalogue="video"
@@ -524,6 +523,30 @@ export function Duplicates() {
           onClose={() => setPlayingFile(null)}
         />
       )}
+
+      <TooltipProvider delayDuration={150}>
+        <DrawerPage
+          drawer={drawer}
+          title="Duplicate criteria"
+          description="Videos must match on all of these."
+          settings={
+            <DuplicateCriteriaPanel criteria={criteria} onChange={onCriteria} drawer={drawer} />
+          }
+        >
+          <div className="space-y-6">
+            <div>
+              <PageTitle>Duplicates</PageTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Toggle criteria in Options — matching recomputes instantly. Extract fills in the
+                visual/audio/byte-hash signals those criteria need, for the folder and scope you
+                have open.
+              </p>
+            </div>
+
+            {body}
+          </div>
+        </DrawerPage>
+      </TooltipProvider>
     </div>
   );
 }
