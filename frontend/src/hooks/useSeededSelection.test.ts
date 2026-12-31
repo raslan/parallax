@@ -128,4 +128,35 @@ describe("useSeededSelection", () => {
     const { result } = renderHook(() => useSeededSelection(s(), s()));
     expect(result.current.selected).toEqual(s());
   });
+
+  describe("a copy a job holds", () => {
+    const groups = [{ files: [{ id: 1 }, { id: 2 }, { id: 3 }], keep_id: 1 }];
+    const holding = (busy: ReadonlySet<number>) => {
+      const free = seedFromGroups(groups);
+      const held = seedFromGroups(groups, true, busy);
+      return renderHook(
+        ({ on }) => {
+          const { seed, visible, held: kept } = on ? held : free;
+          return useSeededSelection(seed, visible, kept);
+        },
+        { initialProps: { on: true } },
+      );
+    };
+
+    it("comes back unticked after None", () => {
+      const { result, rerender } = holding(s(3));
+      act(() => result.current.clear());
+      rerender({ on: false });
+      expect(result.current.selected).toEqual(s());
+    });
+
+    it("comes back suggested after Suggested", () => {
+      const { result, rerender } = holding(s(3));
+      act(() => result.current.clear());
+      act(() => result.current.reset());
+      expect(result.current.selected).toEqual(s(2));
+      rerender({ on: false });
+      expect(result.current.selected).toEqual(s(2, 3));
+    });
+  });
 });

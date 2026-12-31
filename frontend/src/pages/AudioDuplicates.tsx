@@ -259,7 +259,7 @@ export function AudioDuplicates() {
   // so they survive a recompute. Nothing is seeded when no criteria are
   // enabled (clusterAudioDuplicates returns nothing then anyway).
   const busy = useBusyIds("audio");
-  const { seed, visible } = useMemo(
+  const { seed, visible, held } = useMemo(
     () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
     [groups, criteria, busy],
   );
@@ -268,7 +268,7 @@ export function AudioDuplicates() {
     toggle: toggleDelete,
     clear: clearDelete,
     reset: resetDelete,
-  } = useSeededSelection(seed, visible);
+  } = useSeededSelection(seed, visible, held);
   const { deleting, deleteFiles } = useDeleteAudioFiles(files);
 
   // Another library, folder or scope is another set of files: its picks and its run baseline do

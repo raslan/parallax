@@ -12,6 +12,7 @@ const calls = vi.hoisted(() => ({
   jobs: [] as unknown[],
   busy: new Set<number>(),
   live: { onChange: () => {} },
+  rows: [] as CatalogueRow[],
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -25,6 +26,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
           aliases: [],
           covers: [],
         }),
+      matchFavorites: () => Promise.resolve({ favorites: [] }),
     },
     api: {
       ...actual.api,
@@ -34,7 +36,11 @@ vi.mock("@/lib/api", async (importOriginal) => {
         ]),
       getLibraries: () =>
         Promise.resolve([{ id: 10, name: "Movies", path: "/media/movies", file_count: 2 }]),
-      getCatalogue: () => Promise.resolve([row(1, "a.mkv"), row(2, "sub/b.mkv")]),
+      getCatalogue: () => Promise.resolve(calls.rows),
+      deleteDuplicates: (_library: number, ids: number[]) => {
+        calls.rows = calls.rows.filter((r) => !ids.includes(r.id));
+        return Promise.resolve();
+      },
       getCatalogueHeavy: (...a: unknown[]) => calls.heavy(...a) as unknown,
       findDuplicates: (...a: unknown[]) => calls.find(...a) as unknown,
       getJobs: () => Promise.resolve(calls.jobs),
@@ -132,9 +138,11 @@ beforeEach(() => {
   calls.heavy.mockResolvedValue([
     { id: 1, phash: "5" },
     { id: 2, phash: "5" },
+    { id: 3, phash: "5" },
   ]);
   calls.jobs = [];
   calls.busy = new Set();
+  calls.rows = [row(1, "a.mkv"), row(2, "sub/b.mkv")];
 });
 afterEach(cleanup);
 
@@ -232,6 +240,37 @@ describe("what is ticked for deletion", () => {
     expect(screen.getByText("Queued")).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("1 group");
     expect(screen.getByRole("button", { name: "Delete" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  /** The job ends; a live change is what redraws the page here. */
+  const release = () => {
+    calls.busy = new Set();
+    act(() => calls.live.onChange());
+  };
+
+  it("keeps a held file unticked when None was pressed while it was held", async () => {
+    calls.rows = [...calls.rows, row(3, "c.mkv")];
+    calls.busy = new Set([3]);
+    renderPage("/duplicates");
+    await box("b.mkv");
+    fireEvent.click(screen.getByRole("button", { name: "None" }));
+    release();
+    expect(ticked(await box("c.mkv"))).toBe(false);
+    expect(screen.getByRole("button", { name: "Delete" }).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("keeps a held file unticked after the others are deleted", async () => {
+    calls.rows = [...calls.rows, row(3, "c.mkv")];
+    calls.busy = new Set([3]);
+    renderPage("/duplicates");
+    await box("b.mkv");
+    fireEvent.click(screen.getByRole("button", { name: "Delete 1" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("checkbox", { name: "Select b.mkv" })).toBeNull(),
+    );
+    release();
+    expect(ticked(await box("c.mkv"))).toBe(false);
   });
 
   it("loads the criteria saved under the same key", async () => {

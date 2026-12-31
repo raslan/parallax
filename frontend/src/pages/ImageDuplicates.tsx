@@ -102,7 +102,8 @@ function ImageCard({
         {isHeld ? (
           <WithFileJob kind="image" file={img}>
             {(job) =>
-              job && isBusy(job) && <FileJobBadge job={job} className="absolute top-1.5 left-1.5" />
+              // Under the top row, which the favourite mark and KEEP hold.
+              job && isBusy(job) && <FileJobBadge job={job} className="absolute top-9 left-1.5" />
             }
           </WithFileJob>
         ) : (
@@ -202,7 +203,7 @@ export function ImageDuplicates() {
   const { groups, isComputing: clustering } = useClusterImages(files, criteria);
 
   const busy = useBusyIds("image");
-  const { seed, visible } = useMemo(
+  const { seed, visible, held } = useMemo(
     () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
     [groups, criteria, busy],
   );
@@ -211,7 +212,7 @@ export function ImageDuplicates() {
     toggle: toggleDelete,
     clear: clearDelete,
     reset: resetDelete,
-  } = useSeededSelection(seed, visible);
+  } = useSeededSelection(seed, visible, held);
 
   // Another library, folder or scope is another set of files: its picks do not carry over.
   const scopeKey = `${browse.library}|${browse.folder}|${browse.scope}`;

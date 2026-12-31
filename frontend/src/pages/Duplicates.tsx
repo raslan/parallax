@@ -338,7 +338,7 @@ export function Duplicates() {
   // auto-selecting the whole library for deletion there would be dangerous, so
   // nothing is seeded or visible in that case and the selection stays empty.
   const busy = useBusyIds("video");
-  const { seed, visible } = useMemo(
+  const { seed, visible, held } = useMemo(
     () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
     [groups, criteria, busy],
   );
@@ -347,7 +347,7 @@ export function Duplicates() {
     toggle: toggleDelete,
     clear: clearDelete,
     reset: resetDelete,
-  } = useSeededSelection(seed, visible);
+  } = useSeededSelection(seed, visible, held);
 
   // Another library, folder or scope is another set of files: its picks and its extraction baseline
   // do not carry over.

@@ -16,7 +16,7 @@ export interface SharedAudioSettings {
 }
 
 /**
- * The popover body of the "Shared audio" chip, shared by the video and audio Duplicates
+ * The settings of the "Shared audio" criterion, shared by the video and audio Duplicates
  * pages. "Min shared" re-groups instantly in the browser; the other two change what the
  * server measures, so they only take effect on the next Extract / Find duplicates.
  */
