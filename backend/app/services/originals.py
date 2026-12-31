@@ -89,10 +89,16 @@ def _tidy(folder: str) -> None:
             return
 
 
-def _free(directory: str, stem: str, exts: list[str], pattern: str) -> str:
+def _free(
+    directory: str,
+    stem: str,
+    exts: list[str],
+    pattern: str,
+    taken: Callable[[str], bool] = os.path.exists,
+) -> str:
     """`stem`, or the first `pattern` of it, with `stem + ext` free for every ext."""
     candidate, n = stem, 0
-    while any(os.path.exists(os.path.join(directory, candidate + e)) for e in exts):
+    while any(taken(os.path.join(directory, candidate + e)) for e in exts):
         n += 1
         candidate = pattern.format(stem=stem, n=n)
     return candidate
@@ -147,7 +153,13 @@ def back_up(
     folder = _ensure_folder(origin, kind)
     stem, ext = os.path.splitext(os.path.basename(origin))
     clip_ext = os.path.splitext(clip_path)[1] if clip_path else None
-    name = _free(folder, stem, [ext, clip_ext] if clip_ext else [ext], "{stem}_{n}")
+
+    def taken(name: str) -> bool:
+        # A record keeps its name when its file is deleted outside the app.
+        recorded = db.query(Backup.id).filter(Backup.backup_path == name).first()
+        return recorded is not None or os.path.exists(name)
+
+    name = _free(folder, stem, [ext, clip_ext] if clip_ext else [ext], "{stem}_{n}", taken)
     record = Backup(
         kind=kind,
         original_path=origin,

@@ -1,4 +1,5 @@
 import os
+import shutil
 
 import pytest
 
@@ -38,6 +39,17 @@ def test_a_backup_is_never_overwritten(db, tmp_path):
     assert second.original_path == src
     with open(first.backup_path, "rb") as fh:
         assert fh.read() == b"one"
+
+
+def test_a_record_whose_backup_is_gone_does_not_block_the_next_one(db, tmp_path):
+    first = originals.back_up(db, "video", _file(tmp_path / "movie.mp4", b"one"))
+    shutil.rmtree(tmp_path / "_originals")
+    second = originals.back_up(db, "video", _file(tmp_path / "movie.mp4", b"two!"))
+    third = originals.back_up(db, "video", _file(tmp_path / "movie.mp4", b"three"))
+    assert len({first.backup_path, second.backup_path, third.backup_path}) == 3
+    with open(second.backup_path, "rb") as fh:
+        assert fh.read() == b"two!"
+    assert originals.restore(db, third).path == str(tmp_path / "movie.mp4")
 
 
 def test_restore_puts_it_back_and_tidies_up(db, tmp_path):
