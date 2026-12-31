@@ -3,7 +3,7 @@ import re
 import shutil
 
 from app.models.file import File
-from app.models.library import Library
+from app.models.library_folder import LibraryFolder
 from app.services.observatory_repath import follow_moves
 from app.services.path_map import PathMap
 from app.services.protected_folders import check_renamable
@@ -209,10 +209,12 @@ def apply_ops(
     """
     Execute rename operations in order: files first, then folders, then any
     .nfo sidecar writes (paths already point at the post-move location).
-    Updates File.path, File.filename, and Library.path in the DB.
+    Updates File.path and File.filename in the DB, and for a folder every path stored below it.
     Returns (successes, failures). Raises ProtectedFolder, with nothing moved, when an
     operation would move a folder that must stay where it is.
     """
+    from app.services.folder_paths import repath_main  # which needs this module's `safe_name`
+
     # shutil.move takes a folder in file_ops too, so those are checked as well.
     for op in [*folder_ops, *(op for op in file_ops if os.path.isdir(op["old_path"]))]:
         check_renamable(db, op["old_path"])
@@ -238,26 +240,23 @@ def apply_ops(
         try:
             if os.path.exists(op["new_path"]):
                 raise OSError(f"destination already exists: {op['new_path']}")
+            if db.query(LibraryFolder).filter(LibraryFolder.path == op["new_path"]).first():
+                raise OSError(
+                    f"{op['new_path']} belongs to a library you removed but kept. "
+                    "Delete it for good in Settings → Libraries first."
+                )
             parent_dir = os.path.dirname(op["new_path"])
             os.makedirs(parent_dir, exist_ok=True)
             # shutil.move (not os.rename) so a target_dir on another filesystem
             # works — os.rename raises EXDEV across mount points.
             shutil.move(op["old_path"], op["new_path"])
-            follow_moves(PathMap(dirs={op["old_path"]: op["new_path"]}))
-
-            old_prefix = op["old_path"].rstrip("/") + "/"
-            new_prefix = op["new_path"].rstrip("/") + "/"
-            for f in db.query(File).filter(File.path.like(old_prefix + "%")).all():
-                f.path = new_prefix + f.path[len(old_prefix) :]
-
-            lib = db.query(Library).filter(Library.path == op["old_path"]).first()
-            if lib:
-                lib.path = op["new_path"]
-
+            moves = PathMap(dirs={op["old_path"]: op["new_path"]})
+            follow_moves(moves)  # reads where the library folders were, so before they change
+            repath_main(db, moves, first=True)
+            db.commit()
             successes.append(op["old_path"])
         except (OSError, shutil.Error) as e:
             failures.append({"path": op["old_path"], "error": str(e)})
-    db.commit()
 
     for op in nfo_ops or []:
         try:
