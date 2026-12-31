@@ -18,6 +18,7 @@ const Home = page(() => import("@/pages/Home"), "Home");
 const Files = page(() => import("@/pages/Files"), "Files");
 const Jobs = page(() => import("@/pages/Jobs"), "Jobs");
 const Settings = page(() => import("@/pages/Settings"), "Settings");
+const NotFound = page(() => import("@/pages/NotFound"), "NotFound");
 const Originals = page(() => import("@/pages/Originals"), "Originals");
 const Duplicates = page(() => import("@/pages/Duplicates"), "Duplicates");
 const Identify = page(() => import("@/pages/Identify"), "Identify");
@@ -45,6 +46,7 @@ const AudioOriginals = page(() => import("@/pages/AudioOriginals"), "AudioOrigin
 const ObservatoryLibrary = page(() => import("@/pages/observatory/Library"), "Library");
 const ObservatoryFolders = page(() => import("@/pages/observatory/Folders"), "Folders");
 const ObservatoryAudio = page(() => import("@/pages/observatory/Audio"), "Audio");
+const ObservatoryNotFound = page(() => import("@/pages/observatory/NotFound"), "NotFound");
 
 // Dev-only: keeps the devtools bundle out of the production build entirely.
 const Devtools = import.meta.env.DEV
@@ -102,12 +104,14 @@ export default function App() {
                   <Route path="/audio-originals" element={<AudioOriginals />} />
                   <Route path="/jobs" element={<Jobs />} />
                   <Route path="/settings" element={<Settings />} />
+                  <Route path="*" element={<NotFound />} />
                 </Route>
                 {/* Observatory has its own shell, apart from Parallax's Layout */}
                 <Route element={<ObservatoryLayout />}>
                   <Route path="/observatory" element={<ObservatoryLibrary />} />
                   <Route path="/observatory/folders" element={<ObservatoryFolders />} />
                   <Route path="/observatory/audio" element={<ObservatoryAudio />} />
+                  <Route path="/observatory/*" element={<ObservatoryNotFound />} />
                 </Route>
               </Routes>
             </AuthGate>
