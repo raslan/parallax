@@ -108,8 +108,12 @@ const movedOn = (was: Record<string, number>, now: Record<string, number> | unde
 
 function keepsOriginals(settings: string | null | undefined): boolean {
   try {
-    const kept = JSON.parse(settings ?? "null") as { keep_original?: unknown } | null;
-    return kept?.keep_original === true;
+    const kept = JSON.parse(settings ?? "null") as {
+      keep_original?: unknown;
+      replace?: unknown;
+    } | null;
+    // An upscale that does not replace the image makes a copy, and moved nothing.
+    return kept?.keep_original === true && kept.replace !== false;
   } catch {
     return false;
   }

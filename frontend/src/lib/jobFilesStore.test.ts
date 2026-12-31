@@ -119,10 +119,13 @@ describe("the files of the visit's jobs", () => {
     expect(jobHasFileErrors(1)).toBe(true);
   });
 
-  it("offer no undo when the originals were not kept", async () => {
-    await follow(job({ settings: '{"keep_original": false}' }));
+  it.each([
+    ["the originals were not kept", '{"keep_original": false}'],
+    ["the result is a copy beside the original", '{"keep_original": true, "replace": false}'],
+  ])("offer no undo when %s", async (_, settings) => {
+    await follow(job({ settings }));
     server.files = [file({ state: "done", result_path: "/m/a.avi", result_size: 40 })];
-    await follow(job({ status: "completed", settings: '{"keep_original": false}' }));
+    await follow(job({ status: "completed", settings }));
     expect(fileJobOf("video", 1, "/m/a.avi")?.undoable).toBe(false);
   });
 
