@@ -32,8 +32,10 @@ export function SmartSelectDialog<T extends { id: number; size: number }>({
   hasSelection: boolean;
   onSelect: (ids: number[], add: boolean) => void;
 }) {
+  // The rows may not hold what is loaded on demand, and "nothing found" would then match them all.
+  const fields = useMemo(() => registry.filter((f) => !f.needs), [registry]);
   const { clauses, fieldsByKey, addClause, removeClause, updateClause, evaluate } =
-    useQueryBuilder(registry);
+    useQueryBuilder(fields);
   const matches = useMemo(
     () => (clauses.length > 0 ? rows.filter((r) => evaluate(r)) : []),
     [clauses, rows, evaluate],
@@ -66,7 +68,7 @@ export function SmartSelectDialog<T extends { id: number; size: number }>({
           <div className="space-y-3">
             <p className="text-xs text-muted-foreground">Or select the files that match</p>
             <QueryBuilder
-              registry={registry}
+              registry={fields}
               clauses={clauses}
               fieldsByKey={fieldsByKey}
               onAdd={addClause}

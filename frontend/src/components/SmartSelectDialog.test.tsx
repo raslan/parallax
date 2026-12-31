@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { FieldDef } from "@/hooks/useQueryBuilder";
 import { videoFields } from "@/lib/videoFields";
 import { catalogueToVideoFile } from "@/lib/videoFile";
 import type { CatalogueRow } from "@/types/catalogue";
@@ -106,4 +107,17 @@ describe("SmartSelectDialog", () => {
     expect(screen.getByText("No file matches")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Add to selection" })).toBeNull();
   });
+});
+
+it("never offers a condition on something that is only loaded on demand", () => {
+  const onDemand: FieldDef<(typeof rows)[0]> = {
+    ...videoFields[0]!,
+    key: "found",
+    label: "Nothing found",
+    needs: "detections",
+  };
+  open({ registry: [...videoFields, onDemand] });
+  fireEvent.click(screen.getByRole("button", { name: "Add filter" }));
+  expect(screen.getByRole("option", { name: "Duration" })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: "Nothing found" })).toBeNull();
 });
