@@ -25,13 +25,13 @@ export function WithFileJob({
 
 const percent = (job: FileJob) => Math.round((job.progress ?? 0) * 100);
 
-/** Upscale makes a bigger file on purpose, often as a copy, so sizes before and after say nothing. */
-const isUpscale = (job: FileJob) => job.type === "image_upscale";
+/** Jobs that make another file, for which the sizes before and after say nothing. */
+const MADE: Record<string, string> = { image_upscale: "Upscaled", splice_merge: "Merged" };
 
 /** "-74%" for a file that changed size, "Done" for one that hardly did. */
 function outcome(job: FileJob): [text: string, tone: string] {
   const { before, after } = job;
-  const label = after && !isUpscale(job) && estimateLabel(after.size, before.size);
+  const label = after && !MADE[job.type] && estimateLabel(after.size, before.size);
   if (label && label.tone === "grow") return [label.text, "text-red-400"];
   return [label && label.tone === "shrink" ? label.text : "Done", "text-green-400"];
 }
@@ -77,7 +77,8 @@ export function FileJobBar({ job, name }: { job: FileJob | undefined; name: stri
 function resultText(job: FileJob, codecNow: string | null | undefined): string {
   const { before, after } = job;
   if (!after) return "Done";
-  if (isUpscale(job)) return `Upscaled, ${formatSize(after.size)}`;
+  const made = MADE[job.type];
+  if (made) return `${made}, ${formatSize(after.size)}`;
   const from = before.codec?.toUpperCase();
   const to = codecNow?.toUpperCase();
   return [

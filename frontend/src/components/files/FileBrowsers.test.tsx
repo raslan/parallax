@@ -108,6 +108,22 @@ describe.each(["grid", "list"] as const)("images in a %s", (viewMode) => {
   });
 });
 
+it("a merged video says so, not how it compares with one of its parts", async () => {
+  render(
+    <VideoFileBrowser
+      {...common}
+      items={videos as unknown as VideoFile[]}
+      viewMode="grid"
+      cardSize={200}
+      onToggle={() => {}}
+      onPlay={() => {}}
+    />,
+  );
+  await job("video", "splice_merge", { state: "done", result_size: 9216 }, "completed");
+  expect(screen.getByText("Merged, 9.0 KB")).toBeTruthy();
+  expect(screen.getByText("Done")).toBeTruthy();
+});
+
 it("a waiting audio file says so and cannot be picked", async () => {
   const onToggle = vi.fn();
   render(

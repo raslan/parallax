@@ -217,7 +217,7 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
 
 function DesktopRow(props: Props) {
   const { selecting, options, children } = props;
-  const { rowRef, areaRef } = useHoldFiles(selecting);
+  const { rowRef, areaRef } = useHoldFiles(selecting, !props.onStart);
   return (
     <>
       <div
@@ -274,7 +274,7 @@ function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivEleme
 function PhoneRow(props: Props) {
   const { selecting, options, children, stripWhileSelecting = false } = props;
   const hasStrip = (options && !options.hidden) || children;
-  const { rowRef, areaRef } = useHoldFiles(selecting);
+  const { rowRef, areaRef } = useHoldFiles(selecting, !props.onStart);
   const [stripHeight, stripRef] = useElementHeight();
   useEffect(() => {
     if (stripHeight === 0) return;

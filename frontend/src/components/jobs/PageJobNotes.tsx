@@ -37,7 +37,14 @@ function Note({
  * What went wrong with a page's jobs and is not said on a file: a job that would not start, one
  * that failed as a whole, and one whose files can be tried again without the GPU.
  */
-export function PageJobNotes({ jobs }: { jobs: ReturnType<typeof usePageJobs> }) {
+export function PageJobNotes({
+  jobs,
+  retryText,
+}: {
+  jobs: ReturnType<typeof usePageJobs>;
+  /** Beside Retry with CPU. */
+  retryText?: string;
+}) {
   return (
     <>
       {jobs.startError && <Note text={jobs.startError} onDismiss={jobs.dismissStartError} />}
@@ -46,7 +53,11 @@ export function PageJobNotes({ jobs }: { jobs: ReturnType<typeof usePageJobs> })
         .map((j) => (
           <Note key={j.id} text={j.error ?? ""} onDismiss={() => jobs.dismiss(j.id)}>
             {canRetryCpu(j) && (
-              <RetryCpuButton jobId={j.id} onRetried={() => jobs.onRetried(j.id)} />
+              <RetryCpuButton
+                jobId={j.id}
+                onRetried={() => jobs.onRetried(j.id)}
+                helperText={retryText}
+              />
             )}
           </Note>
         ))}

@@ -4,9 +4,10 @@ import { findScrollParent } from "@/hooks/useScrollParent";
 /**
  * Keeps the files still when a row above them comes, goes (`open`) or grows, by scrolling the page by its
  * height, so the next tick or a running drag lands where it was aimed. `rowRef` goes on that row
- * and `areaRef` on something always there beside it, in the same flex box.
+ * and `areaRef` on something always there beside it, in the same flex box. `always`: the row
+ * comes with the page's content instead of by a click, so only its growing moves the page.
  */
-export function useHoldFiles(open: boolean) {
+export function useHoldFiles(open: boolean, always = false) {
   const areaRef = useRef<HTMLDivElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const added = useRef(0);
@@ -31,6 +32,10 @@ export function useHoldFiles(open: boolean) {
     const gap = parseFloat(getComputedStyle(area.parentElement!).rowGap) || 0;
     const height = open && row ? row.offsetHeight + gap : 0;
     if (height === added.current) return;
+    if (always && (height === 0 || added.current === 0)) {
+      added.current = height;
+      return;
+    }
     const scroller = findScrollParent(area);
     const { style } = scroller;
     // The browser makes the same correction once scrolled, but not at the top, and cuts the
