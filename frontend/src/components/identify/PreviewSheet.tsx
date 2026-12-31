@@ -255,7 +255,7 @@ export function PreviewSheet({
               <Button
                 type="button"
                 onClick={onApply}
-                disabled={loadingApply || loadingPreview || nothingToDo}
+                disabled={loadingApply || loadingPreview || nothingToDo || error !== ""}
                 className="gap-2 pointer-coarse:h-11"
               >
                 {loadingApply ? (

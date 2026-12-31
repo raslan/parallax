@@ -1,4 +1,10 @@
+import os
+
 import pytest
+
+from app.models.file import File
+from app.models.library import Library
+from app.models.original import Backup
 
 
 def test_guess_file_episodes_standard_naming():
@@ -219,3 +225,136 @@ def test_list_files_route_includes_file_guesses(tmp_path, client):
     assert seasons == {2}
     assert episode_numbers == {1, 2}
     assert [g["file_path"] for g in data["file_guesses"]] == data["files"]
+
+
+def _videos(folder, *names):
+    """Each file holds its own name, so what was moved over another shows."""
+    for name in names:
+        path = folder / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(name)
+    return [str(folder / name) for name in names]
+
+
+def _contents(root):
+    return sorted(p.read_text() for p in root.rglob("*") if p.is_file())
+
+
+def _identify(client, folder, kind, slots):
+    """Preview, then Apply when the preview allows it. `slots`: file name -> episode or None."""
+    listed = client.get("/api/identify/files", params={"path": str(folder)}).json()["files"]
+    mappings = [
+        {"file_path": f, "season_number": 1, "episode_number": slots.get(os.path.basename(f))}
+        for f in listed
+    ]
+    body = {"folder_path": str(folder), "type": kind, "title": "Film", "year": 2010}
+    preview = client.post("/api/identify/preview", json=body | {"mappings": mappings})
+    if preview.status_code != 200:
+        return preview
+    ops = {key: preview.json()[key] for key in ("file_ops", "folder_ops")}
+    return client.post("/api/identify/apply", json=ops)
+
+
+def test_a_movie_folders_other_videos_keep_their_names(client, tmp_path):
+    names = ("film.mkv", "trailer.mkv", "extras/making of.mkv")
+    _videos(tmp_path / "bad", *names)
+
+    reply = _identify(client, tmp_path / "bad", "movie", {"film.mkv": 1})
+
+    assert reply.json()["failures"] == []
+    new = tmp_path / "Film (2010)"
+    assert (new / "Film (2010).mkv").read_text() == "film.mkv"
+    assert _contents(new) == sorted(names)
+    assert (new / "trailer.mkv").is_file() and (new / "extras" / "making of.mkv").is_file()
+
+
+def test_unmatched_files_with_one_name_are_all_kept(client, tmp_path):
+    names = ("a/clip.mkv", "b/clip.mkv", "c/clip.mkv")
+    _videos(tmp_path / "bad", *names)
+
+    _identify(client, tmp_path / "bad", "tv", {})
+
+    unmatched = tmp_path / "Film (2010)" / "Unmatched"
+    assert sorted(p.name for p in unmatched.iterdir()) == [
+        "clip (2).mkv",
+        "clip (3).mkv",
+        "clip.mkv",
+    ]
+    assert _contents(unmatched) == sorted(names)
+
+
+@pytest.mark.parametrize("kind", ["movie", "tv"])
+def test_backups_are_not_taken_for_videos_to_rename(client, tmp_path, kind):
+    kept = "_originals/video/film.mkv"
+    _videos(tmp_path / "bad", kept, "film.mkv")
+
+    reply = _identify(client, tmp_path / "bad", kind, {"film.mkv": 1})
+
+    assert reply.json()["failures"] == []
+    assert (tmp_path / "Film (2010)" / kept).read_text() == kept
+
+
+def test_a_name_that_is_taken_is_refused_in_the_preview_and_moves_nothing(client, tmp_path):
+    names = ("Film (2010).mkv", "other.mkv")
+    folder = tmp_path / "bad"
+    old, other = _videos(folder, *names)
+
+    preview = _identify(client, folder, "movie", {"other.mkv": 1})
+    assert preview.status_code == 409
+    assert "“Film (2010).mkv” is already there" in preview.json()["detail"]
+
+    # What a page that never saw the refusal would send.
+    for ops in (
+        [{"old_path": other, "new_path": old}],
+        [{"old_path": path, "new_path": str(folder / "same.mkv")} for path in (old, other)],
+        [{"old_path": old, "new_path": other}, {"old_path": other, "new_path": old}],
+    ):
+        reply = client.post("/api/identify/apply", json={"file_ops": ops, "folder_ops": []})
+        assert reply.status_code == 409
+        assert [(folder / name).read_text() for name in names] == list(names)
+        assert len(list(folder.iterdir())) == 2
+
+
+def test_episodes_that_all_move_up_one_number_do_not_land_on_each_other(lib_env, tmp_path):
+    folder = tmp_path / "Show"
+    first, second, third = _videos(folder, "E01.mkv", "E02.mkv", "E03.mkv")
+    fourth = str(folder / "E04.mkv")
+    with lib_env.Session() as db:
+        library = Library(name="L", path=str(tmp_path))
+        db.add(library)
+        db.flush()
+        rows = [
+            File(library_id=library.id, path=p, filename=os.path.basename(p), size=1)
+            for p in (first, second, third)
+        ]
+        db.add_all(rows)
+        db.commit()
+        ids = [row.id for row in rows]
+    moves = [(first, second), (second, third), (third, fourth)]
+
+    reply = lib_env.client.post(
+        "/api/identify/apply",
+        json={"file_ops": [{"old_path": a, "new_path": b} for a, b in moves], "folder_ops": []},
+    )
+
+    assert reply.json()["failures"] == []
+    assert [open(p).read() for p in (second, third, fourth)] == ["E01.mkv", "E02.mkv", "E03.mkv"]
+    with lib_env.Session() as db:
+        assert [db.get(File, i).path for i in ids] == [second, third, fourth]
+
+
+def test_a_renamed_files_backup_is_restored_under_its_new_name(lib_env, tmp_path):
+    (old,) = _videos(tmp_path / "Show", "bad.mkv")
+    new = str(tmp_path / "Show" / "Season 01" / "E01.mkv")
+    with lib_env.Session() as db:
+        backup = Backup(kind="video", original_path=old, backup_path="/b.mkv", backup_size=1)
+        backup.result_path = old
+        db.add(backup)
+        db.commit()
+    ops = [{"old_path": old, "new_path": new}]
+
+    lib_env.client.post("/api/identify/apply", json={"file_ops": ops, "folder_ops": []})
+
+    with lib_env.Session() as db:
+        backup = db.query(Backup).one()
+        assert (backup.original_path, backup.result_path) == (new, new)

@@ -9,6 +9,7 @@ import { Identify } from "./Identify";
 beforeAll(() => stubLayout());
 
 const identifyFiles = vi.hoisted(() => vi.fn());
+const identifyPreview = vi.hoisted(() => vi.fn());
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -20,6 +21,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       getSettings: () => Promise.resolve({ tmdb_api_key: "" }),
       fsBrowse: (path: string) => Promise.resolve({ path, parent: "/", dirs: [] }),
       identifyFiles,
+      identifyPreview,
     },
   };
 });
@@ -70,4 +72,41 @@ describe("a source folder the server refuses", () => {
     expect(await screen.findByText(/1 file loaded/)).toBeTruthy();
     expect(screen.queryByText(REFUSAL)).toBeNull();
   });
+});
+
+it("offers nothing to apply when the preview is refused", async () => {
+  const clash = "“Film (2010).mkv” is already there.";
+  identifyFiles.mockResolvedValueOnce({
+    path: "/media",
+    files: ["/media/a.mkv"],
+    guess: { title: "", year: null, type: "movie" },
+    file_guesses: [{ file_path: "/media/a.mkv", season: null, episode: null }],
+    mtimes: { "/media/a.mkv": 0 },
+  });
+  const plan = {
+    file_ops: [{ old_path: "/media/a.mkv", new_path: "/media/b.mkv" }],
+    folder_ops: [],
+    nfo_ops: [],
+    image_paths: [],
+    artwork: null,
+    unplaced_subtitles: [],
+  };
+  identifyPreview
+    .mockResolvedValueOnce(plan)
+    .mockRejectedValueOnce(new Error(`409: ${JSON.stringify({ detail: clash })}`));
+  await pickSource();
+  await screen.findByText(/1 file loaded/);
+  fireEvent.click(screen.getByRole("radio", { name: "Custom" }));
+  const apply = () => screen.getByRole<HTMLButtonElement>("button", { name: "Apply renames" });
+  const preview = () => screen.getByRole("button", { name: /Preview renames/, hidden: true });
+
+  fireEvent.click(preview());
+  await screen.findByText("b.mkv");
+  expect(apply().disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.click(preview());
+
+  expect(await screen.findByText(clash)).toBeTruthy();
+  expect(apply().disabled).toBe(true);
+  expect(screen.queryByText("b.mkv")).toBeNull();
 });

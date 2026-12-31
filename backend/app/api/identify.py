@@ -21,6 +21,10 @@ router = APIRouter(prefix="/identify", tags=["identify"])
 _thumb_cache: dict[str, bytes] = {}
 
 
+def name_clash_handler(request: Request | None, exc: renamer.NameClash) -> JSONResponse:
+    return JSONResponse({"detail": str(exc)}, status_code=409)
+
+
 def protected_folder_error_handler(request: Request | None, exc: ProtectedFolder) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=400)
 
@@ -243,6 +247,7 @@ def preview(body: PreviewRequest, db: Session = Depends(get_db)):
     file_ops, folder_ops, unplaced_subtitles = renamer.compute_ops(
         body.folder_path, body.type, tmdb_data, mappings, body.target_dir
     )
+    renamer.plan_moves(file_ops)  # a clash is refused here, before Apply is offered
     nfo_ops: list[NfoOp] = []
     image_paths: list[str] = []
     artwork: ArtworkSpec | None = None

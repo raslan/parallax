@@ -293,6 +293,12 @@ export function Identify() {
     setPreviewOpen(true);
     setApplyResult(null);
     setPreviewError("");
+    // A preview that is refused must leave nothing of the one before it to apply.
+    setFileOps([]);
+    setFolderOps([]);
+    setNfoOps([]);
+    setImagePaths([]);
+    setArtwork(null);
     setUnplacedSubtitles([]);
     setLoadingPreview(true);
     try {
