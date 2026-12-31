@@ -35,7 +35,7 @@ export default [
       await page.getByRole("dialog").waitFor({ timeout: 15000 });
       await page.waitForTimeout(600);
     },
-    crop: { rect: { x: 1056, y: 0, width: 384, height: 300 } },
+    crop: { rect: { x: 1056, y: 0, width: 384, height: 346 } },
   },
   {
     id: "features/files/list",

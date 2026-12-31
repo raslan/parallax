@@ -90,7 +90,7 @@ export default [
       await page.mouse.move(5, 5);
       await page.waitForTimeout(600);
     },
-    crop: { rect: { x: 1056, y: 0, width: 384, height: 380 } },
+    crop: { rect: { x: 1056, y: 0, width: 384, height: 436 } },
   },
   {
     id: "app/player/open",
