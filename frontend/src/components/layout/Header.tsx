@@ -40,7 +40,7 @@ export function Header({
     <header className="app-header flex shrink-0 items-center gap-3 border-b bg-[hsl(var(--sidebar))] border-[hsl(var(--sidebar-border))]">
       <Link to="/" aria-label="Parallax home" className="touch-target flex items-center gap-2.5">
         <ParallaxLogo className="h-5 w-5 shrink-0" />
-        <span className="hidden text-sm font-semibold tracking-tight text-foreground sm:inline">
+        <span className="hidden text-sm font-semibold tracking-tight text-foreground sm:inline md:hidden lg:inline">
           Parallax
         </span>
       </Link>
@@ -50,9 +50,20 @@ export function Header({
         className="mx-1 hidden h-6 bg-[hsl(var(--sidebar-border))] md:block"
       />
 
-      <SlidingTabs tabs={tabs} activeId={activeTab} label="Sections" iconOnlyBelowLg />
+      <SlidingTabs tabs={tabs} activeId={activeTab} label="Sections" />
 
       <div className="ml-auto flex items-center gap-1">
+        {/* On a phone the bottom bar carries this. */}
+        {desktop && (
+          <Link
+            to="/observatory"
+            aria-label="Observatory"
+            className="group inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-3.5 pl-2.5 text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]"
+          >
+            <ObservatoryMark size={18} animate />
+            <span>Observatory</span>
+          </Link>
+        )}
         {onOpenPalette && (
           <button
             type="button"
@@ -65,17 +76,6 @@ export function Header({
               ⌘K
             </kbd>
           </button>
-        )}
-        {/* On a phone the bottom bar carries this. */}
-        {desktop && (
-          <Link
-            to="/observatory"
-            aria-label="Observatory"
-            className="group inline-flex min-h-9 items-center gap-2 rounded-full border border-[var(--px-accent-border)] px-3.5 pl-2.5 text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]"
-          >
-            <ObservatoryMark size={18} animate />
-            <span>Observatory</span>
-          </Link>
         )}
         <JobsMenu />
         {/* A phone has no sidebar, so the gear opens the list of sections instead. */}

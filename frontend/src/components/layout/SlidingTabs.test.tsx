@@ -10,7 +10,7 @@ const tabs = [
   { id: "b", label: "Beta", to: "/b", icon: Music },
 ];
 
-const show = (activeId: string | null, extra: { iconOnlyBelowLg?: boolean; label?: string } = {}) =>
+const show = (activeId: string | null, extra: { label?: string } = {}) =>
   render(
     <MemoryRouter>
       <SlidingTabs tabs={tabs} activeId={activeId} {...extra} />
@@ -35,16 +35,6 @@ describe("SlidingTabs", () => {
     const { container } = show(null);
     expect(highlight(container).style.opacity).toBe("0");
     expect(container.querySelectorAll("[aria-current]").length).toBe(0);
-  });
-
-  it("keeps the labels visible by default, and names each link when it hides them", () => {
-    show("a");
-    expect(screen.getByText("Alpha").className).not.toContain("hidden");
-    expect(screen.getByText("Alpha").closest("a")?.hasAttribute("aria-label")).toBe(false);
-    cleanup();
-    show("a", { iconOnlyBelowLg: true });
-    expect(screen.getByText("Alpha").className).toContain("hidden lg:inline");
-    expect(screen.getByRole("link", { name: "Alpha" })).toBeTruthy();
   });
 
   it("names the nav landmark when asked", () => {

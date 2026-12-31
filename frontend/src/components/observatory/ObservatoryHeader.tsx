@@ -16,9 +16,9 @@ import { RefreshButton } from "./RefreshButton";
 import { observatoryTab, observatoryTabs } from "./observatory-nav";
 
 /**
- * Fixed 56px bar in the shape of Parallax's own header: mark and name, sliding tabs, the library
- * switcher (two or more libraries), Refresh (the only one), search, the settings gear, and the way
- * back (on a phone the bottom bar carries it). Every link names the current library. It stays
+ * Fixed 56px bar in the shape of Parallax's own header: mark and name, sliding tabs, the way back
+ * (on a phone the bottom bar carries it), the library switcher (two or more libraries), Refresh
+ * (the only one), search and the settings gear. Every link names the current library. It stays
  * mounted across pages, so it is what follows the running scan.
  */
 export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }) {
@@ -44,8 +44,8 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         <span
           className={
             roots.length > 1
-              ? "hidden text-sm font-semibold tracking-tight text-foreground sm:inline"
-              : "text-sm font-semibold tracking-tight text-foreground"
+              ? "hidden text-sm font-semibold tracking-tight text-foreground sm:inline md:hidden lg:inline"
+              : "text-sm font-semibold tracking-tight text-foreground md:hidden lg:inline"
           }
         >
           Observatory
@@ -57,14 +57,23 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         className="mx-1 hidden h-6 bg-[hsl(var(--sidebar-border))] md:block"
       />
 
-      <SlidingTabs
-        tabs={observatoryTabs(rootId)}
-        activeId={active}
-        label="Observatory tabs"
-        iconOnlyBelowLg
-      />
+      <SlidingTabs tabs={observatoryTabs(rootId)} activeId={active} label="Observatory tabs" />
 
       <div className="ml-auto flex min-w-0 items-center gap-1">
+        {/* On a phone the bottom bar carries this. */}
+        {desktop && (
+          <Link
+            to="/"
+            aria-label="Parallax"
+            className={cn(
+              OB_CONTROL,
+              "mr-1 inline-flex items-center gap-2 rounded-full border border-[var(--px-accent-border)] text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]",
+            )}
+          >
+            <ParallaxMark size={20} animate />
+            <span>Parallax</span>
+          </Link>
+        )}
         {desktop ? <LibrarySwitcher {...switcher} /> : <LibrarySheet {...switcher} />}
         {rootId !== null && (
           <RefreshButton
@@ -86,7 +95,7 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
           )}
         >
           <Search className="h-4 w-4 shrink-0" />
-          Search your library
+          <span className="hidden lg:inline">Search your library</span>
         </button>
         <Link
           to={LIBRARIES_SETTINGS_PATH}
@@ -99,20 +108,6 @@ export function ObservatoryHeader({ onOpenSearch }: { onOpenSearch: () => void }
         >
           <Settings className="h-4 w-4" />
         </Link>
-        {/* On a phone the bottom bar carries this. */}
-        {desktop && (
-          <Link
-            to="/"
-            aria-label="Parallax"
-            className={cn(
-              OB_CONTROL,
-              "ml-1 inline-flex items-center gap-2 rounded-full border border-[var(--px-accent-border)] text-sm text-primary transition-colors hover:bg-[hsl(var(--sidebar-accent))]",
-            )}
-          >
-            <ParallaxMark size={20} animate />
-            <span>Parallax</span>
-          </Link>
-        )}
       </div>
     </header>
   );
