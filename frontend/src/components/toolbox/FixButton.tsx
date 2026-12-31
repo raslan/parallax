@@ -32,8 +32,9 @@ export function FixButton({
         disabled={count === 0 || !hasFix || starting}
         title={hasFix ? undefined : NO_FIX}
         // The greyed look is repeated here: on touch `TapHint` wraps the button, out of the
-        // row's reach. A disabled button shows its title only with its pointer events back.
-        className="pointer-coarse:h-11 disabled:pointer-events-auto disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
+        // row's reach. Its title shows only with pointer events back, but on touch those would
+        // take the tap from `TapHint`.
+        className="pointer-coarse:h-11 not-touch:disabled:pointer-events-auto disabled:border disabled:border-border disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       >
         {starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Hammer className="h-4 w-4" />}
         {label(count, queued)}

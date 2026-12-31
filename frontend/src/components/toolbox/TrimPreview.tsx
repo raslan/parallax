@@ -11,7 +11,7 @@ function preview({ duration, start, end }: Props) {
     ? { text: "Shorter than the trim", tone: "text-red-400" }
     : {
         text: `${formatDuration(duration)} → ${formatDuration(left)}`,
-        tone: "text-muted-foreground",
+        tone: null,
       };
 }
 
@@ -22,8 +22,8 @@ export function TrimBadge(props: Props) {
   return (
     <span
       className={cn(
-        "rounded bg-black/60 px-1.5 py-0.5 font-mono text-3xs font-semibold",
-        said.tone,
+        "rounded bg-black/70 px-1.5 py-0.5 font-mono text-3xs font-semibold",
+        said.tone ?? "text-white",
       )}
     >
       {said.text}
@@ -38,7 +38,7 @@ export function TrimCell(props: Props) {
     <span
       className={cn(
         "w-43 shrink-0 text-right font-mono text-xs tabular-nums stacked:w-auto",
-        said?.tone,
+        said?.tone ?? "text-muted-foreground",
       )}
     >
       {said?.text}
