@@ -88,7 +88,7 @@ export function DrawerPage({
             aria-label={title}
             className={cn(
               "sticky top-4 z-20 flex h-[calc(100dvh-var(--app-header-h)-2rem)] shrink-0 flex-col overflow-hidden rounded-xl border bg-card animate-in fade-in slide-in-from-right-8 transition-[width] duration-200 ease-out",
-              wide ? "w-[min(46rem,50%)]" : "w-92",
+              wide ? "w-[min(46rem,50%)]" : "w-100",
             )}
           >
             <header className="flex items-center gap-1 border-b px-4 py-2.5">
