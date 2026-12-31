@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 
@@ -16,6 +16,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       cancelJob: vi.fn(),
       getLibraryFolders: vi.fn(),
       getCatalogue: vi.fn(),
+      getJobFiles: vi.fn(),
     },
     imageApi: {
       ...actual.imageApi,
@@ -54,6 +55,7 @@ import { api, compressApi, imageApi, imageCompressApi, qk } from "@/lib/api";
 import { ImageCompress } from "./ImageCompress";
 import { ConfirmProvider } from "@/components/ConfirmProvider";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import { useJobsFeed } from "@/hooks/useJobsFeed";
 
 const img = (id: number, name: string, extension: string, size: number, w = 4000, h = 3000) => ({
   id,
@@ -76,6 +78,12 @@ function mockImages(items: ReturnType<typeof img>[]) {
   vi.mocked(api.getCatalogue).mockResolvedValue(items as never);
 }
 
+/** The header, which follows the jobs for the whole app. */
+function Feed() {
+  useJobsFeed();
+  return null;
+}
+
 function renderPage() {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return { qc, ...renderUi(qc) };
@@ -87,6 +95,7 @@ function renderUi(qc: QueryClient) {
       <MemoryRouter initialEntries={["/image-compress?lib=1"]}>
         <TooltipProvider>
           <ConfirmProvider>
+            <Feed />
             <ImageCompress />
           </ConfirmProvider>
         </TooltipProvider>
@@ -99,6 +108,7 @@ const jpgGroup = { sampled: 3, files: 3, size_in: 3000, size_out: 1500, estimate
 const heicGroup = { sampled: 3, files: 3, size_in: 1000, size_out: 1300, estimated: true };
 
 beforeEach(() => {
+  localStorage.clear();
   vi.mocked(imageApi.listLibraries).mockResolvedValue([
     { id: 1, name: "Photos", path: "/lib" },
   ] as never);
@@ -128,19 +138,30 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-const clickCompress = async () => {
-  const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+const compressButton = () =>
+  screen.findByRole("button", {
+    name: /^(Compress( \d+ images?)?|Add \d+ to queue)$/,
+  }) as Promise<HTMLButtonElement>;
+
+/** A card's tick, which is a button. */
+const tick = async (name: string) =>
+  fireEvent.click(await screen.findByRole("button", { name: `Select ${name}` }));
+
+/** The selection is in and the Live Photo lookup has answered. */
+const lookedUp = async () => {
+  const btn = await compressButton();
   await waitFor(() => expect(btn.disabled).toBe(false));
-  fireEvent.click(btn);
+  return btn;
 };
 
-const openSettings = () =>
-  fireEvent.click(screen.getByRole("button", { name: /Compression settings/ }));
+const clickCompress = async () => fireEvent.click(await lookedUp());
+
+const openSettings = () => fireEvent.click(screen.getByRole("button", { name: /^Options/ }));
 
 describe("ImageCompress", () => {
   it("starts the job with the chosen options and asks for no confirmation", async () => {
     renderPage();
-    fireEvent.click(await screen.findByText("a.jpg"));
+    await tick("a.jpg");
     await clickCompress();
     await waitFor(() =>
       expect(imageCompressApi.start).toHaveBeenCalledWith({
@@ -154,16 +175,17 @@ describe("ImageCompress", () => {
       }),
     );
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    expect(await screen.findByText("Compressing: a.jpg")).toBeDefined();
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Cancel" })).toBeNull());
   });
 
   it("has Keep originals on by default and disables Compress with nothing selected", async () => {
     renderPage();
     await screen.findByText("a.jpg");
+    expect((await compressButton()).disabled).toBe(true);
+    openSettings();
     expect(
       screen.getByRole("switch", { name: "Keep originals" }).getAttribute("aria-checked"),
     ).toBe("true");
-    expect(screen.queryByRole("button", { name: /^Compress$/ })).toBeNull();
   });
 
   it("hides Quality for PNG", async () => {
@@ -182,8 +204,8 @@ describe("ImageCompress", () => {
       img(3, "c.avif", ".avif", MB),
     ]);
     renderPage();
-    fireEvent.click(await screen.findByText("a.HEIC"));
-    fireEvent.click(screen.getByText("c.avif"));
+    await tick("a.HEIC");
+    await tick("c.avif");
     expect(await screen.findByText(/2 of the selected images will be saved as JPEG/)).toBeDefined();
     openSettings();
     fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
@@ -193,12 +215,21 @@ describe("ImageCompress", () => {
   it("offers the smart selections for the format, the cap and big files", async () => {
     renderPage();
     await screen.findByText("a.jpg");
-    const group = screen.getByRole("group", { name: "Quick selections" });
+    const openSmart = async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Smart select" }));
+      return screen.findByRole("group", { name: "Quick selections" });
+    };
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    let group = await openSmart();
     expect(within(group).getByRole("button", { name: /over 5 MB/ })).toBeDefined();
     expect(within(group).queryByRole("button", { name: /^not/ })).toBeNull();
+    fireEvent.keyDown(group, { key: "Escape" });
     openSettings();
     fireEvent.click(screen.getByRole("button", { name: "JPEG" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Max resolution/ }));
     fireEvent.click(screen.getByRole("button", { name: "1080p" }));
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    group = await openSmart();
     const notJpeg = await within(group).findByRole("button", { name: /not JPEG/ });
     expect(within(group).getByRole("button", { name: /above 1080p/ })).toBeDefined();
     fireEvent.click(notJpeg);
@@ -241,7 +272,7 @@ describe("ImageCompress", () => {
       budget_exhausted: false,
     });
     renderPage();
-    fireEvent.click(await screen.findByText("a.jpg"));
+    await tick("a.jpg");
     const badge = await screen.findByText("0%");
     expect(screen.queryByText("+0%")).toBeNull();
     expect(badge.className).not.toContain("text-red-400");
@@ -263,7 +294,7 @@ describe("ImageCompress", () => {
         expect.anything(),
       ),
     );
-    fireEvent.click(screen.getByText("a.jpg"));
+    await tick("a.jpg");
     await waitFor(() =>
       expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ file_ids: [1] }),
@@ -284,7 +315,7 @@ describe("ImageCompress", () => {
     renderPage();
     await screen.findByText("a.jpg");
     await waitFor(() => expect(signals).toHaveLength(1));
-    fireEvent.click(screen.getByText("a.jpg"));
+    await tick("a.jpg");
     await waitFor(() => expect(signals).toHaveLength(2));
     expect(signals[0]!.aborted).toBe(true);
     expect(signals[1]!.aborted).toBe(false);
@@ -297,7 +328,7 @@ describe("ImageCompress", () => {
       budget_exhausted: false,
     });
     const { qc } = renderPage();
-    fireEvent.click(await screen.findByText("a.jpg"));
+    await tick("a.jpg");
     await screen.findAllByText("-50%");
     await waitFor(() => expect(screen.queryByTestId("estimate-spinner")).toBeNull());
     const listCalls = vi.mocked(api.getCatalogue).mock.calls.length;
@@ -319,9 +350,9 @@ describe("ImageCompress", () => {
         ? new Promise(() => {})
         : new Promise((r) => pendingByLength.set(body.file_ids[0]!, r))) as never);
     renderPage();
-    fireEvent.click(await screen.findByText("a.jpg"));
+    await tick("a.jpg");
     await waitFor(() => expect(pendingByLength.has(1)).toBe(true));
-    fireEvent.click(screen.getByText("b.png"));
+    await tick("b.png");
     await waitFor(() =>
       expect(imageCompressApi.estimate).toHaveBeenLastCalledWith(
         expect.objectContaining({ file_ids: [1, 2] }),
@@ -341,9 +372,68 @@ describe("ImageCompress", () => {
   it("leads the lone spinner as it leads the figures, until they arrive", async () => {
     vi.mocked(imageCompressApi.estimate).mockImplementation((() => new Promise(() => {})) as never);
     renderPage();
-    fireEvent.click(await screen.findByText("a.jpg"));
+    await tick("a.jpg");
     const spinner = await screen.findByTestId("estimate-spinner");
     expect(spinner.parentElement?.textContent).toBe("after:");
+  });
+
+  it("says where Restore puts the original, and offers the resolutions", async () => {
+    renderPage();
+    await screen.findByText("a.jpg");
+    openSettings();
+    expect(screen.getByText(/in place of the new file/)).toBeDefined();
+    expect(screen.getByText(/HEIC, HEIF and AVIF are never written/)).toBeDefined();
+    const strip = () => screen.getByRole("switch", { name: "Strip metadata" });
+    expect(strip().getAttribute("aria-checked")).toBe("false");
+    expect(screen.getByText(/EXIF and GPS.*colour profile is kept/)).toBeDefined();
+  });
+
+  it("says the files would grow and that sampling stopped at the time limit", async () => {
+    mockImages([img(1, "a.jpg", ".jpg", 1000)]);
+    vi.mocked(imageCompressApi.estimate).mockResolvedValue({
+      samples: [{ id: 1, group: "jpg", size_in: 1, size_out: 1 }],
+      groups: { jpg: { sampled: 3, files: 3, size_in: 1000, size_out: 1300, estimated: true } },
+      budget_exhausted: true,
+    });
+    renderPage();
+    await screen.findByText("a.jpg");
+    openSettings();
+    expect(await screen.findByText("Files would grow 30%")).toBeDefined();
+    expect(
+      screen.getByText(
+        "Estimated from 1 sample image, real size can differ. Stopped at the time limit",
+      ),
+    ).toBeDefined();
+  });
+
+  it("sends every changed option, and says them on the Options button", async () => {
+    renderPage();
+    await tick("a.jpg");
+    openSettings();
+    fireEvent.click(screen.getByRole("button", { name: "JPEG" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Max resolution/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "1080p" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+    expect(screen.getByRole("status", { name: "Estimating" })).toBeDefined();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(
+      await screen.findByRole("button", {
+        name: "Options JPEG · quality 80 · max 1080p · metadata stripped",
+      }),
+    ).toBeDefined();
+    await clickCompress();
+    await waitFor(() =>
+      expect(imageCompressApi.start).toHaveBeenCalledWith({
+        file_ids: [1],
+        format: "jpeg",
+        quality: 80,
+        max_resolution: 1080,
+        strip_metadata: true,
+        keep_original: false,
+        live_photos: "keep_clip",
+      }),
+    );
   });
 
   it("lists groups the service could not estimate", async () => {
@@ -374,9 +464,9 @@ describe("ImageCompress", () => {
           })
         : new Promise(() => {})) as never);
     renderPage();
-    fireEvent.click(await screen.findByText("a.jpg"));
+    await tick("a.jpg");
     await screen.findAllByText("-50%");
-    fireEvent.click(screen.getByText("b.heic"));
+    await tick("b.heic");
     openSettings();
     expect(screen.getByText("Estimating…", { selector: "p" })).toBeDefined();
     expect(screen.queryByText(/Estimated from/)).toBeNull();
@@ -385,8 +475,8 @@ describe("ImageCompress", () => {
 
   it("estimates and starts on the visible selection only when the search hides a selected image", async () => {
     renderPage();
-    fireEvent.click(await screen.findByText("a.jpg"));
-    fireEvent.click(screen.getByText("b.png"));
+    await tick("a.jpg");
+    await tick("b.png");
     // jsdom is phone width, where the name box lives in the sheet.
     fireEvent.click(screen.getByRole("button", { name: /View & Filter/ }));
     fireEvent.change(screen.getByPlaceholderText("Filter by name…"), {
@@ -409,21 +499,17 @@ describe("ImageCompress", () => {
   });
 
   describe("Live Photos", () => {
-    const phoneMedia = window.matchMedia;
     beforeEach(() => {
-      vi.stubGlobal("matchMedia", () => ({
-        matches: true,
-        addEventListener() {},
-        removeEventListener() {},
-      }));
       vi.mocked(imageApi.liveClips).mockResolvedValue({
         clips: { 1: { clip_name: "a.mov", clip_size: 10, shared: false } },
       });
     });
-    afterEach(() => {
-      vi.stubGlobal("matchMedia", phoneMedia);
-    });
 
+    const toggleKeepOriginals = async () => {
+      openSettings();
+      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+      await closeSettings();
+    };
     const closeSettings = async () => {
       fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -437,8 +523,7 @@ describe("ImageCompress", () => {
 
     it("keeps the choice out of the bar and asks when Compress is pressed", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("region", { name: "Selection actions" });
+      await tick("a.jpg");
       expect(screen.queryByRole("group", { name: "Live Photos" })).toBeNull();
       await clickCompress();
       const { dialog } = await liveDialog();
@@ -460,7 +545,7 @@ describe("ImageCompress", () => {
 
     it("does not ask when no selected image is a Live Photo", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("b.png"));
+      await tick("b.png");
       await clickCompress();
       await waitFor(() =>
         expect(imageCompressApi.start).toHaveBeenCalledWith(
@@ -472,7 +557,7 @@ describe("ImageCompress", () => {
 
     it("cancel starts nothing", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
+      await tick("a.jpg");
       await clickCompress();
       const { dialog } = await liveDialog();
       fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
@@ -482,8 +567,8 @@ describe("ImageCompress", () => {
 
     it("disables keep clip with Strip on and falls back to skip", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("region", { name: "Selection actions" });
+      await tick("a.jpg");
+      await lookedUp();
       openSettings();
       fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
       await closeSettings();
@@ -504,8 +589,8 @@ describe("ImageCompress", () => {
 
     it("disables keep clip for a WebP or PNG result", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("region", { name: "Selection actions" });
+      await tick("a.jpg");
+      await lookedUp();
       openSettings();
       fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
       await closeSettings();
@@ -520,8 +605,8 @@ describe("ImageCompress", () => {
 
     it("gives both reasons in one sentence when Strip is on and the result is WebP", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("region", { name: "Selection actions" });
+      await tick("a.jpg");
+      await lookedUp();
       openSettings();
       fireEvent.click(screen.getByRole("switch", { name: "Strip metadata" }));
       fireEvent.click(screen.getByRole("button", { name: /^WebP/ }));
@@ -535,9 +620,8 @@ describe("ImageCompress", () => {
 
     it("warns in the same dialog before removing the motion without keeping originals", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("region", { name: "Selection actions" });
-      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+      await tick("a.jpg");
+      await toggleKeepOriginals();
       await clickCompress();
       const { dialog } = await liveDialog();
       expect(within(dialog).queryByText(/permanently deleted/)).toBeNull();
@@ -557,7 +641,7 @@ describe("ImageCompress", () => {
 
     it("does not warn about removing the motion while originals are kept", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
+      await tick("a.jpg");
       await clickCompress();
       const { dialog } = await liveDialog();
       fireEvent.click(within(dialog).getByRole("button", { name: /Remove the motion/ }));
@@ -573,8 +657,8 @@ describe("ImageCompress", () => {
     it("disables Compress while the Live Photo lookup is pending", async () => {
       vi.mocked(imageApi.liveClips).mockReturnValue(new Promise(() => {}));
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+      await tick("a.jpg");
+      const btn = await compressButton();
       expect(btn.disabled).toBe(true);
       expect(btn.title).toBe("Checking for Live Photos…");
       fireEvent.click(btn);
@@ -592,9 +676,9 @@ describe("ImageCompress", () => {
           : Promise.resolve({ clips: {} })) as never);
       renderPage();
       await screen.findByText("p1.jpg");
-      fireEvent.click(screen.getByText("p1.jpg"));
-      fireEvent.click(screen.getByRole("button", { name: "Select all" }));
-      const btn = (await screen.findByRole("button", { name: /^Compress$/ })) as HTMLButtonElement;
+      await tick("p1.jpg");
+      fireEvent.click(screen.getByRole("button", { name: "All" }));
+      const btn = await compressButton();
       await waitFor(() => expect(imageApi.liveClips).toHaveBeenCalledTimes(2));
       await new Promise((r) => setTimeout(r, 20));
       expect(btn.disabled).toBe(true);
@@ -605,7 +689,7 @@ describe("ImageCompress", () => {
     it("starts without asking when the lookup failed", async () => {
       const { qc } = renderPage();
       vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
-      fireEvent.click(await screen.findByText("b.png"));
+      await tick("b.png");
       await waitFor(() => expect(qc.getQueryState(qk.imageLiveClips([2]))?.status).toBe("error"));
       await clickCompress();
       await waitFor(() =>
@@ -619,9 +703,8 @@ describe("ImageCompress", () => {
     it("never sends an unconfirmed motion delete after the lookup failed", async () => {
       vi.mocked(imageCompressApi.start).mockRejectedValueOnce(new Error("no job"));
       const { qc } = renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("region", { name: "Selection actions" });
-      fireEvent.click(screen.getByRole("switch", { name: "Keep originals" }));
+      await tick("a.jpg");
+      await toggleKeepOriginals();
       await clickCompress();
       const { dialog } = await liveDialog();
       fireEvent.click(within(dialog).getByRole("button", { name: /Remove the motion/ }));
@@ -629,7 +712,7 @@ describe("ImageCompress", () => {
       await waitFor(() => expect(imageCompressApi.start).toHaveBeenCalledTimes(1));
       vi.mocked(imageCompressApi.start).mockClear();
       vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
-      fireEvent.click(await screen.findByText("b.png"));
+      await tick("b.png");
       await waitFor(() =>
         expect(qc.getQueryState(qk.imageLiveClips([1, 2]))?.status).toBe("error"),
       );
@@ -643,8 +726,8 @@ describe("ImageCompress", () => {
 
     it("keeps the Skip fallback after Strip goes off again, and says it switched", async () => {
       renderPage();
-      fireEvent.click(await screen.findByText("a.jpg"));
-      await screen.findByRole("region", { name: "Selection actions" });
+      await tick("a.jpg");
+      await lookedUp();
       openSettings();
       const strip = screen.getByRole("switch", { name: "Strip metadata" });
       fireEvent.click(strip);
@@ -678,18 +761,68 @@ describe("ImageCompress", () => {
       skipped: [{ id: 2, reason: "animated images are not compressed" }],
     });
     renderPage();
-    fireEvent.click(await screen.findByText("b.png"));
+    await tick("b.png");
     await clickCompress();
     expect(await screen.findByText("1 image was skipped")).toBeDefined();
     expect(screen.getByText(/animated images are not compressed/)).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText("1 image was skipped")).toBeNull();
   });
 
-  it("resumes an active image compress job on mount", async () => {
-    vi.mocked(api.getJobs).mockResolvedValue([
-      { id: 9, type: "image_compress", status: "running", progress: 10 },
-    ] as never);
+  const job = (status: string) =>
+    ({
+      id: 9,
+      type: "image_compress",
+      status,
+      progress: 10,
+      total_files: 1,
+      processed_files: 0,
+      error: null,
+      settings: '{"keep_original": true}',
+    }) as never;
+
+  it("shows a job on its files, says why one was left, and queues another", async () => {
+    const file = {
+      id: 2,
+      path: "/lib/b.png",
+      state: "queued",
+      size: 6 * MB,
+      codec: ".png",
+      result_path: null,
+      result_size: null,
+      error: null,
+    };
+    vi.mocked(api.getJobs).mockResolvedValue([job("running")]);
+    vi.mocked(api.getJobFiles).mockResolvedValue({ kind: "image", files: [file] } as never);
+    const { qc } = renderPage();
+    expect(await screen.findByText("Queued")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Select b.png" })).toBeNull();
+    await tick("a.jpg");
+    expect((await compressButton()).textContent).toBe("Add 1 to queue");
+
+    vi.mocked(api.getJobs).mockResolvedValue([job("completed")]);
+    vi.mocked(api.getJobFiles).mockResolvedValue({
+      kind: "image",
+      files: [{ ...file, state: "skipped", error: "animated images are not compressed" }],
+    } as never);
+    const reads = vi.mocked(imageApi.listLibraries).mock.calls.length;
+    await act(() => qc.invalidateQueries({ queryKey: ["jobs"] }));
+    expect(await screen.findByText("animated images are not compressed")).toBeDefined();
+    expect(screen.getByText("Left as it was")).toBeDefined();
+    await waitFor(() =>
+      expect(vi.mocked(imageApi.listLibraries).mock.calls.length).toBeGreaterThan(reads),
+    );
+  });
+
+  it("shows a start that was refused and keeps the selection", async () => {
+    vi.mocked(imageCompressApi.start).mockRejectedValue(
+      new Error('409: {"detail":"a.jpg is already in a job."}'),
+    );
     renderPage();
-    expect(await screen.findByText("Compressing: a.jpg")).toBeDefined();
+    await tick("a.jpg");
+    await clickCompress();
+    expect((await screen.findByRole("alert")).textContent).toBe("a.jpg is already in a job.");
+    expect((await compressButton()).textContent).toBe("Compress 1 image");
   });
 
   it("keeps no persisted state for its settings", async () => {

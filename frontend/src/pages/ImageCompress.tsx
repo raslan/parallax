@@ -1,46 +1,46 @@
 import { useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Images as ImagesIcon, Loader2, SearchX, TrendingDown, Zap } from "lucide-react";
-import { compressApi, imageCompressApi, qk } from "@/lib/api";
-import { getErrorMessage } from "@/lib/api/client";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { useBulkJob } from "@/hooks/useBulkJob";
-import { useLiveClips } from "@/hooks/useLiveClips";
-import { useGridSize } from "@/hooks/useGridSize";
-import { useImageBrowse } from "@/hooks/useImageBrowse";
-import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
-import { useScrollParent } from "@/hooks/useScrollParent";
-import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
-import { useShellSort } from "@/hooks/useSort";
-import type { ImageFile } from "@/types/image";
-import type {
-  ImageCompressEstimateResponse,
-  ImageCompressFormat,
-  ImageCompressLivePhotos,
-} from "@/types/imageCompress";
-import { EmptyState } from "@/components/EmptyState";
-import { GridSkeleton } from "@/components/Skeletons";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { Images as ImagesIcon, Loader2, SearchX, Zap } from "lucide-react";
+import { ActionRow } from "@/components/ActionRow";
 import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
+import { DrawerPage } from "@/components/drawer/DrawerPage";
+import { EmptyState } from "@/components/EmptyState";
+import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
+import { ImageCompressOptions } from "@/components/image-compress/ImageCompressOptions";
+import {
+  ImageCompressTotals,
+  ImageSelectionEstimate,
+} from "@/components/image-compress/ImageCompressTotals";
+import { LivePhotoDialog } from "@/components/image-compress/LivePhotoDialog";
+import { SkippedNote } from "@/components/image-compress/SkippedNote";
 import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
-import { SelectionBar, SelectionResultLead } from "@/components/SelectionBar";
-import { SmartSelect, type SmartSelectOption } from "@/components/SmartSelect";
-import { TapHint } from "@/components/TapHint";
-import { SkippedImages } from "@/components/SkippedImages";
-import { BulkJobProgress } from "@/components/compress/BulkJobProgress";
-import { ImageCompressPanel } from "@/components/image-compress/ImageCompressPanel";
-import { LivePhotoDialog } from "@/components/image-compress/LivePhotoDialog";
-import { useIsDesktop } from "@/hooks/useIsDesktop";
-import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
+import { PageJobNotes } from "@/components/jobs/PageJobNotes";
+import { PageTitle } from "@/components/PageTitle";
+import { GridSkeleton } from "@/components/Skeletons";
+import type { SmartSelectOption } from "@/components/SmartSelect";
+import { SmartSelectDialog } from "@/components/SmartSelectDialog";
+import { Button } from "@/components/ui/button";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDrawer } from "@/hooks/useDrawer";
+import { useGridSize } from "@/hooks/useGridSize";
+import { useImageBrowse } from "@/hooks/useImageBrowse";
+import { useImageCompressSettings } from "@/hooks/useImageCompressSettings";
+import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
+import { useLiveClips } from "@/hooks/useLiveClips";
+import { usePageJobs } from "@/hooks/usePageJobs";
+import { useRefreshAfterJob } from "@/hooks/useRefreshAfterJob";
+import { useScrollParent } from "@/hooks/useScrollParent";
+import { useDropHiddenPicks, useSelection, useSelectionOrder } from "@/hooks/useSelection";
+import { useSelectMode } from "@/hooks/useSelectMode";
+import { useShellSort } from "@/hooks/useSort";
+import { useUndoJobFile } from "@/hooks/useUndoJobFile";
+import { imageCompressApi, qk } from "@/lib/api";
 import { sortByValue } from "@/lib/fileRows";
 import { IMAGE_SORTS, type FileSort, type SortOption } from "@/lib/fileSort";
-import { imageFields } from "@/lib/imageFields";
-import { imageSortValue } from "@/lib/imageRows";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { PageTitle } from "@/components/PageTitle";
-import { cn } from "@/lib/utils";
 import { formatSize, sumSizeOf } from "@/lib/format";
 import {
   aggregateEstimate,
@@ -48,9 +48,17 @@ import {
   countConverted,
   FORMAT_LABEL,
   formatGroup,
-  imageCompressDoneLabel,
   liveKeepClipAllowed,
 } from "@/lib/imageCompress";
+import { imageFields } from "@/lib/imageFields";
+import { imageSortValue } from "@/lib/imageRows";
+import { cn } from "@/lib/utils";
+import type { ImageFile } from "@/types/image";
+import type {
+  ImageCompressEstimateResponse,
+  ImageCompressFormat,
+  ImageCompressLivePhotos,
+} from "@/types/imageCompress";
 
 type SortKey = FileSort | "savings";
 
@@ -61,11 +69,14 @@ const VIEW_SAMPLE_IDS = 200;
 const BIG_FILE_BYTES = 5 * 1024 * 1024;
 const ESTIMATE_DEBOUNCE_MS = 400;
 
-const COMPRESS_LABELS = {
-  done: "Compression complete",
-  failed: "Compression failed",
-  running: (file: string) => `Compressing: ${file}`,
-};
+const OPEN_SECTIONS = ["format", "quality"];
+const READ_AGAIN = [qk.images(), qk.imageLibraries()];
+
+function startLabel(count: number, queued: boolean): string {
+  if (count === 0) return "Compress";
+  const n = count.toLocaleString();
+  return queued ? `Add ${n} to queue` : `Compress ${n} image${count === 1 ? "" : "s"}`;
+}
 
 const dimsLabel = (f: ImageFile) => (f.width && f.height ? `${f.width}×${f.height}` : "—");
 
@@ -107,23 +118,21 @@ function spread(ids: number[], count: number): number[] {
 }
 
 export function ImageCompress() {
-  const qc = useQueryClient();
-  const isDesktop = useIsDesktop();
-  const [format, setFormat] = useState<ImageCompressFormat>("same");
-  const [quality, setQuality] = useState(80);
-  const [maxResolution, setMaxResolution] = useState("original");
-  const [strip, setStrip] = useState(false);
-  const [keepOriginal, setKeepOriginal] = useState(true);
+  const settings = useImageCompressSettings();
+  const { format, quality, maxShortSide, strip, keepOriginal, resolutions, maxResolution } =
+    settings;
+  const drawer = useDrawer("image-compress", OPEN_SECTIONS);
   const [livePref, setLivePref] = useState<ImageCompressLivePhotos>("keep_clip");
   const [livePrompt, setLivePrompt] = useState(false);
+  const [smartOpen, setSmartOpen] = useState(false);
   // Kept with the library it came from, so another library's page does not show it.
   const [skipped, setSkipped] = useState<{
     library: number | null;
     list: { id: number; reason: string }[];
   }>({ library: null, list: [] });
 
-  const { selected, setSelected, toggle, selectAll, selectNone, setOrder, marqueeProps } =
-    useSelection<number>();
+  const selection = useSelection<number>();
+  const { selected, setSelected, selectNone, setOrder } = selection;
   const sort = useShellSort("image", SORTS);
   const { sortKey, sortDir } = sort;
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -133,12 +142,7 @@ export function ImageCompress() {
   const { shell, view, files, matching, libraryId, builder, error, search, setSearch, scanBar } =
     useImageBrowse();
   useLiveCatalogue("image", libraryId);
-
-  const { data: resolutions = [] } = useQuery({
-    queryKey: qk.compressResolutions(),
-    queryFn: () => compressApi.resolutions(),
-  });
-  const maxShortSide = resolutions.find((r) => r.id === maxResolution)?.max_short_side ?? null;
+  useRefreshAfterJob("image_compress", READ_AGAIN);
 
   // ── Savings estimate: a debounced sample encode on the server ─────────────────
   // Everything the dock shows and the job starts on is in view: folder, scope and filters.
@@ -213,6 +217,10 @@ export function ImageCompress() {
   const orderedIds = useMemo(() => (sorted ?? []).map((f) => f.id), [sorted]);
   useSelectionOrder(setOrder, orderedIds);
   useDropHiddenPicks(setSelected, orderedIds);
+  const jobs = usePageJobs("image_compress");
+  const busy = useBusyIds("image");
+  const mode = useSelectMode(selection, { busy });
+  const free = useMemo(() => (sorted ?? []).filter((f) => !busy.has(f.id)), [sorted, busy]);
 
   const selectedBytes = sumSizeOf(selectedFiles, selected);
   const viewBytes = useMemo(() => (matching ?? []).reduce((s, f) => s + f.size, 0), [matching]);
@@ -227,24 +235,22 @@ export function ImageCompress() {
   const targetLabel = format === "same" ? "JPEG" : FORMAT_LABEL[format];
   const toJpeg = format === "same" || format === "jpeg";
 
-  const smartOptions: SmartSelectOption[] = useMemo(() => {
-    const all = sorted ?? [];
+  const smartSets = useMemo(() => {
     const set = (id: string, label: string, hint: string, pick: (f: ImageFile) => boolean) => {
-      const picked = all.filter(pick);
+      const picked = free.filter(pick);
       const ratios = picked.map((f) => groupRatio(estimate, f.extension));
       const ids = picked.map((f) => f.id);
       return {
         id,
         label,
         hint,
+        ids,
         count: picked.length,
         bytes: picked.reduce((s, f) => s + f.size, 0),
         estBytes:
           picked.length > 0 && ratios.every((r) => r !== null)
             ? picked.reduce((s, f, i) => s + f.size * (ratios[i] as number), 0)
             : undefined,
-        active: ids.length > 0 && ids.length === selected.size && ids.every((i) => selected.has(i)),
-        onSelect: () => setSelected(new Set(ids)),
       };
     };
     const capLabel = resolutions.find((r) => r.id === maxResolution)?.label ?? maxResolution;
@@ -271,7 +277,14 @@ export function ImageCompress() {
         : []),
       set("big", "over 5 MB", "Images larger than 5 MB", (f) => f.size > BIG_FILE_BYTES),
     ];
-  }, [sorted, estimate, selected, setSelected, format, maxShortSide, resolutions, maxResolution]);
+  }, [free, estimate, format, maxShortSide, resolutions, maxResolution]);
+  const smartOptions: SmartSelectOption[] = smartSets.map(({ ids, ...s }) => ({
+    ...s,
+    active: ids.length > 0 && ids.length === selected.size && ids.every((i) => selected.has(i)),
+    onSelect: () => mode.pick(ids),
+  }));
+  // A condition's size after is said only when every group in view has an estimate.
+  const allEstimated = free.every((f) => groupRatio(estimate, f.extension) !== null);
 
   const selectedIds = useMemo(() => selectedFiles.map((f) => f.id), [selectedFiles]);
   // `ready`: every lookup answered. `settled`: none is still pending, though one may have failed.
@@ -310,15 +323,11 @@ export function ImageCompress() {
   const sendChoice: ImageCompressLivePhotos =
     liveReady && livePhotos.length === 0 ? "keep_clip" : unconfirmedDelete ? "skip" : liveChoice;
 
-  const bulk = useBulkJob("image_compress", () => {
-    void qc.invalidateQueries({ queryKey: ["catalogue"] });
-    void qc.invalidateQueries({ queryKey: qk.images() });
-    void qc.invalidateQueries({ queryKey: qk.imageLibraries() });
-  });
-
-  const start = useMutation({
-    mutationFn: (liveChoice: ImageCompressLivePhotos) =>
-      imageCompressApi.start({
+  const undo = useUndoJobFile("image");
+  const start = async (liveChoice: ImageCompressLivePhotos) => {
+    if (selectedFiles.length === 0) return;
+    const queued = await jobs.queue(async () => {
+      const res = await imageCompressApi.start({
         file_ids: selectedFiles.map((f) => f.id),
         format,
         quality,
@@ -326,18 +335,18 @@ export function ImageCompress() {
         strip_metadata: strip,
         keep_original: keepOriginal,
         live_photos: liveChoice,
-      }),
-    onSuccess: (res) => {
+      });
       setSkipped({ library: libraryId, list: res.skipped });
-      bulk.start(res.job_id);
-    },
-  });
+      return res;
+    });
+    if (queued) mode.stop();
+  };
 
   // With Live Photos selected, Compress first asks what happens to their clips, in one dialog that
   // also carries the only warning (removing the motion without keeping originals deletes the clips).
   const handleStart = () => {
     if (liveReady && livePhotos.length > 0) setLivePrompt(true);
-    else start.mutate(sendChoice);
+    else void start(sendChoice);
   };
   const doomed = livePhotos.filter((f) => !clips[f.id]?.shared).length;
   const deleteNote = keepOriginal
@@ -346,7 +355,7 @@ export function ImageCompress() {
   const confirmLive = (choice: ImageCompressLivePhotos) => {
     changeLivePref(choice);
     setLivePrompt(false);
-    start.mutate(choice);
+    void start(choice);
   };
 
   const savingsBadge = (f: ImageFile) => {
@@ -366,17 +375,11 @@ export function ImageCompress() {
     );
   };
 
-  const estimateColumns = (f: ImageFile) => {
+  const estimateCells = (f: ImageFile) => {
     const ratio = groupRatio(estimate, f.extension);
     const badge = badgeFor(ratio);
     return (
       <>
-        <span className="text-xs text-muted-foreground shrink-0 w-24 text-right font-mono">
-          {dimsLabel(f)}
-        </span>
-        <span className="text-xs text-muted-foreground shrink-0 w-16 text-right font-mono">
-          {formatSize(f.size)}
-        </span>
         <span
           className={cn(
             "text-xs shrink-0 w-16 text-right font-mono",
@@ -397,6 +400,16 @@ export function ImageCompress() {
       </>
     );
   };
+  const fileCells = (f: ImageFile) => (
+    <>
+      <span className="text-xs text-muted-foreground shrink-0 w-24 text-right font-mono">
+        {dimsLabel(f)}
+      </span>
+      <span className="text-xs text-muted-foreground shrink-0 w-16 text-right font-mono">
+        {formatSize(f.size)}
+      </span>
+    </>
+  );
 
   const sortHeader = (label: string, key: SortKey, className: string) => (
     <ColHeader
@@ -420,174 +433,160 @@ export function ImageCompress() {
     </FileListHeader>
   );
 
-  const selSavings = totals.selection;
-  const selPct =
-    selSavings.sizeIn > 0
-      ? Math.round(((selSavings.sizeIn - selSavings.sizeOut) / selSavings.sizeIn) * 100)
-      : 0;
-  const haveSelEstimate = sampleCount !== null && selSavings.sizeIn > 0;
+  const waiting = estimating || pending;
+  const actions = (
+    <ActionRow
+      count={selected.size}
+      bytes={selectedBytes}
+      summary={
+        <ImageSelectionEstimate
+          totals={totals.selection}
+          sampleCount={sampleCount}
+          estimating={waiting}
+        />
+      }
+      selecting={mode.selecting}
+      onStart={mode.start}
+      onStop={mode.stop}
+      onAll={() => mode.pick(orderedIds)}
+      onNone={selectNone}
+      onInvert={() => mode.pick(orderedIds.filter((id) => !selected.has(id)))}
+      allDisabled={free.length === 0 || selected.size === free.length}
+      onSmart={() => setSmartOpen(true)}
+      notice={
+        <>
+          {convertedCount > 0 && (
+            <p>
+              {convertedCount} of the selected images will be saved as {targetLabel}
+              {toJpeg ? " (transparent areas turn white)" : ""}
+            </p>
+          )}
+          <PageJobNotes jobs={jobs} />
+          {skipped.library === libraryId && skipped.list.length > 0 && (
+            <SkippedNote
+              skipped={skipped.list}
+              files={files ?? []}
+              onDismiss={() => setSkipped({ library: null, list: [] })}
+            />
+          )}
+        </>
+      }
+      options={{
+        value: settings.summary,
+        onOpen: () => drawer.setOpen(true),
+        hidden: drawer.docked && drawer.open,
+      }}
+    >
+      <Button
+        size="sm"
+        onClick={handleStart}
+        disabled={selected.size === 0 || jobs.starting || !liveSettled}
+        title={!liveSettled ? "Checking for Live Photos…" : undefined}
+        className="pointer-coarse:h-11"
+      >
+        {jobs.starting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Zap className="h-4 w-4" />}
+        {startLabel(selected.size, jobs.anyActive)}
+      </Button>
+    </ActionRow>
+  );
 
   return (
-    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
+    <div ref={pageRef} className="p-4 md:p-8">
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
-
-      <div>
-        <PageTitle>Compress</PageTitle>
-        <p className="text-sm text-muted-foreground mt-1">
-          Make images smaller by changing their format, quality or size. Originals go to{" "}
-          <code className="font-mono text-xs">_originals/</code> when enabled.
-        </p>
-      </div>
-
-      <ImageCompressPanel
-        keepOriginal={keepOriginal}
-        onKeepOriginalChange={setKeepOriginal}
-        format={format}
-        onFormatChange={setFormat}
-        quality={quality}
-        onQualityChange={setQuality}
-        resolutions={resolutions}
-        maxResolution={maxResolution}
-        onMaxResolutionChange={setMaxResolution}
-        strip={strip}
-        onStripChange={setStrip}
-        loaded={matching !== undefined}
-        fileCount={matching?.length ?? 0}
-        viewBytes={viewBytes}
-        selectedCount={selectedFiles.length}
-        selectedBytes={selectedBytes}
-        selection={totals.selection}
-        view={totals.library}
-        sampleCount={sampleCount}
-        budgetExhausted={estimate?.budget_exhausted ?? false}
-        estimating={estimating || pending}
-        stale={stale}
-      />
-
-      <BulkJobProgress
-        job={bulk}
-        startError={start.error ? getErrorMessage(start.error) : null}
-        labels={{ ...COMPRESS_LABELS, done: imageCompressDoneLabel(bulk.job?.settings) }}
-      />
-
-      {skipped.library === libraryId && skipped.list.length > 0 && (
-        <SkippedImages skipped={skipped.list} files={files ?? []} />
-      )}
-
-      <ShellBody
-        shell={shell}
-        scroller={scroller}
-        icon={ImagesIcon}
-        layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
-        sort={sort.control}
-        search={search}
-        onSearch={setSearch}
+      <SmartSelectDialog
+        open={smartOpen}
+        onOpenChange={setSmartOpen}
+        options={smartOptions}
+        rows={free}
         registry={imageFields}
-        builder={builder}
-        error={error}
-      >
-        {scanBar && <ScanMissingBar {...scanBar} />}
-        {!view || !sorted ? (
-          <GridSkeleton />
-        ) : (
-          <div className="space-y-3">
-            <SmartSelect options={smartOptions} />
-            {sorted.length === 0 ? (
-              <EmptyState
-                icon={view.files.length > 0 ? SearchX : ImagesIcon}
-                title="No files found"
-                description={
-                  view.files.length > 0
-                    ? "No files match your filters."
-                    : "No files in this folder."
-                }
-                size="sm"
-              />
-            ) : (
-              <ImageFileBrowser
-                items={sorted}
-                viewMode={viewMode}
-                cardSize={gridSize}
-                scrollElement={scroller}
-                selected={selected}
-                onToggle={toggle}
-                onOpen={setViewing}
-                marquee={marqueeProps}
-                cardBadge={savingsBadge}
-                listHeader={listHeader}
-                columns={estimateColumns}
-              />
-            )}
-          </div>
-        )}
-      </ShellBody>
-
-      <SelectionBar
-        count={selectedFiles.length}
-        bytes={selectedBytes}
-        onClear={selectNone}
-        onSelectAll={() => selectAll(orderedIds)}
-        selectAllDisabled={selectedFiles.length === orderedIds.length}
-        summary={
-          <>
-            {/* One item of the bar, so the spinner never takes a line away from its figures. */}
-            <span className="flex items-center gap-3 empty:hidden">
-              {haveSelEstimate && (
-                <span className="flex items-center gap-2 text-sm">
-                  <SelectionResultLead />
-                  <span className="tabular-nums">{formatSize(selSavings.sizeOut)}</span>
-                  <TapHint
-                    content={`Estimated from ${sampleCount} sample image${sampleCount !== 1 ? "s" : ""}, real size can differ`}
-                    tooltip
-                  >
-                    <Badge
-                      variant="secondary"
-                      className={cn(
-                        "touch-target font-mono text-xs",
-                        selPct > 0 && "text-green-400 bg-green-400/10",
-                        selPct < 0 && "text-red-400 bg-red-400/10",
-                      )}
-                    >
-                      <TrendingDown className="h-3 w-3 mr-1" />
-                      {selPct > 0 ? `-${selPct}%` : selPct < 0 ? `+${Math.abs(selPct)}%` : "0%"}
-                    </Badge>
-                  </TapHint>
-                </span>
-              )}
-              {(estimating || pending) && (
-                <span className="flex items-center gap-2 text-sm">
-                  {!isDesktop && !haveSelEstimate && <SelectionResultLead />}
-                  <Loader2
-                    data-testid="estimate-spinner"
-                    className="h-3.5 w-3.5 animate-spin text-muted-foreground"
-                    aria-hidden
-                  />
-                </span>
-              )}
-            </span>
-            {convertedCount > 0 && (
-              <span className="text-xs text-muted-foreground">
-                {convertedCount} of the selected images will be saved as {targetLabel}
-                {toJpeg ? " (transparent areas turn white)" : ""}
-              </span>
-            )}
-          </>
+        estimate={
+          allEstimated ? (f) => f.size * (groupRatio(estimate, f.extension) as number) : undefined
         }
-      >
-        <Button
-          size="sm"
-          onClick={handleStart}
-          disabled={bulk.isRunning || start.isPending || selectedFiles.length === 0 || !liveSettled}
-          title={!liveSettled ? "Checking for Live Photos…" : undefined}
+        hasSelection={selected.size > 0}
+        onSelect={(ids, add) => mode.pick(add ? [...selected, ...ids] : ids)}
+      />
+
+      <TooltipProvider delayDuration={150}>
+        <DrawerPage
+          drawer={drawer}
+          title="Compression options"
+          description="Format, quality and size, with an estimate worked out from a few sample images."
+          settings={<ImageCompressOptions settings={settings} drawer={drawer} />}
+          footer={
+            matching && (
+              <ImageCompressTotals
+                fileCount={matching.length}
+                viewBytes={viewBytes}
+                selectedCount={selectedFiles.length}
+                selectedBytes={selectedBytes}
+                selection={totals.selection}
+                view={totals.library}
+                sampleCount={sampleCount}
+                budgetExhausted={estimate?.budget_exhausted ?? false}
+                estimating={waiting}
+                stale={stale}
+              />
+            )
+          }
         >
-          {start.isPending ? (
-            <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-          ) : (
-            <Zap className="h-4 w-4 mr-2" />
-          )}
-          Compress
-        </Button>
-      </SelectionBar>
+          <div className="space-y-6">
+            <div>
+              <PageTitle>Compress</PageTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Make images smaller by changing their format, quality or size. Originals go to{" "}
+                <code className="font-mono text-xs">_originals/</code> when enabled.
+              </p>
+            </div>
+
+            <ShellBody
+              shell={shell}
+              scroller={scroller}
+              icon={ImagesIcon}
+              layout={{ mode: viewMode, onMode: setViewMode, size: gridSize, onSize: setGridSize }}
+              sort={sort.control}
+              search={search}
+              onSearch={setSearch}
+              registry={imageFields}
+              builder={builder}
+              error={error}
+              actions={actions}
+            >
+              {scanBar && <ScanMissingBar {...scanBar} />}
+              {!view || !sorted ? (
+                <GridSkeleton />
+              ) : sorted.length === 0 ? (
+                <EmptyState
+                  icon={view.files.length > 0 ? SearchX : ImagesIcon}
+                  title="No files found"
+                  description={
+                    view.files.length > 0
+                      ? "No files match your filters."
+                      : "No files in this folder."
+                  }
+                  size="sm"
+                />
+              ) : (
+                <ImageFileBrowser
+                  items={sorted}
+                  viewMode={viewMode}
+                  cardSize={gridSize}
+                  scrollElement={scroller}
+                  selected={selected}
+                  selecting={mode.selecting}
+                  jobs={{ onUndo: undo }}
+                  onToggle={mode.toggle}
+                  onOpen={setViewing}
+                  marquee={mode.marqueeProps}
+                  cardBadge={savingsBadge}
+                  listHeader={listHeader}
+                  columns={fileCells}
+                  trailing={estimateCells}
+                />
+              )}
+            </ShellBody>
+          </div>
+        </DrawerPage>
+      </TooltipProvider>
       {livePrompt && (
         <LivePhotoDialog
           count={livePhotos.length}
