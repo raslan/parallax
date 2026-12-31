@@ -38,7 +38,6 @@ export function ShellBody<T, S extends string>({
   onSearch,
   registry,
   builder,
-  sheetChildren,
   error,
   folderActions,
   actions,
@@ -75,8 +74,6 @@ export function ShellBody<T, S extends string>({
     ReturnType<typeof useQueryBuilder<T>>,
     "clauses" | "fieldsByKey" | "addClause" | "removeClause" | "updateClause"
   >;
-  /** A page's own settings in the sheet, between View and Filter. */
-  sheetChildren?: ReactNode;
   error?: { error: unknown; retry: () => void } | null;
   /** Rename and merge buttons on the folder cards, with their dialogs (the Files pages). */
   folderActions?: ReturnType<typeof useFolderOps>;
@@ -153,9 +150,7 @@ export function ShellBody<T, S extends string>({
           onSearch={onSearch}
           registry={registry}
           builder={builder}
-        >
-          {sheetChildren}
-        </FilterRow>
+        />
       }
       actions={actions}
       onRename={folderActions?.onRename}
