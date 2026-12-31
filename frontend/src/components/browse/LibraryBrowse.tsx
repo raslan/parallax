@@ -4,6 +4,7 @@ import type { ViewMode } from "@/components/DataToolbar";
 import type { SortDir } from "@/components/FileSelectGrid";
 import { FolderCover } from "@/components/browse/FolderCover";
 import { ScopePill } from "@/components/browse/ScopePill";
+import { StickyRow } from "@/components/browse/StickyRow";
 import { FolderBrowser } from "@/components/organize/FolderBrowser";
 import { useShowAllFolders } from "@/hooks/useShowAllFolders";
 import { cleanFolder, type FolderView, type Scope } from "@/lib/libraryScope";
@@ -115,12 +116,10 @@ export function LibraryBrowse({
         collapse={view && view.files.length > 0 ? { showAll, onShowAll: setShowAll } : undefined}
       />
       {filters && (
-        // One row, and what belongs under it. A container on desktop only: it would hold the
-        // phone's fixed action strip.
-        <div className="group/row md:@container/row sticky top-0 z-20 -mx-4 flex flex-wrap items-center gap-2 bg-background px-4 py-2 md:-mx-8 md:px-8">
+        <StickyRow>
           {filters}
           {actions}
-        </div>
+        </StickyRow>
       )}
       {children}
     </div>

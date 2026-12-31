@@ -79,12 +79,15 @@ export function VideoFileBrowser({
   onDelete,
   selecting,
   jobs,
+  place,
 }: {
   sort?: ListSort;
   /** The page's select mode, on or off; left out where a click always selects. */
   selecting?: boolean;
   /** Shows on each file what a job is doing to it, or did; left out where the page says it. */
   jobs?: { onUndo: (job: FileJob) => Promise<void> };
+  /** The file's number among the picked ones, shown in its tick where their order matters. */
+  place?: (file: VideoFile) => number | undefined;
   /** Adds Delete to each file's menu. Only the Files page deletes from here. */
   onDelete?: (file: VideoFile) => void;
   /**
@@ -134,6 +137,7 @@ export function VideoFileBrowser({
                   selected={selected.has(f.id)}
                   selecting={selecting}
                   selectable={!isBusy(job)}
+                  place={place?.(f)}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onPlay(f)}
                   badge={job ? <FileJobBadge job={job} /> : cardBadge?.(f)}
@@ -180,6 +184,7 @@ export function VideoFileBrowser({
       trailing={trailing}
       selecting={selecting}
       jobs={jobs && { kind: "video", ...jobs }}
+      place={place}
     />
   );
 }

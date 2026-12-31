@@ -23,21 +23,23 @@ type Selecting = boolean | undefined;
 const MARK_ON_HOVER =
   "opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 group-hover/row:opacity-100 touch:hidden";
 
-function SelectMark({
-  name,
-  selected,
-  onToggle,
-  className,
-}: {
+/** `place` is the file's number among the picked ones, on a page where their order matters. */
+const markLabel = (name: string, place: number | undefined) =>
+  `Select ${name}${place === undefined ? "" : `, number ${place}`}`;
+
+type MarkProps = {
   name: string;
   selected: boolean;
+  place?: number;
   onToggle: () => void;
   className?: string;
-}) {
+};
+
+function SelectMark({ name, selected, place, onToggle, className }: MarkProps) {
   return (
     <button
       type="button"
-      aria-label={`Select ${name}`}
+      aria-label={markLabel(name, place)}
       aria-pressed={selected}
       onClick={(e) => {
         e.stopPropagation();
@@ -47,11 +49,16 @@ function SelectMark({
         "absolute top-1.5 left-1.5 z-10 h-4 w-4 rounded border-2 flex items-center justify-center transition-colors",
         // Further in on touch, so the card's clipped edge does not cut the hit area.
         "touch-target pointer-coarse:top-3 pointer-coarse:left-3 pointer-coarse:h-5 pointer-coarse:w-5",
+        place !== undefined && "w-auto min-w-4 px-0.5 pointer-coarse:w-auto pointer-coarse:min-w-5",
         selected ? "bg-primary border-primary" : "bg-black/50 border-white/70",
         className,
       )}
     >
-      {selected && <Check className="h-2.5 w-2.5 text-white" />}
+      {place !== undefined ? (
+        <span className="text-3xs leading-none font-semibold text-white tabular-nums">{place}</span>
+      ) : (
+        selected && <Check className="h-2.5 w-2.5 text-white" />
+      )}
     </button>
   );
 }
@@ -69,6 +76,7 @@ export function FileGridCard({
   playable = true,
   selectable = true,
   selecting,
+  place,
   className,
 }: {
   file: {
@@ -94,6 +102,8 @@ export function FileGridCard({
   playable?: boolean;
   selectable?: boolean;
   selecting?: Selecting;
+  /** Shown in the tick, instead of ✓. */
+  place?: number;
   /** Merged onto the card root (e.g. enter/exit animation classes). */
   className?: string;
 }) {
@@ -130,6 +140,7 @@ export function FileGridCard({
             <SelectMark
               name={file.filename}
               selected={selected}
+              place={place}
               onToggle={onToggle}
               className={selecting === false ? MARK_ON_HOVER : undefined}
             />
@@ -308,6 +319,38 @@ function RowThumb({ thumbnail, onPlay }: { thumbnail: ReactNode; onPlay?: () => 
   );
 }
 
+function RowCheckbox({ name, selected, place, onToggle, className }: MarkProps) {
+  return (
+    <span className="relative flex shrink-0">
+      <Checkbox
+        checked={selected}
+        onCheckedChange={onToggle}
+        onClick={(e) => e.stopPropagation()}
+        aria-label={markLabel(name, place)}
+        className={cn("touch-target shrink-0", place !== undefined && "[&_svg]:hidden", className)}
+      />
+      {place !== undefined && (
+        <span
+          aria-hidden
+          className="pointer-events-none absolute inset-0 flex items-center justify-center text-3xs leading-none font-semibold text-primary-foreground tabular-nums"
+        >
+          {place}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function NameWith({ beside, children }: { beside: ReactNode; children: ReactNode }) {
+  if (!beside) return children;
+  return (
+    <div className="flex min-w-0 flex-1 items-center gap-3 stacked:flex-none *:first:flex-1">
+      {children}
+      {beside}
+    </div>
+  );
+}
+
 export function FileListRow({
   file,
   role,
@@ -325,6 +368,8 @@ export function FileListRow({
   playable = true,
   bordered = false,
   selecting,
+  place,
+  beside,
 }: {
   file: {
     id: number;
@@ -360,6 +405,10 @@ export function FileListRow({
   /** A row that is its own card, framed on every side, not divided from its neighbours. */
   bordered?: boolean;
   selecting?: Selecting;
+  /** Shown in the tick, instead of ✓. */
+  place?: number;
+  /** After the name and taking its room, so the columns stay under their headers. */
+  beside?: ReactNode;
 }) {
   const menuActions = buildRowActions({
     onPlay: playable ? onPlay : undefined,
@@ -403,11 +452,12 @@ export function FileListRow({
           {...hold}
         >
           {selectable && (
-            <Checkbox
-              checked={selected}
-              onCheckedChange={onToggle}
-              onClick={(e) => e.stopPropagation()}
-              className={cn("touch-target shrink-0", selecting === false && MARK_ON_HOVER)}
+            <RowCheckbox
+              name={file.filename}
+              selected={selected}
+              place={place}
+              onToggle={onToggle}
+              className={selecting === false ? MARK_ON_HOVER : undefined}
             />
           )}
           {/* A file in a job cannot be picked, and keeps its place in the column. */}
@@ -424,14 +474,16 @@ export function FileListRow({
           {/* Columns beside the name where there is room; stacked, they would leave it none, so
             they go on a line of their own under it. */}
           <div className="contents stacked:flex stacked:min-w-0 stacked:flex-1 stacked:flex-col">
-            {name ?? (
-              <span
-                className="flex-1 stacked:flex-none text-sm font-mono truncate text-muted-foreground min-w-0"
-                title={file.path}
-              >
-                {file.filename}
-              </span>
-            )}
+            <NameWith beside={beside}>
+              {name ?? (
+                <span
+                  className="flex-1 stacked:flex-none text-sm font-mono truncate text-muted-foreground min-w-0"
+                  title={file.path}
+                >
+                  {file.filename}
+                </span>
+              )}
+            </NameWith>
             <div className="contents stacked:flex stacked:flex-wrap stacked:items-center stacked:gap-x-2 stacked:overflow-hidden stacked:*:w-auto stacked:*:min-w-6 stacked:*:text-left stacked:*:text-3xs stacked:*:leading-3">
               {columns ?? (
                 <>

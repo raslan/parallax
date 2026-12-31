@@ -1,0 +1,147 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+
+vi.mock("@/components/VirtualizedGrid", () => ({
+  VirtualizedGrid: ({
+    items,
+    renderItem,
+  }: {
+    items: { id: number }[];
+    renderItem: (f: { id: number }) => ReactNode;
+  }) => items.map((f) => <div key={f.id}>{renderItem(f)}</div>),
+}));
+
+import { AudioFileBrowser } from "@/components/files/AudioFileBrowser";
+import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
+import { ImageFileBrowser } from "@/components/images/ImageFileBrowser";
+import { followJobs, resetJobFiles } from "@/lib/jobFilesStore";
+import type { AudioFile } from "@/types/audio";
+import type { CatalogueKind } from "@/types/catalogue";
+import type { VideoFile } from "@/types/file";
+import type { ImageFile } from "@/types/image";
+import type { Job } from "@/types/job";
+import type { JobFile } from "@/types/jobFile";
+
+const row = (id: number, ext: string) => ({
+  id,
+  filename: `f${id}.${ext}`,
+  path: `/m/f${id}.${ext}`,
+  size: 1000,
+  file_mtime: null,
+});
+const images = [1, 2].map((id) => ({ ...row(id, "png"), extension: "png", detections: [] }));
+const audio = [1, 2].map((id) => row(id, "mp3"));
+const videos = [1, 2].map((id) => row(id, "mp4"));
+
+/** Puts file 1 of the kind in a job. */
+async function job(kind: CatalogueKind, type: string, file: Partial<JobFile>, status = "running") {
+  const { path } = { image: images, audio, video: videos }[kind][0]!;
+  const files = [
+    { id: 1, path, state: "queued", size: 1000, codec: "png", result_path: null, error: null },
+  ].map((f) => ({ result_size: null, ...f, ...file }) as JobFile);
+  const read = () => Promise.resolve({ kind, files });
+  const at = (s: string) => ({ id: 1, type, status: s, processed_files: 0 }) as unknown as Job;
+  await act(async () => {
+    followJobs([at("running")], read, () => {});
+    await vi.advanceTimersByTimeAsync(10);
+    followJobs([at(status)], read, () => {});
+    await vi.advanceTimersByTimeAsync(10);
+  });
+}
+
+const common = {
+  scrollElement: null,
+  selected: new Set<number>(),
+  marquee: { onMarqueeStart: () => {}, onMarquee: () => {} },
+  jobs: { onUndo: () => Promise.resolve() },
+};
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  resetJobFiles();
+  vi.useRealTimers();
+});
+
+describe.each(["grid", "list"] as const)("images in a %s", (viewMode) => {
+  const show = (selecting: boolean) => {
+    const calls = { onToggle: vi.fn(), onOpen: vi.fn() };
+    render(
+      <ImageFileBrowser
+        {...common}
+        {...calls}
+        items={images as unknown as ImageFile[]}
+        viewMode={viewMode}
+        cardSize={200}
+        selecting={selecting}
+      />,
+    );
+    return calls;
+  };
+
+  it("a click opens, and selects while selecting", () => {
+    const off = show(false);
+    fireEvent.click(screen.getAllByText("f2.png")[0]!);
+    expect(off.onOpen).toHaveBeenCalledTimes(1);
+    expect(off.onToggle).not.toHaveBeenCalled();
+    cleanup();
+    const on = show(true);
+    fireEvent.click(screen.getAllByText("f2.png")[0]!);
+    expect(on.onToggle).toHaveBeenCalledWith(2);
+  });
+
+  it("a waiting file says so and cannot be picked", async () => {
+    const calls = show(true);
+    await job("image", "image_compress", { state: "queued" });
+    expect(screen.getByText("Queued")).toBeTruthy();
+    fireEvent.click(screen.getAllByText("f1.png")[0]!);
+    expect(calls.onToggle).not.toHaveBeenCalled();
+  });
+
+  it("an upscaled image is not shown as one that grew", async () => {
+    show(false);
+    await job("image", "image_upscale", { state: "done", result_size: 9216 }, "completed");
+    expect(screen.queryByText("+822%")).toBeNull();
+    expect(screen.getByText("Upscaled, 9.0 KB")).toBeTruthy();
+  });
+});
+
+it("a waiting audio file says so and cannot be picked", async () => {
+  const onToggle = vi.fn();
+  render(
+    <AudioFileBrowser
+      {...common}
+      items={audio as unknown as AudioFile[]}
+      onToggle={onToggle}
+      onPlay={() => {}}
+      selecting
+    />,
+  );
+  await job("audio", "audio_compress", { state: "queued" });
+  expect(screen.getByText("Queued")).toBeTruthy();
+  fireEvent.click(screen.getByText("f1.mp3"));
+  expect(onToggle).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("f2.mp3"));
+  expect(onToggle).toHaveBeenCalledWith(2);
+});
+
+it.each(["grid", "list"] as const)("a picked video shows its place in a %s", (viewMode) => {
+  render(
+    <VideoFileBrowser
+      {...common}
+      items={videos as unknown as VideoFile[]}
+      viewMode={viewMode}
+      cardSize={200}
+      selected={new Set([2])}
+      selecting
+      place={(f) => (f.id === 2 ? 7 : undefined)}
+      onToggle={() => {}}
+      onPlay={() => {}}
+    />,
+  );
+  expect(screen.getByText("7")).toBeTruthy();
+  expect(screen.getByLabelText("Select f2.mp4, number 7")).toBeTruthy();
+  expect(screen.getByLabelText("Select f1.mp4")).toBeTruthy();
+});

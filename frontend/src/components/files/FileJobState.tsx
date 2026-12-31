@@ -25,11 +25,15 @@ export function WithFileJob({
 
 const percent = (job: FileJob) => Math.round((job.progress ?? 0) * 100);
 
+/** Upscale makes a bigger file on purpose, often as a copy, so sizes before and after say nothing. */
+const isUpscale = (job: FileJob) => job.type === "image_upscale";
+
 /** "-74%" for a file that changed size, "Done" for one that hardly did. */
-function outcome({ before, after }: FileJob): [text: string, tone: string] {
-  const label = after && estimateLabel(after.size, before.size);
-  if (label?.tone === "grow") return [label.text, "text-red-400"];
-  return [label?.tone === "shrink" ? label.text : "Done", "text-green-400"];
+function outcome(job: FileJob): [text: string, tone: string] {
+  const { before, after } = job;
+  const label = after && !isUpscale(job) && estimateLabel(after.size, before.size);
+  if (label && label.tone === "grow") return [label.text, "text-red-400"];
+  return [label && label.tone === "shrink" ? label.text : "Done", "text-green-400"];
 }
 
 /** A job's state in a word, for a card's corner. */
@@ -70,8 +74,10 @@ export function FileJobBar({ job, name }: { job: FileJob | undefined; name: stri
   );
 }
 
-function resultText({ before, after }: FileJob, codecNow: string | null | undefined): string {
+function resultText(job: FileJob, codecNow: string | null | undefined): string {
+  const { before, after } = job;
   if (!after) return "Done";
+  if (isUpscale(job)) return `Upscaled, ${formatSize(after.size)}`;
   const from = before.codec?.toUpperCase();
   const to = codecNow?.toUpperCase();
   return [

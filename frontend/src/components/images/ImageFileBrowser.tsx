@@ -3,11 +3,19 @@ import { Trash2 } from "lucide-react";
 import { FileList, type FileColumn, type ListSort } from "@/components/files/FileList";
 import { FileGridCard } from "@/components/FileSelectGrid";
 import { ImageThumbnail } from "@/components/ImageThumbnail";
+import {
+  FileJobBadge,
+  FileJobBar,
+  FileJobResult,
+  WithFileJob,
+} from "@/components/files/FileJobState";
 import type { RowAction } from "@/components/RowMenu";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { DetectionBadge } from "@/components/images/Detections";
 import { formatSize } from "@/lib/format";
+import { isBusy } from "@/lib/jobFilesStore";
 import type { ImageFile } from "@/types/image";
+import type { FileJob } from "@/types/jobFile";
 
 // The same height the video twin uses.
 const CARD_CHROME = 48;
@@ -49,13 +57,22 @@ export function ImageFileBrowser({
   cardBadge,
   listHeader,
   columns,
+  trailing,
   sort,
+  selecting,
+  jobs,
 }: {
   sort?: ListSort;
+  /** The page's select mode, on or off; left out where a click always selects. */
+  selecting?: boolean;
+  /** Shows on each file what a job is doing to it, or did; left out where the page says it. */
+  jobs?: { onUndo: (job: FileJob) => Promise<void> };
   /** A page's own extras: a corner badge on each card, and its own list header and columns. */
   cardBadge?: (file: ImageFile) => ReactNode;
   listHeader?: ReactNode;
   columns?: (file: ImageFile) => ReactNode;
+  /** The last of the page's columns: what a job says of a file takes their place. */
+  trailing?: (file: ImageFile) => ReactNode;
   items: ImageFile[];
   viewMode: "grid" | "list";
   cardSize: number;
@@ -90,29 +107,43 @@ export function ImageFileBrowser({
         scrollElement={scrollElement}
         {...marquee}
         renderItem={(f) => (
-          <FileGridCard
-            file={f}
-            selected={selected.has(f.id)}
-            onToggle={() => onToggle(f.id)}
-            onPlay={() => onOpen(f)}
-            actions={actions(f)}
-            badge={badge(f)}
-            thumbnail={
-              <ImageThumbnail
-                imageId={f.id}
-                scannedAt={f.scanned_at}
-                alt={f.filename}
-                imgClassName="w-full h-full object-cover"
-                live={!badge(f) && !!f.live_clip}
-              />
-            }
-            footer={
-              <div className="flex items-center gap-2 text-3xs text-muted-foreground">
-                <span className="font-mono">{dimensions(f)}</span>
-                <span>{formatSize(f.size)}</span>
-              </div>
-            }
-          />
+          <WithFileJob kind="image" file={f}>
+            {(said) => {
+              const job = jobs && said;
+              return (
+                <FileGridCard
+                  file={f}
+                  selected={selected.has(f.id)}
+                  selecting={selecting}
+                  selectable={!isBusy(job)}
+                  onToggle={() => onToggle(f.id)}
+                  onPlay={() => onOpen(f)}
+                  actions={actions(f)}
+                  badge={job ? <FileJobBadge job={job} /> : badge(f)}
+                  overlay={<FileJobBar job={job} name={f.filename} />}
+                  thumbnail={
+                    <ImageThumbnail
+                      imageId={f.id}
+                      scannedAt={f.scanned_at}
+                      alt={f.filename}
+                      imgClassName="w-full h-full object-cover"
+                      live={!job && !badge(f) && !!f.live_clip}
+                    />
+                  }
+                  footer={
+                    job && !isBusy(job) ? (
+                      <FileJobResult job={job} codecNow={f.extension} onUndo={jobs?.onUndo} />
+                    ) : (
+                      <div className="flex items-center gap-2 text-3xs text-muted-foreground">
+                        <span className="font-mono">{dimensions(f)}</span>
+                        <span>{formatSize(f.size)}</span>
+                      </div>
+                    )
+                  }
+                />
+              );
+            }}
+          </WithFileJob>
         )}
       />
     );
@@ -143,6 +174,9 @@ export function ImageFileBrowser({
       )}
       listHeader={listHeader}
       cells={columns}
+      trailing={trailing}
+      selecting={selecting}
+      jobs={jobs && { kind: "image", ...jobs }}
     />
   );
 }

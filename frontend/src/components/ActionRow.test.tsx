@@ -223,4 +223,37 @@ describe("ActionRow", () => {
     fireEvent.click(button("Select"));
     for (const name of ["All", "None", "Invert", "Cancel"]) expect(button(name)).toBeTruthy();
   });
+
+  it("has no Select button where picking has no mode, and says what the page says", () => {
+    const onSuggested = vi.fn();
+    const row = (selecting: boolean) => (
+      <ActionRow
+        count={2}
+        selecting={selecting}
+        onNone={() => {}}
+        onSuggested={onSuggested}
+        status="3 groups"
+      />
+    );
+    const view = render(row(true));
+    for (const name of ["Select", "Cancel", "All"]) gone(name);
+    fireEvent.click(button("Suggested"));
+    expect(onSuggested).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("status").textContent).toBe("3 groups");
+    view.rerender(row(false));
+    expect(screen.queryByRole("group", { name: "Selection" })).toBeNull();
+  });
+
+  it("on a phone can keep its strip for selecting", () => {
+    media.desktop = false;
+    const row = (selecting: boolean) => (
+      <ActionRow count={0} selecting={selecting} stripWhileSelecting>
+        <button>Delete</button>
+      </ActionRow>
+    );
+    const view = render(row(false));
+    gone("Delete");
+    view.rerender(row(true));
+    expect(button("Delete")).toBeTruthy();
+  });
 });

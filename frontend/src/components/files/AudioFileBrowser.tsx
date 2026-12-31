@@ -4,6 +4,7 @@ import { FileList, type FileColumn, type ListSort } from "@/components/files/Fil
 import type { RowAction } from "@/components/RowMenu";
 import { formatBitrate, formatDuration } from "@/lib/format";
 import type { AudioFile } from "@/types/audio";
+import type { FileJob } from "@/types/jobFile";
 
 const COLUMNS: FileColumn<AudioFile>[] = [
   {
@@ -43,8 +44,14 @@ export function AudioFileBrowser({
   trailing,
   sort,
   onDelete,
+  selecting,
+  jobs,
 }: {
   sort?: ListSort;
+  /** The page's select mode, on or off; left out where a click always selects. */
+  selecting?: boolean;
+  /** Shows on each file what a job is doing to it, or did; left out where the page says it. */
+  jobs?: { onUndo: (job: FileJob) => Promise<void> };
   items: AudioFile[];
   scrollElement: HTMLElement | null;
   selected: ReadonlySet<number>;
@@ -81,6 +88,8 @@ export function AudioFileBrowser({
       contentDate={(f) => f.file_date}
       listHeader={listHeader}
       trailing={trailing}
+      selecting={selecting}
+      jobs={jobs && { kind: "audio", ...jobs }}
     />
   );
 }

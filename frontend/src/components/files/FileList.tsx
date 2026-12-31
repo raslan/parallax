@@ -72,6 +72,7 @@ export function FileList<T extends ListFile>({
   trailing,
   selecting,
   jobs,
+  place,
 }: {
   items: T[];
   scrollElement: HTMLElement | null;
@@ -99,8 +100,11 @@ export function FileList<T extends ListFile>({
   trailing?: (file: T) => ReactNode;
   /** The page's select mode, on or off; left out where a click always selects. */
   selecting?: boolean;
-  /** Shows at the end of each row what a job is doing to the file, or did. */
+  /** Shows on each row what a job is doing to the file, or did: in place of `trailing`, or beside
+   * the name on a page without it. */
   jobs?: { kind: CatalogueKind; onUndo: (job: FileJob) => Promise<void> };
+  /** The file's number among the picked ones, shown in its tick. */
+  place?: (file: T) => number | undefined;
 }) {
   const [stacked, listRef] = useStackedList(0);
   const plain = listHeader !== undefined && cells === undefined;
@@ -200,6 +204,7 @@ export function FileList<T extends ListFile>({
           <WithFileJob kind={jobs?.kind ?? "video"} file={f}>
             {(said) => {
               const job = jobs && said;
+              const state = job && <FileJobCells job={job} onUndo={jobs?.onUndo} />;
               return (
                 <FileListRow
                   role="row"
@@ -207,6 +212,8 @@ export function FileList<T extends ListFile>({
                   selected={selected.has(f.id)}
                   selecting={selecting}
                   selectable={!isBusy(job)}
+                  place={place?.(f)}
+                  beside={trailing ? undefined : state}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onOpen(f)}
                   thumbnail={thumbnail?.(f)}
@@ -214,7 +221,7 @@ export function FileList<T extends ListFile>({
                   columns={plain ? undefined : cells ? cells(f) : ownCells(f)}
                   trailing={
                     <>
-                      {job ? <FileJobCells job={job} onUndo={jobs?.onUndo} /> : trailing?.(f)}
+                      {trailing && (state ?? trailing(f))}
                       <FileJobBar job={job} name={f.filename} />
                     </>
                   }

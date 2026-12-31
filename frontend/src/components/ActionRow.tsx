@@ -5,6 +5,7 @@ import {
   CircleMinus,
   Contrast,
   ListChecks,
+  Sparkles,
   SquareDashed,
   Wrench,
   X,
@@ -29,11 +30,16 @@ type Props = {
   bytes?: number;
   /** What the action will do to the selection ("→ 15 GB −59%"). */
   summary?: ReactNode;
+  /** Shows the selection row. */
   selecting: boolean;
-  onStart: () => void;
-  onStop: () => void;
-  onAll: () => void;
-  onNone: () => void;
+  /** Left out where picking has no mode to start or leave: then there is no Select button. */
+  onStart?: () => void;
+  onStop?: () => void;
+  onAll?: () => void;
+  onNone?: () => void;
+  /** Back to what the page picks by itself. */
+  onSuggested?: () => void;
+  suggestedDisabled?: boolean;
   onInvert?: () => void;
   allDisabled?: boolean;
   onSmart?: () => void;
@@ -41,6 +47,10 @@ type Props = {
   extra?: ReactNode;
   /** Picked files the action makes no sense for, and unselecting them: "Skip 50 HEVC". */
   skip?: { count: number; what: string; why: string; onSkip: () => void } | null;
+  /** What to say at the right of the selection row, instead of the count and the size. */
+  status?: ReactNode;
+  /** On a phone, the strip with the action shows only while selecting. */
+  stripWhileSelecting?: boolean;
   /** What else to say, on lines of its own under the row. */
   notice?: ReactNode;
   /** The action's options, said in short; the button opens their drawer. */
@@ -74,11 +84,31 @@ function PickButton({
 }
 
 /** The ways of picking files. */
-function Picks({ onAll, onNone, onInvert, onSmart, allDisabled = false, count, extra }: Props) {
+function Picks({
+  onSuggested,
+  suggestedDisabled = false,
+  onAll,
+  onNone,
+  onInvert,
+  onSmart,
+  allDisabled = false,
+  count,
+  extra,
+}: Props) {
   return (
     <>
-      <PickButton icon={CheckCheck} label="All" onClick={onAll} disabled={allDisabled} />
-      <PickButton icon={SquareDashed} label="None" onClick={onNone} disabled={count === 0} />
+      {onSuggested && (
+        <PickButton
+          icon={Sparkles}
+          label="Suggested"
+          onClick={onSuggested}
+          disabled={suggestedDisabled}
+        />
+      )}
+      {onAll && <PickButton icon={CheckCheck} label="All" onClick={onAll} disabled={allDisabled} />}
+      {onNone && (
+        <PickButton icon={SquareDashed} label="None" onClick={onNone} disabled={count === 0} />
+      )}
       {onInvert && <PickButton icon={Contrast} label="Invert" onClick={onInvert} />}
       {extra}
       {onSmart && (
@@ -107,6 +137,7 @@ function ModeButton({
   onStart,
   onStop,
 }: Pick<Props, "selecting" | "onStart" | "onStop">) {
+  if (!onStart) return null;
   const Icon = selecting ? X : CheckSquare;
   return (
     <Button
@@ -161,7 +192,7 @@ const picked = ({ count, bytes }: Pick<Props, "count" | "bytes">) =>
 
 /** Under the row while selecting: the ways of picking at the left, what is picked at the right. */
 function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
-  const { count, summary, options, skip } = props;
+  const { count, summary, options, skip, status } = props;
   return (
     <div
       ref={rowRef}
@@ -174,7 +205,7 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
         <SkipPick skip={skip} />
       </div>
       <div role="status" className="ml-auto flex min-h-8 items-center gap-2 tabular-nums">
-        <span className="font-medium">{picked(props)}</span>
+        <span className="font-medium">{status ?? picked(props)}</span>
         {count > 0 && summary && (
           // The open options drawer says it too, so there it may give way.
           <span className={cn(options?.hidden && "hidden @min-[52rem]/row:inline")}>{summary}</span>
@@ -210,7 +241,7 @@ function DesktopRow(props: Props) {
 
 /** The phone's version of `SelectionRow`: the estimate and `skip` go on the line below. */
 function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
-  const { count, summary, skip } = props;
+  const { count, summary, skip, status } = props;
   return (
     <div
       ref={rowRef}
@@ -223,7 +254,7 @@ function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivEleme
           <Picks {...props} />
         </div>
         <div role="status" className="ml-auto font-medium tabular-nums">
-          {picked(props)}
+          {status ?? picked(props)}
         </div>
       </div>
       {/* Reversed: the estimate stays under its count, with or without `skip`. */}
@@ -241,7 +272,8 @@ function PhoneSelection({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivEleme
 
 /** Publishes the strip's height as `--selection-bar-room`, so the last files scroll clear of it. */
 function PhoneRow(props: Props) {
-  const { selecting, options, children } = props;
+  const { selecting, options, children, stripWhileSelecting = false } = props;
+  const hasStrip = (options && !options.hidden) || children;
   const { rowRef, areaRef } = useHoldFiles(selecting);
   const [stripHeight, stripRef] = useElementHeight();
   useEffect(() => {
@@ -260,7 +292,7 @@ function PhoneRow(props: Props) {
       </div>
       {selecting && <PhoneSelection {...props} rowRef={rowRef} />}
       <Notice {...props} />
-      {((options && !options.hidden) || children) && (
+      {hasStrip && (selecting || !stripWhileSelecting) && (
         <div
           ref={stripRef}
           role="group"
