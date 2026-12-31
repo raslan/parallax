@@ -32,66 +32,6 @@ export function StaleResultsBanner({
 }
 
 /**
- * Group count, what is picked and the delete button. On a phone the counts take the card's width
- * and the button sits under them, at its own size on the right.
- */
-export function DuplicateSummaryBar({
-  groups,
-  clustering,
-  selected,
-  recoverable,
-  deleting,
-  onDelete,
-}: {
-  groups: number;
-  clustering: boolean;
-  selected: number;
-  recoverable: number;
-  deleting: boolean;
-  onDelete: () => void;
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3 max-sm:flex-wrap rounded-lg border border-border bg-card px-4 py-3">
-      <p className="text-sm max-sm:w-full">
-        <span className="font-semibold tabular-nums font-mono">{groups}</span> duplicate group
-        {groups !== 1 ? "s" : ""} found
-        {clustering && (
-          <span className="text-muted-foreground ml-2 inline-flex items-center gap-1">
-            <Loader2 className="h-3 w-3 animate-spin" /> recomputing…
-          </span>
-        )}
-        {selected > 0 && (
-          <span className="text-muted-foreground ml-2">
-            · <span className="font-mono font-semibold text-foreground">{selected}</span> selected
-            for deletion
-            {recoverable > 0 && <span> · {formatSize(recoverable)} recoverable</span>}
-          </span>
-        )}
-      </p>
-      <Button
-        variant="destructive"
-        size="sm"
-        onClick={onDelete}
-        disabled={deleting || selected === 0}
-        className="ml-auto shrink-0 pointer-coarse:h-11"
-      >
-        {deleting ? (
-          <>
-            <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-            Deleting…
-          </>
-        ) : (
-          <>
-            <Trash2 className="h-3.5 w-3.5 mr-2" />
-            Delete {selected > 0 ? selected : ""} Selected
-          </>
-        )}
-      </Button>
-    </div>
-  );
-}
-
-/**
  * A Duplicates page's part of the sticky row: Options, the measure button and Delete, and under
  * them, while there are groups, what is picked.
  */

@@ -1,19 +1,24 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import { Copy, Loader2, ScanSearch } from "lucide-react";
+import { Copy, ScanSearch } from "lucide-react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
+import { DrawerPage } from "@/components/drawer/DrawerPage";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useDrawer } from "@/hooks/useDrawer";
 import { ListSkeleton } from "@/components/Skeletons";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VirtualizedGrid } from "@/components/VirtualizedGrid";
 import { WorkingState } from "@/components/WorkingState";
 import { AudioDuplicateCriteriaPanel } from "@/components/audio-duplicates/AudioDuplicateCriteriaPanel";
+import { FileJobBadge, WithFileJob } from "@/components/files/FileJobState";
+import { isBusy } from "@/lib/jobFilesStore";
 import { ShellBody } from "@/components/browse/ShellBody";
 import { FileListRow } from "@/components/FileSelectGrid";
 import { Badge } from "@/components/ui/badge";
-import { DuplicateSummaryBar, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
-import { Button } from "@/components/ui/button";
+import { DuplicateActions, StaleResultsBanner } from "@/components/duplicates/DuplicateBars";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDeleteAudioFiles } from "@/hooks/useDeleteAudioFiles";
 import { useJobPoll } from "@/hooks/useJobPoll";
@@ -34,6 +39,7 @@ import type {
 import {
   AUDIO_CRITERIA_KEY,
   LIVE_QUIET_MS,
+  criteriaLine,
   audioCriteriaReachFurther,
   audioDialsStale,
   ignoreLiveStream,
@@ -93,11 +99,13 @@ function DuplicateColumns({ file }: { file: AudioFile }) {
 function GroupCard({
   group,
   deleteIds,
+  busy,
   onToggle,
   onPlay,
 }: {
   group: AudioDuplicateGroup;
   deleteIds: Set<number>;
+  busy: ReadonlySet<number>;
   onToggle: (id: number) => void;
   onPlay: (f: AudioFile) => void;
 }) {
@@ -132,16 +140,26 @@ function GroupCard({
                   </span>
                 }
                 clickAction="play"
+                selectable={!busy.has(f.id)}
+                // Keeps the tick's place on a held file; a click still plays it.
+                selecting={busy.has(f.id) ? true : undefined}
                 selected={deleteIds.has(f.id)}
                 onToggle={() => onToggle(f.id)}
                 onPlay={() => onPlay(f)}
                 columns={<DuplicateColumns file={f} />}
                 trailing={
-                  isSuggested ? (
-                    <span className="shrink-0 rounded bg-primary/90 px-1.5 py-0.5 text-3xs font-semibold text-primary-foreground">
-                      KEEP
-                    </span>
-                  ) : null
+                  <>
+                    {busy.has(f.id) && (
+                      <WithFileJob kind="audio" file={f}>
+                        {(job) => job && isBusy(job) && <FileJobBadge job={job} />}
+                      </WithFileJob>
+                    )}
+                    {isSuggested && (
+                      <span className="shrink-0 rounded bg-primary/90 px-1.5 py-0.5 text-3xs font-semibold text-primary-foreground">
+                        KEEP
+                      </span>
+                    )}
+                  </>
                 }
               />
             );
@@ -240,9 +258,10 @@ export function AudioDuplicates() {
   // suggested keep" in each group — with the user's own ticks laid over the top
   // so they survive a recompute. Nothing is seeded when no criteria are
   // enabled (clusterAudioDuplicates returns nothing then anyway).
+  const busy = useBusyIds("audio");
   const { seed, visible } = useMemo(
-    () => seedFromGroups(groups, suggestsDeletions(criteria)),
-    [groups, criteria],
+    () => seedFromGroups(groups, suggestsDeletions(criteria), busy),
+    [groups, criteria, busy],
   );
   const {
     selected: deleteIds,
@@ -301,6 +320,8 @@ export function AudioDuplicates() {
     0,
   );
 
+  const drawer = useDrawer("audio-duplicates", []);
+
   const body = (
     <ShellBody
       shell={shell}
@@ -310,13 +331,33 @@ export function AudioDuplicates() {
       onSearch={setSearch}
       registry={audioFields}
       builder={builder}
-      sheetChildren={
-        <div className="space-y-1.5">
-          <p className="text-xs text-muted-foreground">Duplicate criteria</p>
-          <AudioDuplicateCriteriaPanel criteria={criteria} onChange={setCriteria} />
-        </div>
-      }
       error={heavyQ.error ? { error: heavyQ.error, retry: () => void heavyQ.refetch() } : null}
+      actions={
+        <DuplicateActions
+          groups={groups.length}
+          clustering={clustering}
+          selected={deleteIds.size}
+          recoverable={recoverable}
+          deleting={deleting}
+          onDelete={() => void deleteFiles(deleteIds).then((done) => done && clearDelete())}
+          onSuggested={resetDelete}
+          onNone={clearDelete}
+          options={{
+            value: criteriaLine(criteria),
+            onOpen: () => drawer.setOpen(true),
+            hidden: drawer.docked && drawer.open,
+          }}
+          run={{
+            label: "Find duplicates",
+            icon: ScanSearch,
+            busyLabel: "Scanning…",
+            running: extracting,
+            progress,
+            disabled: extracting || !selectedId,
+            onRun: () => void handleFindDuplicates(),
+          }}
+        />
+      }
     >
       <div className="space-y-4">
         {jobError && (
@@ -338,17 +379,6 @@ export function AudioDuplicates() {
           />
         )}
 
-        {groups.length > 0 && (
-          <DuplicateSummaryBar
-            groups={groups.length}
-            clustering={clustering}
-            selected={deleteIds.size}
-            recoverable={recoverable}
-            deleting={deleting}
-            onDelete={() => void deleteFiles(deleteIds).then((done) => done && clearDelete())}
-          />
-        )}
-
         {filesLoading && <ListSkeleton rows={6} />}
 
         {!filesLoading && files.length > 0 && groups.length === 0 && (extracting || clustering) && (
@@ -363,7 +393,7 @@ export function AudioDuplicates() {
           <EmptyState
             icon={Copy}
             title="No duplicates found"
-            description="No files match every enabled criterion. Adjust criteria above, or run Find duplicates if shared audio hasn't been measured yet."
+            description="No files match every enabled criterion. Adjust criteria in Options, or run Find duplicates if shared audio hasn't been measured yet."
           />
         )}
 
@@ -390,6 +420,7 @@ export function AudioDuplicates() {
                 <GroupCard
                   group={group}
                   deleteIds={deleteIds}
+                  busy={busy}
                   onToggle={toggleDelete}
                   onPlay={setPlayingFile}
                 />
@@ -402,39 +433,7 @@ export function AudioDuplicates() {
   );
 
   return (
-    <div ref={pageRef} className="p-4 md:p-8 space-y-6">
-      {/* On a phone the button takes its own line, so the text keeps the width. */}
-      <div className="flex items-start justify-between gap-4 max-sm:flex-wrap">
-        <div>
-          <PageTitle>Duplicates</PageTitle>
-          <p className="text-sm text-muted-foreground mt-1">
-            Toggle criteria below — matching recomputes instantly. Find duplicates measures which
-            tracks share audio, which the Shared audio criterion needs.
-          </p>
-        </div>
-        <div className="flex items-center gap-2 shrink-0 max-sm:w-full max-sm:*:flex-1 pointer-coarse:*:h-11">
-          <Button onClick={handleFindDuplicates} disabled={extracting || !selectedId}>
-            {extracting ? (
-              <>
-                <Loader2 className="h-3.5 w-3.5 mr-2 animate-spin" />
-                Scanning… {Math.round(progress)}%
-              </>
-            ) : (
-              <>
-                <ScanSearch className="h-3.5 w-3.5 mr-2" />
-                Find duplicates
-              </>
-            )}
-          </Button>
-        </div>
-      </div>
-
-      <div className="rounded-lg border bg-card p-4">
-        <AudioDuplicateCriteriaPanel criteria={criteria} onChange={setCriteria} />
-      </div>
-
-      {body}
-
+    <div ref={pageRef} className="p-4 md:p-8">
       {playingFile && (
         <VideoPlayerModal
           catalogue="audio"
@@ -444,6 +443,33 @@ export function AudioDuplicates() {
           onClose={() => setPlayingFile(null)}
         />
       )}
+
+      <TooltipProvider delayDuration={150}>
+        <DrawerPage
+          drawer={drawer}
+          title="Duplicate criteria"
+          description="Files must match on all of these."
+          settings={
+            <AudioDuplicateCriteriaPanel
+              criteria={criteria}
+              onChange={setCriteria}
+              drawer={drawer}
+            />
+          }
+        >
+          <div className="space-y-6">
+            <div>
+              <PageTitle>Duplicates</PageTitle>
+              <p className="text-sm text-muted-foreground mt-1">
+                Toggle criteria in Options — matching recomputes instantly. Find duplicates measures
+                which tracks share audio, which the Shared audio criterion needs.
+              </p>
+            </div>
+
+            {body}
+          </div>
+        </DrawerPage>
+      </TooltipProvider>
     </div>
   );
 }

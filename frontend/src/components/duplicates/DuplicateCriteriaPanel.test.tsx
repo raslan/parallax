@@ -30,12 +30,14 @@ describe("the date chip names the date being compared", () => {
 
   it("audio: the same", () => {
     const on = { ...DEFAULT_AUDIO_CRITERIA, use_content_date: true };
-    const { rerender } = render(<AudioDuplicateCriteriaPanel criteria={on} onChange={() => {}} />);
+    const { rerender } = render(
+      <AudioDuplicateCriteriaPanel criteria={on} drawer={drawer} onChange={() => {}} />,
+    );
     expect(screen.getByRole("button", { name: /^Content date/ })).toBeTruthy();
     rerender(
       <AudioDuplicateCriteriaPanel
         criteria={{ ...on, date_basis: "modified" }}
-
+        drawer={drawer}
         onChange={() => {}}
       />,
     );
