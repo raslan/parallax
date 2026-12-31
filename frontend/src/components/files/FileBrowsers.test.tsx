@@ -183,3 +183,20 @@ it.each(["grid", "list"] as const)("a picked video shows its place in a %s", (vi
   expect(screen.getByLabelText("Select f2.mp4, number 7")).toBeTruthy();
   expect(screen.getByLabelText("Select f1.mp4")).toBeTruthy();
 });
+
+it("an audio row with a result keeps its last column's room, so the columns stay in line", async () => {
+  render(
+    <AudioFileBrowser
+      {...common}
+      items={audio as unknown as AudioFile[]}
+      onToggle={() => {}}
+      onPlay={() => {}}
+      listHeader={<div />}
+      trailing={(f) => <span>estimate {f.id}</span>}
+    />,
+  );
+  await job("audio", "audio_compress", { state: "done", result_size: 400 }, "completed");
+  expect(screen.getByText(/1000.0 B to 400.0 B/)).toBeTruthy();
+  expect(screen.getByText("estimate 1").closest(".invisible")).toBeTruthy();
+  expect(screen.getByText("estimate 2").closest(".invisible")).toBeNull();
+});

@@ -88,6 +88,7 @@ export function AudioFileBrowser({
       contentDate={(f) => f.file_date}
       listHeader={listHeader}
       trailing={trailing}
+      narrowTrailing
       selecting={selecting}
       jobs={jobs && { kind: "audio", ...jobs }}
     />

@@ -73,6 +73,7 @@ export function FileList<T extends ListFile>({
   selecting,
   jobs,
   place,
+  narrowTrailing = false,
 }: {
   items: T[];
   scrollElement: HTMLElement | null;
@@ -103,6 +104,8 @@ export function FileList<T extends ListFile>({
   /** Shows on each row what a job is doing to the file, or did: in place of `trailing`, or beside
    * the name on a page without it. */
   jobs?: { kind: CatalogueKind; onUndo: (job: FileJob) => Promise<void> };
+  /** `trailing` is narrower than a job's state, which then stands beside the name instead. */
+  narrowTrailing?: boolean;
   /** The file's number among the picked ones, shown in its tick. */
   place?: (file: T) => number | undefined;
 }) {
@@ -213,7 +216,7 @@ export function FileList<T extends ListFile>({
                   selecting={selecting}
                   selectable={!isBusy(job)}
                   place={place?.(f)}
-                  beside={trailing ? undefined : state}
+                  beside={trailing && !narrowTrailing ? undefined : state}
                   onToggle={() => onToggle(f.id)}
                   onPlay={() => onOpen(f)}
                   thumbnail={thumbnail?.(f, job)}
@@ -221,7 +224,12 @@ export function FileList<T extends ListFile>({
                   columns={plain ? undefined : cells ? cells(f) : ownCells(f)}
                   trailing={
                     <>
-                      {trailing && (state ?? trailing(f))}
+                      {trailing &&
+                        (state && narrowTrailing ? (
+                          <span className="invisible contents">{trailing(f)}</span>
+                        ) : (
+                          (state ?? trailing(f))
+                        ))}
                       <FileJobBar job={job} name={f.filename} />
                     </>
                   }
