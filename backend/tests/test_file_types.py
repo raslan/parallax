@@ -77,13 +77,8 @@ def test_an_audio_type_is_read(tmp_path, ext):
     assert found["codec_name"] == codec
 
 
-_KNOWN = pytest.mark.xfail(strict=True, reason="RAS-274: a tag a MOV already has cannot be changed")
-
-
 @pytest.mark.media
-@pytest.mark.parametrize(
-    "ext", [pytest.param(e, marks=_KNOWN if e == ".mov" else ()) for e in (*VIDEO, *AUDIO)]
-)
+@pytest.mark.parametrize("ext", [*VIDEO, *AUDIO])
 def test_a_title_can_be_saved_or_the_type_is_read_only(tmp_path, ext):
     path = sample((VIDEO.get(ext) or AUDIO[ext])[0], tmp_path / f"a{ext}")
     if ext in READ_ONLY:

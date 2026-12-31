@@ -25,6 +25,8 @@ from mutagen.mp4 import MP4, MP4FreeForm
 
 from app.services import organize_tag_writers as writers
 from app.services import organize_tags
+from tests.audio_samples import ffmpeg
+from tests.samples import FOLDER as SAMPLES
 
 pytestmark = [
     pytest.mark.media,
@@ -354,3 +356,95 @@ def test_value_with_newline_and_unicode_roundtrips(tmp_path):
     writers.edit_with_mutagen(p, {"description": text, "comment": text})
     f = _fields(p)
     assert f["description"] == text and f["comment"] == text
+
+
+_OLD = {
+    "title": "Old title",
+    "artist": "Old artist",
+    "album": "Old album",
+    "genre": "Old genre",
+    "date": "2001",
+    "comment": "Old comment",
+    "copyright": "Old copyright",
+}
+
+
+def _quicktime(path, *flags):
+    """A MOV with its tags the QuickTime way: in `udta` itself, or as named `keys`."""
+    tags = [arg for name, value in _OLD.items() for arg in ("-metadata", f"{name}={value}")]
+    made = SAMPLES / "two-tracks.mov"
+    kept = ["-map", "0:v", "-map", "0:a", "-map_metadata", "-1", "-c", "copy"]
+    ffmpeg("-i", made, *kept, *tags, *flags, path)
+    return str(path)
+
+
+@pytest.mark.parametrize(
+    ("name", "flags"),
+    [
+        ("boxes.mov", ["-movflags", "faststart"]),
+        ("keys.mov", ["-movflags", "use_metadata_tags"]),
+        ("a.3gp", []),
+    ],
+)
+def test_a_tag_stored_the_quicktime_way_is_replaced_and_cleared(tmp_path, name, flags):
+    path = _quicktime(tmp_path / name, *flags)
+    before, sound = organize_tags.read_tags(path, full=True)["raw"], _payload_md5(path)
+    new = {"title": "New", "date": "2020", "raw:copyright": "Mine"}
+
+    writers.edit_with_mutagen(path, {**new, "comment": None, "artist": None})
+
+    after = organize_tags.read_tags(path, full=True)["raw"]
+    assert {k: after.get(k) for k in ("title", "date", "copyright")} == {
+        "title": "New",
+        "date": "2020",
+        "copyright": "Mine",
+    }
+    assert "comment" not in after and "artist" not in after
+    kept = ("album", "genre")
+    assert [after.get(k) for k in kept] == [before.get(k) for k in kept]
+    assert _payload_md5(path) == sound
+    data = (tmp_path / name).read_bytes()
+    assert b"Old album" in data
+
+    writers.edit_with_mutagen(path, {"title": None, "raw:copyright": None})
+
+    left = organize_tags.read_tags(path, full=True)["raw"]
+    assert "title" not in left and "copyright" not in left and left["date"] == "2020"
+
+
+def test_a_description_that_is_not_the_comment_survives_editing_the_comment(tmp_path):
+    path = _quicktime(tmp_path / "a.mov")
+    data = (tmp_path / "a.mov").read_bytes()
+    at = data.index(b"\xa9des") + 8
+    (tmp_path / "a.mov").write_bytes(data[:at] + b"My own note" + data[at + 11 :])
+
+    writers.edit_with_mutagen(path, {"comment": "New"})
+
+    assert b"\xa9desMy own note"[4:] in (tmp_path / "a.mov").read_bytes()
+    assert organize_tags.read_tags(path)["fields"]["comment"] == "New"
+
+
+def test_a_key_kept_where_an_iphone_keeps_it_is_replaced(tmp_path):
+    def box(kind, *parts):
+        body = b"".join(parts)
+        return (len(body) + 8).to_bytes(4, "big") + kind + body
+
+    key = b"com.apple.quicktime.title"
+    value = box(b"data", bytes([0, 0, 0, 1, 0, 0, 0, 0]), b"Old title")
+    meta = box(
+        b"meta",
+        box(b"hdlr", bytes(8), b"mdta", bytes(13)),
+        box(b"keys", bytes(4), bytes([0, 0, 0, 1]), box(b"mdta", key)),
+        box(b"ilst", box(bytes([0, 0, 0, 1]), value)),
+    )
+    path = tmp_path / "phone.mov"
+    ffmpeg("-i", SAMPLES / "two-tracks.mov", "-map", "0:v", "-c", "copy", path)
+    movie = path.read_bytes()
+    at = movie.rindex(b"moov") - 4
+    path.write_bytes(movie[:at] + box(b"moov", movie[at + 8 :], meta))
+    name = key.decode()
+    assert organize_tags.read_tags(str(path), full=True)["raw"][name] == "Old title"
+
+    writers.edit_with_mutagen(str(path), {f"raw:{name}": "New"})
+
+    assert organize_tags.read_tags(str(path), full=True)["raw"][name] == "New"

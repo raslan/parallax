@@ -159,6 +159,25 @@ MP4_EXTRA: dict[str, str] = {
     "encoder": "\xa9too",
 }
 MP4_FREEFORM_MEAN = "com.apple.iTunes"
+# The boxes QuickTime (`\xa9...`) and 3GPP files keep the same tags in. ffprobe reads them before
+# the atoms above, so an edit has to take them out.
+QUICKTIME_BOXES: dict[str, tuple[bytes, ...]] = {
+    "title": (b"\xa9nam", b"titl"),
+    "artist": (b"\xa9ART", b"\xa9aut", b"perf", b"auth"),
+    "album": (b"\xa9alb", b"albm"),
+    "album_artist": (b"aART",),
+    "genre": (b"\xa9gen", b"gnre"),
+    "date": (b"\xa9day", b"yrrc"),
+    "track": (b"\xa9trk",),
+    "comment": (b"\xa9cmt", b"\xa9inf"),
+    "description": (b"\xa9des", b"desc", b"dscp"),
+    "synopsis": (b"ldes",),
+    "composer": (b"\xa9wrt", b"\xa9com"),
+    "copyright": (b"\xa9cpy", b"cprt"),
+    "grouping": (b"\xa9grp",),
+    "lyrics": (b"\xa9lyr",),
+    "encoder": (b"\xa9too", b"\xa9swr", b"\xa9enc"),
+}
 
 CANONICAL_ALIASES: dict[str, str] = {
     **{

@@ -18,7 +18,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 
-from app.services import organize_tags
+from app.services import mp4_boxes, organize_tags
 from app.services.organize_tag_plan import (
     FFMPEG_FIELDS,
     FFMPEG_FORMATS,
@@ -28,6 +28,7 @@ from app.services.organize_tag_plan import (
     MP4_ATOMS,
     MP4_EXTRA,
     MP4_FREEFORM_MEAN,
+    QUICKTIME_BOXES,
     RAW_PREFIX,
     VORBIS_NAMES,
     aliases_of,
@@ -374,6 +375,10 @@ def _edit_mp4(path: str, changes: dict[str, str | None]) -> None:
         else:
             audio.tags[atom] = [value]
     audio.save()
+    names = {key.removeprefix(RAW_PREFIX).casefold() for key in changes}
+    boxes = {box for name in names for box in QUICKTIME_BOXES.get(name, ())}
+    aliases = {alias for name in names for alias in organize_tags._MEDIA_ALIASES.get(name, ())}
+    mp4_boxes.drop_quicktime_tags(path, boxes, names | aliases)
 
 
 _MUTAGEN_EDITORS = {"id3": _edit_id3, "vorbis": _edit_vorbis, "mp4": _edit_mp4}
