@@ -258,6 +258,34 @@ describe("pickImageKeep", () => {
   });
 });
 
+describe("an Observatory favorite", () => {
+  const star = { favorite: true };
+
+  it("is kept among identical copies, whatever their ids", () => {
+    expect(pickVideoKeep([video(1), video(2), video(3, star)])).toBe(3);
+    expect(pickAudioKeep([audio(1), audio(2, star)])).toBe(2);
+    expect(pickImageKeep([image(1), image(2, star)])).toBe(2);
+  });
+
+  it("wins over a few more bytes at the same quality", () => {
+    expect(pickVideoKeep([video(1, { size: 1010 }), video(2, star)])).toBe(2);
+    expect(pickAudioKeep([audio(1, { size: 1010 }), audio(2, star)])).toBe(2);
+    expect(pickImageKeep([image(1, { size: 1010 }), image(2, { size: 1000, ...star })])).toBe(2);
+  });
+
+  it("does not win over a better copy", () => {
+    expect(
+      pickVideoKeep([video(1), video(2, { file_width: 1280, file_height: 720, ...star })]),
+    ).toBe(1);
+    expect(pickAudioKeep([audio(1, { codec_name: "flac" }), audio(2, star)])).toBe(1);
+    expect(pickImageKeep([image(1), image(2, { width: 100, height: 100, ...star })])).toBe(1);
+  });
+
+  it("falls back to the usual order between two favorites", () => {
+    expect(pickVideoKeep([video(1, star), video(2, { size: 2000, ...star })])).toBe(2);
+  });
+});
+
 describe("keeperFirst", () => {
   it("moves the keeper to the front and leaves the others in their order", () => {
     const files = [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }];

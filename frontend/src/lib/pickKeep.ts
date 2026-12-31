@@ -58,6 +58,11 @@ function durationTier<T extends { duration: number | null }>(): Tier<T> {
   };
 }
 
+/** Between copies of the same quality, the one starred in Observatory. */
+function favoriteTier<T extends { favorite: boolean }>(): Tier<T> {
+  return (a, b) => sign(+a.favorite - +b.favorite);
+}
+
 /** Last resort before the id: the bigger file. */
 function sizeTier<T extends { size: number }>(): Tier<T> {
   return (a, b) => sign(a.size - b.size);
@@ -104,6 +109,7 @@ const videoTiers: Tier<VideoFile>[] = [
     return byDiff(ra * videoEfficiency(a.codec_name), rb * videoEfficiency(b.codec_name), 0.03);
   },
   (a, b) => byDiff(a.file_fps, b.file_fps, 0.02),
+  favoriteTier(),
   sizeTier(),
 ];
 
@@ -147,6 +153,7 @@ const audioTiers: Tier<AudioFile>[] = [
     ),
   (a, b) => byDiff(a.sample_rate, b.sample_rate, 0.02),
   (a, b) => (a.channels != null && b.channels != null ? sign(a.channels - b.channels) : 0),
+  favoriteTier(),
   sizeTier(),
 ];
 
@@ -188,6 +195,7 @@ const imageTiers: Tier<ImageFile>[] = [
       0.03,
     );
   },
+  favoriteTier(),
   sizeTier(),
 ];
 
