@@ -1,6 +1,6 @@
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Star, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Star, X } from "lucide-react";
 import { DragHandle } from "@/components/DragHandle";
 import { FavoriteMark } from "@/components/FavoriteMark";
 import type { VideoFile } from "@/types/file";
@@ -24,6 +24,8 @@ export function MergeOrderRow({
   onPickAudio,
   onRemove,
   onPickReference,
+  onUp,
+  onDown,
 }: {
   file: VideoFile;
   position: number;
@@ -34,6 +36,9 @@ export function MergeOrderRow({
   onPickAudio: (ordinal: number) => void;
   onRemove: () => void;
   onPickReference: () => void;
+  /** Left out at the end the file is already at. */
+  onUp?: () => void;
+  onDown?: () => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: file.id,
@@ -41,9 +46,10 @@ export function MergeOrderRow({
   return (
     <div
       ref={setNodeRef}
+      data-merge-row
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "flex items-center gap-2 border-b border-border bg-(--px-bg-base) px-2 py-2 last:border-0",
+        "flex items-center gap-2 max-md:flex-wrap border-b border-border bg-(--px-bg-base) px-2 py-2 last:border-0",
         isDragging && "relative z-10 shadow-lg",
       )}
     >
@@ -94,38 +100,60 @@ export function MergeOrderRow({
           ))}
         </div>
       </div>
-      {showReferencePick && (
-        <Tip label={isReference ? "Reference format" : "Use as reference format"}>
+      <div className="ml-auto flex shrink-0 items-center gap-2 max-md:w-full max-md:justify-end">
+        {(
+          [
+            { label: "Move up", icon: ChevronUp, move: onUp },
+            { label: "Move down", icon: ChevronDown, move: onDown },
+          ] as const
+        ).map(({ label, icon: Icon, move }) => (
+          <Tip key={label} label={label}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:size-11"
+              onClick={move}
+              disabled={!move}
+              aria-label={label}
+            >
+              <Icon className="h-3.5 w-3.5" />
+            </Button>
+          </Tip>
+        ))}
+        {showReferencePick && (
+          <Tip label={isReference ? "Reference format" : "Use as reference format"}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="touch-target h-7 w-7 shrink-0"
+              onClick={onPickReference}
+              aria-label={isReference ? "Reference format" : "Use as reference format"}
+            >
+              <Star
+                className={cn(
+                  "h-3.5 w-3.5",
+                  isReference ? "fill-primary text-primary" : "text-muted-foreground",
+                )}
+              />
+            </Button>
+          </Tip>
+        )}
+        <Tip label="Remove from merge">
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            className="touch-target h-7 w-7 shrink-0"
-            onClick={onPickReference}
-            aria-label={isReference ? "Reference format" : "Use as reference format"}
+            // Set apart on touch screens, so its 44px hit area doesn't cover the star's.
+            className="touch-target h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:ml-2"
+            onClick={onRemove}
+            aria-label="Remove from merge"
           >
-            <Star
-              className={cn(
-                "h-3.5 w-3.5",
-                isReference ? "fill-primary text-primary" : "text-muted-foreground",
-              )}
-            />
+            <X className="h-3.5 w-3.5" />
           </Button>
         </Tip>
-      )}
-      <Tip label="Remove from merge">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          // Set apart on touch screens, so its 44px hit area doesn't cover the star's.
-          className="touch-target h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:ml-2"
-          onClick={onRemove}
-          aria-label="Remove from merge"
-        >
-          <X className="h-3.5 w-3.5" />
-        </Button>
-      </Tip>
+      </div>
     </div>
   );
 }

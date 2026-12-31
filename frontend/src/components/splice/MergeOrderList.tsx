@@ -52,6 +52,8 @@ export function MergeOrderList({
               onPickAudio={(ordinal) => onPickAudio(f.id, ordinal)}
               onRemove={() => onRemove(f.id)}
               onPickReference={() => onPickReference(f.id)}
+              onUp={i > 0 ? () => onReorder(i, i - 1) : undefined}
+              onDown={i < files.length - 1 ? () => onReorder(i, i + 1) : undefined}
             />
           ))}
         </SortableContext>
