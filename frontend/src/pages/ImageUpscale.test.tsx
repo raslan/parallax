@@ -358,14 +358,19 @@ describe("ImageUpscale", () => {
       expect(screen.queryByText(/Live Photo/)).toBeNull();
     });
 
-    it("Replace does not ask for a shared clip or a lookup that is not ready", async () => {
+    it("Replace does not ask for a shared clip", async () => {
       withClips([1], true);
       await pick("Replace");
       await waitFor(() => expect(upscaleApi.start).toHaveBeenCalledTimes(1));
-      cleanup();
+    });
+
+    it("Replace asks when the lookup failed, as clips may go", async () => {
       withClips([1], false, false);
       await pick("Replace");
-      await waitFor(() => expect(upscaleApi.start).toHaveBeenCalledTimes(2));
+      expect(await screen.findByText(/Could not check for Live Photos/)).toBeDefined();
+      expect(upscaleApi.start).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: /^Replace$/ }));
+      await waitFor(() => expect(upscaleApi.start).toHaveBeenCalledTimes(1));
     });
 
     it("the Overwrite confirm also says the clips are deleted", async () => {

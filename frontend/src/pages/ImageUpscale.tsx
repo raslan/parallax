@@ -183,10 +183,12 @@ export function ImageUpscale() {
     if (
       replace &&
       keepOriginal &&
-      goingClips > 0 &&
+      (goingClips > 0 || !liveReady) &&
       !(await confirm({
         title: "Move clips to originals too?",
-        description: `${liveClipNote(goingClips)} They go to _originals/ with their photos and can be restored.`,
+        description: liveReady
+          ? `${liveClipNote(goingClips)} They go to _originals/ with their photos and can be restored.`
+          : "Could not check for Live Photos. The clips of any among these go to _originals/ with their photos and can be restored.",
         confirmText: "Replace",
         destructive: false,
       }))

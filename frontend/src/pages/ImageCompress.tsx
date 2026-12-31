@@ -318,10 +318,10 @@ export function ImageCompress() {
     livePref === "keep_clip" && !keepClipAllowed ? "skip" : livePref;
   // A stale choice never rides along when the lookup answered and no selected image is a Live Photo.
   // After a failed lookup nothing is known, so the choice goes as made and the server decides,
-  // except that deleting clips is never sent unconfirmed: it falls back to skipping them.
-  const unconfirmedDelete = !liveReady && liveChoice === "remove_motion" && !keepOriginal;
+  // except that taking clips away is never sent unasked: it falls back to skipping Live Photos.
+  const unaskedRemoval = !liveReady && liveChoice === "remove_motion";
   const sendChoice: ImageCompressLivePhotos =
-    liveReady && livePhotos.length === 0 ? "keep_clip" : unconfirmedDelete ? "skip" : liveChoice;
+    liveReady && livePhotos.length === 0 ? "keep_clip" : unaskedRemoval ? "skip" : liveChoice;
 
   const undo = useUndoJobFile("image");
   const start = async (liveChoice: ImageCompressLivePhotos) => {

@@ -769,15 +769,18 @@ describe("ImageCompress", () => {
       expect(heading()).toBeNull();
     });
 
-    it("never sends an unconfirmed motion delete after the lookup failed", async () => {
+    it.each([
+      ["keeping", true],
+      ["not keeping", false],
+    ])("never takes clips away unasked after the lookup failed, %s originals", async (_, keep) => {
       vi.mocked(imageCompressApi.start).mockRejectedValueOnce(new Error("no job"));
       const { qc } = renderPage();
       await tick("a.jpg");
-      await toggleKeepOriginals();
+      if (!keep) await toggleKeepOriginals();
       await clickCompress();
       const { dialog } = await liveDialog();
       fireEvent.click(within(dialog).getByRole("button", { name: /Remove the motion/ }));
-      fireEvent.click(within(dialog).getByRole("button", { name: /Delete and compress/ }));
+      fireEvent.click(within(dialog).getByRole("button", { name: /ompress$/ }));
       await waitFor(() => expect(imageCompressApi.start).toHaveBeenCalledTimes(1));
       vi.mocked(imageCompressApi.start).mockClear();
       vi.mocked(imageApi.liveClips).mockRejectedValue(new Error("boom"));
@@ -788,7 +791,7 @@ describe("ImageCompress", () => {
       await clickCompress();
       await waitFor(() =>
         expect(imageCompressApi.start).toHaveBeenCalledWith(
-          expect.objectContaining({ live_photos: "skip", keep_original: false }),
+          expect.objectContaining({ live_photos: "skip", keep_original: keep }),
         ),
       );
     });
