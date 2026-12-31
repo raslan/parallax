@@ -95,7 +95,7 @@ export function DrawerPage({
               <h2 className="flex-1 text-sm font-semibold">{title}</h2>
               {sizeButton}
               <IconButton
-                label="Close settings"
+                label="Close options"
                 onClick={() => setOpen(false)}
                 className={iconClass}
               >

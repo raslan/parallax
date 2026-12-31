@@ -189,8 +189,7 @@ export function Compress() {
           <PageJobNotes jobs={jobs} />
         </>
       }
-      settings={{
-        label: "Settings",
+      options={{
         value: compressSettingsLine(settings),
         onOpen: () => drawer.setOpen(true),
         hidden: drawer.docked && drawer.open,
@@ -233,7 +232,7 @@ export function Compress() {
       <TooltipProvider delayDuration={150}>
         <DrawerPage
           drawer={drawer}
-          title="Encoding settings"
+          title="Encoding options"
           description="Codec, speed, and quality — with a live size estimate for the files in view."
           settings={
             <CompressSettings

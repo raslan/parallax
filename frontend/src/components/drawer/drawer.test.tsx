@@ -18,7 +18,7 @@ function Page({ pageKey = "compress" }: { pageKey?: string }) {
   return (
     <DrawerPage
       drawer={drawer}
-      title="Encoding settings"
+      title="Encoding options"
       description="Codec and quality"
       settings={
         <>
@@ -47,8 +47,8 @@ afterEach(cleanup);
 describe("a page's settings drawer", () => {
   it("starts open beside the files, and remembers that it was closed", () => {
     const first = render(<Page />);
-    expect(screen.getByRole("complementary", { name: "Encoding settings" })).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Close settings" }));
+    expect(screen.getByRole("complementary", { name: "Encoding options" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Close options" }));
     expect(settings()).toBeNull();
     first.unmount();
 
@@ -79,7 +79,7 @@ describe("a page's settings drawer", () => {
     render(<Page />);
     fireEvent.click(screen.getByRole("button", { name: "Open settings" }));
     const swipe = (to: number) => {
-      const header = screen.getByText("Encoding settings").parentElement!;
+      const header = screen.getByText("Encoding options").parentElement!;
       fireEvent.touchStart(header, { touches: [{ clientY: 100 }] });
       fireEvent.touchMove(header, { changedTouches: [{ clientY: to }] });
       fireEvent.touchEnd(header, { changedTouches: [{ clientY: to }] });

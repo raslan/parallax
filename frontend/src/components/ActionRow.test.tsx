@@ -23,12 +23,12 @@ const FILES = [1, 2, 3].map((id) => ({
 function Page({
   list = false,
   onPlay = () => {},
-  hiddenSettings = false,
+  hiddenOptions = false,
   files = FILES,
 }: {
   list?: boolean;
   onPlay?: (id: number) => void;
-  hiddenSettings?: boolean;
+  hiddenOptions?: boolean;
   files?: typeof FILES;
 }) {
   const selection = useListSelection(files);
@@ -47,11 +47,10 @@ function Page({
         onAll={() => mode.pick(selection.orderedIds)}
         onInvert={() => mode.pick(selection.orderedIds.filter((id) => !selection.selected.has(id)))}
         allDisabled={selection.selected.size === files.length}
-        settings={{
-          label: "Settings",
+        options={{
           value: "HEVC",
           onOpen: () => {},
-          hidden: hiddenSettings,
+          hidden: hiddenOptions,
         }}
       >
         <button
@@ -204,20 +203,20 @@ describe("ActionRow", () => {
     menu.remove();
   });
 
-  it("hides the settings button while the drawer is open", () => {
+  it("hides the options button while the drawer is open", () => {
     const view = render(<Page />);
     fireEvent.click(button("Select f1.mp4"));
-    expect(button(/^Settings\s*HEVC$/)).toBeTruthy();
+    expect(button(/^Options\s*HEVC$/)).toBeTruthy();
     expect(screen.getByText("half the size")).toBeTruthy();
-    view.rerender(<Page hiddenSettings />);
-    gone(/^Settings\s*HEVC$/);
+    view.rerender(<Page hiddenOptions />);
+    gone(/^Options\s*HEVC$/);
   });
 
   it("on a phone starts with Select alone, and has every control once selecting", () => {
     media.desktop = false;
     render(<Page />);
     gone("All");
-    expect(button(/^Settings\s*HEVC$/)).toBeTruthy();
+    expect(button(/^Options\s*HEVC$/)).toBeTruthy();
     expect(button("Run")).toBeTruthy();
     fireEvent.click(button("Select"));
     for (const name of ["All", "Invert", "Cancel"]) expect(button(name)).toBeTruthy();

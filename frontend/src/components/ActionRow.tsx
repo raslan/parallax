@@ -1,5 +1,5 @@
 import { useEffect, type ReactNode, type Ref } from "react";
-import { CheckSquare, ListChecks, SlidersVertical, X } from "lucide-react";
+import { CheckSquare, ListChecks, Wrench, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useElementHeight } from "@/hooks/useElementHeight";
 import { useHoldFiles } from "@/hooks/useHoldFiles";
@@ -31,7 +31,8 @@ type Props = {
   hint?: ReactNode;
   /** What else to say, on lines of its own under the row. */
   notice?: ReactNode;
-  settings?: { label: string; value: string; onOpen: () => void; hidden: boolean };
+  /** The action's options, said in short; the button opens their drawer. */
+  options?: { value: string; onOpen: () => void; hidden: boolean };
   /** The page's action button or buttons. The label says how many files it acts on. */
   children?: ReactNode;
 };
@@ -79,7 +80,7 @@ function ModeButton({
   return (
     <Button
       type="button"
-      variant="outline"
+      variant="ghost"
       size="sm"
       onClick={selecting ? onStop : onStart}
       className={cn(TOUCH, "w-22 shrink-0")}
@@ -90,25 +91,27 @@ function ModeButton({
   );
 }
 
-function SettingsButton({ settings }: Pick<Props, "settings">) {
-  if (!settings || settings.hidden) return null;
+function OptionsButton({ options }: Pick<Props, "options">) {
+  if (!options || options.hidden) return null;
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
       aria-haspopup="dialog"
-      title={settings.value}
-      onClick={settings.onOpen}
-      aria-label={`${settings.label} ${settings.value}`}
+      title={options.value}
+      onClick={options.onOpen}
+      aria-label={`Options ${options.value}`}
       className={cn(
         TOUCH,
+        // Tinted like the action it belongs to; finding files is outlined.
+        "border-[var(--px-accent-border)] bg-primary/10 hover:bg-primary/20",
         "min-w-24 justify-start gap-1.5 max-md:flex-1 tight:min-w-9 tight:px-2.5 tight:[&>span]:hidden",
       )}
     >
-      <SlidersVertical className="h-3.5 w-3.5 shrink-0" />
-      <span className="shrink-0">{settings.label}</span>
-      <span className="min-w-0 truncate font-normal text-muted-foreground">{settings.value}</span>
+      <Wrench className="h-3.5 w-3.5 shrink-0 text-primary" />
+      <span className="shrink-0">Options</span>
+      <span className="min-w-0 truncate font-normal text-muted-foreground">{options.value}</span>
     </Button>
   );
 }
@@ -127,7 +130,7 @@ const picked = ({ count, bytes }: Pick<Props, "count" | "bytes">) =>
 
 /** Under the row while selecting: the ways of picking at the left, what is picked at the right. */
 function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement> }) {
-  const { count, summary, settings, hint } = props;
+  const { count, summary, options, hint } = props;
   return (
     <div
       ref={rowRef}
@@ -142,10 +145,8 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
       <div role="status" className="ml-auto flex min-h-8 items-center gap-2 tabular-nums">
         <span className="font-medium">{picked(props)}</span>
         {count > 0 && summary && (
-          // The open settings drawer says it too, so there it may give way.
-          <span className={cn(settings?.hidden && "hidden @min-[52rem]/row:inline")}>
-            {summary}
-          </span>
+          // The open options drawer says it too, so there it may give way.
+          <span className={cn(options?.hidden && "hidden @min-[52rem]/row:inline")}>{summary}</span>
         )}
       </div>
     </div>
@@ -153,7 +154,7 @@ function SelectionRow({ rowRef, ...props }: Props & { rowRef: Ref<HTMLDivElement
 }
 
 function DesktopRow(props: Props) {
-  const { selecting, settings, children } = props;
+  const { selecting, options, children } = props;
   const { rowRef, areaRef } = useHoldFiles(selecting);
   return (
     <>
@@ -166,7 +167,7 @@ function DesktopRow(props: Props) {
       >
         <ModeButton {...props} />
         <div className="ml-auto flex min-w-0 items-center gap-2">
-          <SettingsButton settings={settings} />
+          <OptionsButton options={options} />
           {children && <div className={cn("flex shrink-0 gap-2", ACTIONS)}>{children}</div>}
         </div>
       </div>
@@ -178,7 +179,7 @@ function DesktopRow(props: Props) {
 
 /** Publishes the strip's height as `--selection-bar-room`, so the last files scroll clear of it. */
 function PhoneRow(props: Props) {
-  const { count, summary, selecting, settings, hint, children } = props;
+  const { count, summary, selecting, options, hint, children } = props;
   const [stripHeight, stripRef] = useElementHeight();
   useEffect(() => {
     if (stripHeight === 0) return;
@@ -215,14 +216,14 @@ function PhoneRow(props: Props) {
         <p className="order-3 basis-full text-xs text-muted-foreground">{hint}</p>
       )}
       <Notice {...props} />
-      {((settings && !settings.hidden) || children) && (
+      {((options && !options.hidden) || children) && (
         <div
           ref={stripRef}
           role="group"
           aria-label="Actions"
           className="fixed inset-x-0 bottom-(--bottom-nav-h) z-30 flex animate-slide-up-fade items-center gap-2 border-t bg-[hsl(var(--sidebar))] px-safe-4 py-2"
         >
-          <SettingsButton settings={settings} />
+          <OptionsButton options={options} />
           {children && (
             <div className={cn("flex min-w-0 flex-1 gap-2 *:flex-1", ACTIONS)}>{children}</div>
           )}
@@ -234,7 +235,7 @@ function PhoneRow(props: Props) {
 
 /**
  * A page's selection and its action, on the filters' row (`LibraryBrowse`) and always in view. The
- * ways of picking files get a row of their own, only while selecting. On a phone the settings and
+ * ways of picking files get a row of their own, only while selecting. On a phone the options and
  * the action sit in a strip above the bottom bar instead.
  */
 export function ActionRow(props: Props) {
