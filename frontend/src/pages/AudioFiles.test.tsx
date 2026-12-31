@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
+import { followJobs } from "@/lib/jobFilesStore";
 import type { CatalogueRow } from "@/types/catalogue";
+import type { Job } from "@/types/job";
+import type { JobFiles } from "@/types/jobFile";
 
-const calls = vi.hoisted(() => ({ catalogue: vi.fn(), del: vi.fn() }));
+const calls = vi.hoisted(() => ({ catalogue: vi.fn(), del: vi.fn(), desktop: false }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api")>();
@@ -39,6 +42,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
     },
   };
 });
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useMediaQuery: (q: string) => calls.desktop && q.includes("min-width"),
+}));
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: () => {} }));
 vi.mock("@/components/VirtualizedGrid", () => ({
   VirtualizedGrid: <T,>({
@@ -91,8 +97,32 @@ function renderPage(url: string) {
   );
 }
 
+/** A waiting job takes the file, as the header's jobs feed reports it. */
+async function holdByJob(kind: JobFiles["kind"], id: number, path: string) {
+  const job = { id: 5, type: "compress", status: "pending", processed_files: 0 } as Job;
+  const file = {
+    id,
+    path,
+    state: "queued" as const,
+    size: 100,
+    codec: null,
+    result_path: null,
+    result_size: null,
+    error: null,
+  };
+  act(() =>
+    followJobs(
+      [job],
+      () => Promise.resolve({ kind, files: [file] }),
+      () => {},
+    ),
+  );
+  expect(await screen.findByText("Queued")).toBeTruthy();
+}
+
 beforeEach(() => {
   localStorage.clear();
+  calls.desktop = false;
   calls.catalogue.mockReset();
   calls.del.mockReset();
   calls.del.mockResolvedValue(undefined);
@@ -117,10 +147,51 @@ describe("Audio Files", () => {
 
   it("moves the picked files to originals in one call for their library", async () => {
     renderPage("/audio-files");
-    fireEvent.click(await screen.findByText("top.mp3"));
-    fireEvent.click(screen.getByRole("button", { name: /^Delete$/ }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select top.mp3" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete 1 file" }));
     const dialog = await screen.findByRole("alertdialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Move" }));
     await waitFor(() => expect(calls.del).toHaveBeenCalledWith(10, [1]));
+  });
+
+  it("opens a file on click, and selects it only while selecting", async () => {
+    renderPage("/audio-files");
+    fireEvent.click(await screen.findByText("top.mp3"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText(/selected/)).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByText("top.mp3"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("button", { name: "Delete 1 file" })).toBeTruthy();
+  });
+
+  it("deletes one file from its menu while another is picked", async () => {
+    localStorage.setItem("parallax-browse-scope:audio", "all");
+    renderPage("/audio-files");
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Select deep.mp3" }));
+    fireEvent.contextMenu(screen.getByText("top.mp3"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    await waitFor(() => expect(calls.del).toHaveBeenCalledWith(10, [1]));
+    expect(screen.getByText(/1 selected/)).toBeTruthy();
+  });
+
+  it("has a disabled Delete and no Options, on a phone only while selecting", async () => {
+    renderPage("/audio-files");
+    await screen.findByText("top.mp3");
+    expect(screen.queryByRole("group", { name: "Actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("button", { name: /Options/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Smart select" })).toBeTruthy();
+  });
+
+  it("cannot pick a file a job holds", async () => {
+    renderPage("/audio-files");
+    await screen.findByText("top.mp3");
+    await holdByJob("audio", 1, "/media/talks/top.mp3");
+    expect(screen.queryByRole("checkbox", { name: "Select top.mp3" })).toBeNull();
   });
 });

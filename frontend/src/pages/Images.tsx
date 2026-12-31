@@ -4,7 +4,7 @@ import { EmptyState } from "@/components/EmptyState";
 import { ImageViewerModal } from "@/components/ImageViewerModal";
 import { PageTitle } from "@/components/PageTitle";
 import { SectionHeader } from "@/components/SectionHeader";
-import { DeleteSelectionBar } from "@/components/files/DeleteSelectionBar";
+import { DeleteActionRow } from "@/components/files/DeleteActionRow";
 import { GridSkeleton } from "@/components/Skeletons";
 import { ScanMissingBar } from "@/components/browse/ScanMissingBar";
 import { ShellBody } from "@/components/browse/ShellBody";
@@ -15,11 +15,13 @@ import { useImageBrowse } from "@/hooks/useImageBrowse";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useDeleteImageFiles } from "@/hooks/useDeleteImageFiles";
 import { useScrollParent } from "@/hooks/useScrollParent";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useUndoJobFile } from "@/hooks/useUndoJobFile";
 import { useListSelection } from "@/hooks/useSelection";
+import { useSelectMode } from "@/hooks/useSelectMode";
 import { useShellSort } from "@/hooks/useSort";
 import { sortByValue } from "@/lib/fileRows";
 import { IMAGE_SORTS } from "@/lib/fileSort";
-import { sumSizeOf } from "@/lib/format";
 import { imageFields } from "@/lib/imageFields";
 import { imageSortValue } from "@/lib/imageRows";
 import type { ImageFile } from "@/types/image";
@@ -40,16 +42,25 @@ export function Images() {
     [matching, sortKey, sortDir],
   );
 
-  const {
-    selected: picked,
-    toggle,
-    selectAll,
-    selectNone,
-    orderedIds,
-    marqueeProps,
-  } = useListSelection(items);
+  const selection = useListSelection(items);
+  const busy = useBusyIds("image");
+  const mode = useSelectMode(selection, { busy });
+  const undo = useUndoJobFile("image");
 
   const { deleting, deleteFiles } = useDeleteImageFiles(items);
+
+  const actions = (
+    <DeleteActionRow
+      noun="image"
+      items={items}
+      busy={busy}
+      selection={selection}
+      mode={mode}
+      deleting={deleting}
+      onDelete={deleteFiles}
+      registry={imageFields}
+    />
+  );
 
   const body = (
     <ShellBody
@@ -64,6 +75,7 @@ export function Images() {
       builder={builder}
       error={error}
       folderActions={folderOps}
+      actions={actions}
     >
       {scanBar && <ScanMissingBar {...scanBar} />}
       {!view || !matching ? (
@@ -85,11 +97,13 @@ export function Images() {
               viewMode={viewMode}
               cardSize={gridSize}
               scrollElement={scroller}
-              selected={picked}
-              onToggle={toggle}
+              selected={selection.selected}
+              selecting={mode.selecting}
+              jobs={{ onUndo: undo }}
+              onToggle={mode.toggle}
               onOpen={setViewing}
               onDelete={(f) => void deleteFiles(new Set([f.id]))}
-              marquee={marqueeProps}
+              marquee={mode.marqueeProps}
             />
           </div>
         )
@@ -105,16 +119,6 @@ export function Images() {
       </div>
 
       {body}
-
-      <DeleteSelectionBar
-        count={picked.size}
-        total={items.length}
-        bytes={sumSizeOf(items, picked)}
-        deleting={deleting}
-        onSelectAll={() => selectAll(orderedIds)}
-        onDelete={() => void deleteFiles(picked)}
-        onClear={selectNone}
-      />
 
       {viewing && <ImageViewerModal img={viewing} onClose={() => setViewing(null)} />}
     </div>

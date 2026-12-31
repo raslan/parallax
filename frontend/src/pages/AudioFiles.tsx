@@ -3,7 +3,7 @@ import { AudioLines } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { SectionHeader } from "@/components/SectionHeader";
-import { DeleteSelectionBar } from "@/components/files/DeleteSelectionBar";
+import { DeleteActionRow } from "@/components/files/DeleteActionRow";
 import { ListSkeleton } from "@/components/Skeletons";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { AudioFileBrowser } from "@/components/files/AudioFileBrowser";
@@ -14,7 +14,10 @@ import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useUndoJobFile } from "@/hooks/useUndoJobFile";
 import { useListSelection } from "@/hooks/useSelection";
+import { useSelectMode } from "@/hooks/useSelectMode";
 import { useShellSort } from "@/hooks/useSort";
 import { useShellAudioFiles } from "@/hooks/useShellFiles";
 import { audioFilesApi } from "@/lib/api";
@@ -22,7 +25,6 @@ import { audioFields } from "@/lib/audioFields";
 import { audioSortValue } from "@/lib/audioRows";
 import { searchByName, sortByValue } from "@/lib/fileRows";
 import { AUDIO_SORTS } from "@/lib/fileSort";
-import { sumSizeOf } from "@/lib/format";
 import type { AudioFile } from "@/types/audio";
 
 export function AudioFiles() {
@@ -54,16 +56,25 @@ export function AudioFiles() {
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("audio", libraryId);
 
-  const {
-    selected: picked,
-    toggle,
-    selectAll,
-    selectNone,
-    orderedIds,
-    marqueeProps,
-  } = useListSelection(items);
+  const selection = useListSelection(items);
+  const busy = useBusyIds("audio");
+  const mode = useSelectMode(selection, { busy });
+  const undo = useUndoJobFile("audio");
 
   const { deleting, deleteFiles } = useDeleteAudioFiles(items);
+
+  const actions = (
+    <DeleteActionRow
+      noun="file"
+      items={items}
+      busy={busy}
+      selection={selection}
+      mode={mode}
+      deleting={deleting}
+      onDelete={deleteFiles}
+      registry={audioFields}
+    />
+  );
 
   return (
     <div ref={pageRef} className="p-4 md:p-8 space-y-6">
@@ -85,6 +96,7 @@ export function AudioFiles() {
         registry={audioFields}
         builder={builder}
         folderActions={folderOps}
+        actions={actions}
       >
         {!files ? (
           <ListSkeleton />
@@ -103,26 +115,18 @@ export function AudioFiles() {
                 items={items}
                 sort={sort}
                 scrollElement={scroller}
-                selected={picked}
-                onToggle={toggle}
+                selected={selection.selected}
+                selecting={mode.selecting}
+                jobs={{ onUndo: undo }}
+                onToggle={mode.toggle}
                 onPlay={setPlaying}
                 onDelete={(f) => void deleteFiles(new Set([f.id]))}
-                marquee={marqueeProps}
+                marquee={mode.marqueeProps}
               />
             </div>
           )
         )}
       </ShellBody>
-
-      <DeleteSelectionBar
-        count={picked.size}
-        total={items.length}
-        bytes={sumSizeOf(items, picked)}
-        deleting={deleting}
-        onSelectAll={() => selectAll(orderedIds)}
-        onDelete={() => void deleteFiles(picked)}
-        onClear={selectNone}
-      />
 
       {playing && (
         <VideoPlayerModal

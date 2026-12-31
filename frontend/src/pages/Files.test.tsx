@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { closeViewOptions, openViewOptions } from "@/test/viewOptions";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
+import { followJobs } from "@/lib/jobFilesStore";
 import type { CatalogueRow } from "@/types/catalogue";
+import type { Job } from "@/types/job";
+import type { JobFiles } from "@/types/jobFile";
 
 const calls = vi.hoisted(() => ({
   catalogue: vi.fn(),
@@ -16,6 +19,7 @@ const calls = vi.hoisted(() => ({
   toast: vi.fn(),
   libraries: vi.fn(),
   stars: vi.fn(),
+  desktop: false,
 }));
 
 vi.mock("sonner", () => ({
@@ -50,6 +54,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
     },
   };
 });
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useMediaQuery: (q: string) => calls.desktop && q.includes("min-width"),
+}));
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: () => {} }));
 vi.mock("@/components/VirtualizedGrid", () => ({
   VirtualizedGrid: <T,>({
@@ -103,8 +110,32 @@ function renderPage(url: string) {
   );
 }
 
+/** A waiting job takes the file, as the header's jobs feed reports it. */
+async function holdByJob(kind: JobFiles["kind"], id: number, path: string) {
+  const job = { id: 5, type: "compress", status: "pending", processed_files: 0 } as Job;
+  const file = {
+    id,
+    path,
+    state: "queued" as const,
+    size: 100,
+    codec: null,
+    result_path: null,
+    result_size: null,
+    error: null,
+  };
+  act(() =>
+    followJobs(
+      [job],
+      () => Promise.resolve({ kind, files: [file] }),
+      () => {},
+    ),
+  );
+  expect(await screen.findByText("Queued")).toBeTruthy();
+}
+
 beforeEach(() => {
   localStorage.clear();
+  calls.desktop = false;
   calls.catalogue.mockReset();
   calls.del.mockReset();
   calls.del.mockResolvedValue(undefined);
@@ -166,7 +197,7 @@ describe("Files", () => {
   it("moves the picked files to originals after a confirmation, per library", async () => {
     renderPage("/files?lib=1");
     fireEvent.click(await screen.findByRole("button", { name: "Select top.mp4" }));
-    fireEvent.click(await screen.findByRole("button", { name: /Delete/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete 1 file" }));
     fireEvent.click(await screen.findByRole("button", { name: "Move" }));
     await waitFor(() => expect(calls.del).toHaveBeenCalledWith(10, [1]));
   });
@@ -213,7 +244,7 @@ describe("Files", () => {
       target: { value: "zzz" },
     });
     closeViewOptions();
-    await waitFor(() => expect(screen.queryByText(/selected/)).toBeNull());
+    await waitFor(() => expect(screen.getByText("0 selected")).toBeTruthy());
   });
 
   it("finds a folder by name, and starts with an empty box inside it", async () => {
@@ -249,6 +280,84 @@ describe("Files", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sort by Size" }));
     expect(names()).toEqual(["b.mp4", "a.mp4"]);
     expect(screen.getByRole("button", { name: "Sort by Size, descending" })).toBeTruthy();
+  });
+});
+
+describe("Files select mode", () => {
+  const select = () => fireEvent.click(screen.getByRole("button", { name: "Select" }));
+
+  beforeEach(() => {
+    localStorage.setItem("parallax-browse-scope:video", "all");
+  });
+
+  it("opens a file on click, and selects it only while selecting", async () => {
+    renderPage("/files?lib=1");
+    fireEvent.click(await screen.findByText("top.mp4"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText(/selected/)).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    select();
+    fireEvent.click(screen.getByText("top.mp4"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByText("1 selected · 100.0 B")).toBeTruthy();
+  });
+
+  it("asks before moving, and leaves the mode once the files are gone", async () => {
+    calls.desktop = true;
+    renderPage("/files?lib=1");
+    await screen.findByText("top.mp4");
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+    select();
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete 2 files" }));
+    expect(await screen.findByText("Move to originals?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Move" }));
+    await waitFor(() => expect(calls.del).toHaveBeenCalledWith(10, [2, 1]));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Select" })).toBeTruthy());
+  });
+
+  it("says it is deleting, and keeps All off meanwhile", async () => {
+    calls.del.mockReturnValue(new Promise(() => {}));
+    calls.catalogue.mockResolvedValue([row(1, "a.mp4"), row(2, "b.mp4")]);
+    renderPage("/files?lib=1");
+    fireEvent.click(await screen.findByRole("button", { name: "Select a.mp4" }));
+    fireEvent.click(screen.getByRole("button", { name: "Delete 1 file" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    const busy = await screen.findByRole("button", { name: "Deleting…" });
+    expect(busy).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "All" })).toHaveProperty("disabled", true);
+  });
+
+  it("has no Options button, and on a phone no strip until selecting", async () => {
+    renderPage("/files?lib=1");
+    await screen.findByText("top.mp4");
+    expect(screen.queryByRole("group", { name: "Actions" })).toBeNull();
+    select();
+    expect(screen.getByRole("group", { name: "Actions" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Options/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("group", { name: "Actions" })).toBeNull();
+  });
+
+  it("cannot pick a file a job holds", async () => {
+    renderPage("/files?lib=1");
+    await screen.findByText("top.mp4");
+    await holdByJob("video", 1, "/media/movies/top.mp4");
+    expect(screen.queryByRole("button", { name: "Select top.mp4" })).toBeNull();
+    select();
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+    expect(screen.getByRole("button", { name: "Delete 1 file" })).toBeTruthy();
+  });
+
+  it("selects by conditions", async () => {
+    renderPage("/files?lib=1");
+    await screen.findByText("top.mp4");
+    select();
+    fireEvent.click(screen.getByRole("button", { name: "Smart select" }));
+    expect(screen.getByText("Or select the files that match")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Quick selections" })).toBeNull();
   });
 });
 

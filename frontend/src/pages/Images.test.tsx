@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
+import { followJobs } from "@/lib/jobFilesStore";
 import type { CatalogueRow } from "@/types/catalogue";
+import type { Job } from "@/types/job";
+import type { JobFiles } from "@/types/jobFile";
 
 const calls = vi.hoisted(() => ({
   catalogue: vi.fn(),
   remove: vi.fn(),
+  desktop: false,
 }));
 
 vi.mock("@/lib/api", async (importOriginal) => {
@@ -41,6 +45,9 @@ vi.mock("@/lib/api", async (importOriginal) => {
 });
 vi.mock("@/hooks/useLiveClips", () => ({
   useLiveClips: vi.fn(() => ({ clips: {}, ready: true, settled: true })),
+}));
+vi.mock("@/hooks/useMediaQuery", () => ({
+  useMediaQuery: (q: string) => calls.desktop && q.includes("min-width"),
 }));
 vi.mock("@/hooks/useLiveFiles", () => ({ useLiveFiles: () => {} }));
 vi.mock("@/components/VirtualizedGrid", () => ({
@@ -113,8 +120,32 @@ const lookup = (clips: Record<number, { shared: boolean }>, ready = true) =>
     settled: true,
   });
 
+/** A waiting job takes the file, as the header's jobs feed reports it. */
+async function holdByJob(kind: JobFiles["kind"], id: number, path: string) {
+  const job = { id: 5, type: "compress", status: "pending", processed_files: 0 } as Job;
+  const file = {
+    id,
+    path,
+    state: "queued" as const,
+    size: 100,
+    codec: null,
+    result_path: null,
+    result_size: null,
+    error: null,
+  };
+  act(() =>
+    followJobs(
+      [job],
+      () => Promise.resolve({ kind, files: [file] }),
+      () => {},
+    ),
+  );
+  expect(await screen.findByText("Queued")).toBeTruthy();
+}
+
 beforeEach(() => {
   localStorage.clear();
+  calls.desktop = false;
   lookup({});
   calls.catalogue.mockReset();
   calls.remove.mockReset();
@@ -132,7 +163,7 @@ afterEach(() => {
 async function deleteCat() {
   renderPage();
   fireEvent.click(await screen.findByRole("button", { name: "Select cat.jpg" }));
-  fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+  fireEvent.click(screen.getByRole("button", { name: "Delete 1 image" }));
 }
 
 const confirmMove = () =>
@@ -180,7 +211,8 @@ describe("Images page", () => {
 
   it("cancelling the ask deletes nothing and keeps the selection", async () => {
     await deleteCat();
-    fireEvent.click(await screen.findByRole("button", { name: /Cancel/ }));
+    const ask = await screen.findByRole("alertdialog");
+    fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByText(/Move 1 image/)).toBeNull());
     expect(calls.remove).not.toHaveBeenCalled();
     expect(screen.getByText(/1 selected/i)).toBeDefined();
@@ -195,5 +227,54 @@ describe("Images page", () => {
     expect(
       await screen.findByText("Move 1 image (10.0 B) to _originals/ and remove from library?"),
     ).toBeDefined();
+  });
+
+  it("opens a picture on click, and selects it only while selecting", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByText("dog.jpg"));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.queryByText(/selected/)).toBeNull();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByText("dog.jpg"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.click(screen.getByText("cat.jpg"));
+    expect(screen.getByRole("button", { name: "Delete 2 images" })).toBeTruthy();
+  });
+
+  it("deletes one picture from its menu while another is picked", async () => {
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Select cat.jpg" }));
+    fireEvent.contextMenu(screen.getByText("dog.jpg"));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Delete" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+    await waitFor(() => expect(calls.remove).toHaveBeenCalledWith([2]));
+    expect(screen.getByText(/1 selected/)).toBeTruthy();
+  });
+
+  it("has a disabled Delete and no Options, on a phone only while selecting", async () => {
+    renderPage();
+    await screen.findByText("dog.jpg");
+    expect(screen.queryByRole("group", { name: "Actions" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    expect(screen.getByRole("button", { name: "Delete" })).toHaveProperty("disabled", true);
+    expect(screen.queryByRole("button", { name: /Options/ })).toBeNull();
+  });
+
+  it("selects by conditions", async () => {
+    renderPage();
+    await screen.findByText("dog.jpg");
+    fireEvent.click(screen.getByRole("button", { name: "Select" }));
+    fireEvent.click(screen.getByRole("button", { name: "Smart select" }));
+    expect(screen.getByText("Or select the files that match")).toBeTruthy();
+    expect(screen.queryByRole("group", { name: "Quick selections" })).toBeNull();
+  });
+
+  it("cannot pick a picture a job holds", async () => {
+    renderPage();
+    await screen.findByText("dog.jpg");
+    await holdByJob("image", 2, "/media/photos/dog.jpg");
+    expect(screen.queryByRole("button", { name: "Select dog.jpg" })).toBeNull();
   });
 });

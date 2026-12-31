@@ -3,7 +3,7 @@ import { Film } from "lucide-react";
 import { EmptyState } from "@/components/EmptyState";
 import { PageTitle } from "@/components/PageTitle";
 import { SectionHeader } from "@/components/SectionHeader";
-import { DeleteSelectionBar } from "@/components/files/DeleteSelectionBar";
+import { DeleteActionRow } from "@/components/files/DeleteActionRow";
 import { GridSkeleton } from "@/components/Skeletons";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { VideoFileBrowser } from "@/components/files/VideoFileBrowser";
@@ -14,11 +14,13 @@ import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useShellPlace } from "@/hooks/useShellPlace";
 import { useScrollParent } from "@/hooks/useScrollParent";
+import { useBusyIds } from "@/hooks/useBusyIds";
+import { useUndoJobFile } from "@/hooks/useUndoJobFile";
 import { useListSelection } from "@/hooks/useSelection";
+import { useSelectMode } from "@/hooks/useSelectMode";
 import { useShellSort } from "@/hooks/useSort";
 import { useVideoFiles } from "@/hooks/useVideoFiles";
 import { api } from "@/lib/api";
-import { sumSizeOf } from "@/lib/format";
 import { VIDEO_SORTS } from "@/lib/fileSort";
 import { videoFields } from "@/lib/videoFields";
 import type { VideoFile } from "@/types/file";
@@ -42,16 +44,25 @@ export function Files() {
   // A file added, removed or changed in the open library: read its rows again.
   useLiveCatalogue("video", videoLibraryId);
 
-  const {
-    selected: picked,
-    toggle,
-    selectAll,
-    selectNone,
-    orderedIds,
-    marqueeProps,
-  } = useListSelection(items);
+  const selection = useListSelection(items);
+  const busy = useBusyIds("video");
+  const mode = useSelectMode(selection, { busy });
+  const undo = useUndoJobFile("video");
 
   const { deleting, deleteFiles } = useDeleteVideoFiles(items);
+  const actions = (
+    <DeleteActionRow
+      noun="file"
+      items={items}
+      busy={busy}
+      selection={selection}
+      mode={mode}
+      deleting={deleting}
+      onDelete={deleteFiles}
+      registry={videoFields}
+    />
+  );
+
   const body = (
     <ShellBody
       shell={shell}
@@ -64,6 +75,7 @@ export function Files() {
       registry={videoFields}
       builder={builder}
       folderActions={folderOps}
+      actions={actions}
     >
       {!view || loading ? (
         <GridSkeleton />
@@ -84,11 +96,13 @@ export function Files() {
               viewMode={viewMode}
               cardSize={gridSize}
               scrollElement={scroller}
-              selected={picked}
-              onToggle={toggle}
+              selected={selection.selected}
+              selecting={mode.selecting}
+              jobs={{ onUndo: undo }}
+              onToggle={mode.toggle}
               onPlay={setPlaying}
               onDelete={(f) => void deleteFiles(new Set([f.id]))}
-              marquee={marqueeProps}
+              marquee={mode.marqueeProps}
             />
           </div>
         )
@@ -104,16 +118,6 @@ export function Files() {
       </div>
 
       {body}
-
-      <DeleteSelectionBar
-        count={picked.size}
-        total={items.length}
-        bytes={sumSizeOf(items, picked)}
-        deleting={deleting}
-        onSelectAll={() => selectAll(orderedIds)}
-        onDelete={() => void deleteFiles(picked)}
-        onClear={selectNone}
-      />
 
       {playing && (
         <VideoPlayerModal
