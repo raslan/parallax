@@ -8,7 +8,10 @@ from app import config
 from app.models.audio_library import AudioLibrary
 from app.models.image_library import ImageLibrary
 from app.models.library import Library
+from app.models.library_folder import LibraryFolder
+from app.models.original import Backup
 from app.services import common, protected_folders
+from app.services.common import now
 
 ADVICE = "so choose the show's or movie's own folder instead."
 
@@ -119,8 +122,10 @@ def test_a_folder_that_contains_a_library_is_refused(env, model):
     _assert_refused(env, env.media / "shows", "contains the library “Shelf”")
 
 
-@pytest.mark.parametrize(("model", "kind"), [(ImageLibrary, "image"), (AudioLibrary, "audio")])
-def test_an_image_or_audio_library_is_refused(env, model, kind):
+@pytest.mark.parametrize(
+    ("model", "kind"), [(Library, "video"), (ImageLibrary, "image"), (AudioLibrary, "audio")]
+)
+def test_a_librarys_own_folder_is_refused(env, model, kind):
     _add_library(env, model, env.show)
     _assert_refused(env, env.show, f"is the {kind} library “Shelf”")
 
@@ -133,13 +138,17 @@ def test_a_folder_smuggled_in_as_a_file_is_refused(env):
     assert _tree(env.root) == before
 
 
-def _rename(env, folder, **extra):
+def _renamed(env, folder, **extra):
     plan = _preview(env, folder, **extra)
     assert plan.status_code == 200
     ops = {key: plan.json()[key] for key in ("file_ops", "folder_ops")}
     reply = env.client.post("/api/identify/apply", json=ops)
     assert reply.status_code == 200
-    assert reply.json()["failures"] == []
+    return reply.json()
+
+
+def _rename(env, folder, **extra):
+    assert _renamed(env, folder, **extra)["failures"] == []
 
 
 def test_an_ordinary_show_folder_is_renamed(env):
@@ -157,13 +166,6 @@ def test_a_folder_named_like_the_start_of_a_mount_or_library_is_renamed(env, mon
     _rename(env, env.show)
 
 
-def test_a_video_library_is_renamed_and_keeps_its_folder(env):
-    _add_library(env, Library, env.show)
-    _rename(env, env.show)
-    with env.Session() as db:
-        assert db.query(Library).one().path == str(env.media / "shows" / "Show (2020)")
-
-
 def test_a_mount_point_is_allowed_as_the_move_to_folder(env):
     _rename(env, env.show, target_dir=str(env.media))
     assert (env.media / "Show (2020)" / "Season 01").is_dir()
@@ -178,3 +180,32 @@ def test_mount_points_are_read_and_decoded(tmp_path):
     )
     assert common.mount_points(str(table)) == ["/", "/media/my disk\\x"]
     assert "/" in common.mount_points()
+
+
+def test_backups_follow_a_renamed_show_folder(env):
+    _add_library(env, Library, env.media / "shows")
+    kept = env.media / "shows" / "_originals" / "video" / "ep1.mkv"
+    with env.Session() as db:
+        original = str(env.show / "ep9.mkv")
+        db.add(Backup(kind="video", original_path=original, backup_path=str(kept), backup_size=1))
+        db.commit()
+
+    _rename(env, env.show)
+
+    with env.Session() as db:
+        backup = db.query(Backup).one()
+        assert backup.original_path == str(env.show.parent / "Show (2020)" / "ep9.mkv")
+        assert backup.backup_path == str(kept)
+
+
+def test_a_name_a_removed_library_still_holds_is_refused_and_nothing_moves(env):
+    _add_library(env, Library, env.media / "shows")
+    taken = env.show.parent / "Show (2020)"
+    with env.Session() as db:
+        db.add(LibraryFolder(name="Old", path=str(taken), removed_at=now()))
+        db.commit()
+
+    reply = _renamed(env, env.show)
+
+    assert "a library you removed" in reply["failures"][0]["error"]
+    assert env.show.is_dir() and not taken.exists()

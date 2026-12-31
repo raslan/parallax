@@ -29,11 +29,10 @@ def _library_reason(db: Session, folder: set[str]) -> str | None:
     for kind, model in (("video", Library), ("image", ImageLibrary), ("audio", AudioLibrary)):
         for name, path in db.query(model.name, model.path):
             library = _spellings(path)
-            if not library & folder:
-                if _holds(folder, library):
-                    return f"contains the library “{name}”"
-            elif model is not Library:  # a rename carries only a video library's path along
+            if library & folder:
                 return f"is the {kind} library “{name}”"
+            if _holds(folder, library):
+                return f"contains the library “{name}”"
     return None
 
 
