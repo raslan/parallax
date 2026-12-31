@@ -21,6 +21,7 @@ from app.api.catalogue import router as catalogue_router
 from app.api.compress import router as compress_router
 from app.api.credits import router as credits_router
 from app.api.downloads import router as downloads_router
+from app.api.errors import overflow_error_handler
 from app.api.file_details import router as file_details_router
 from app.api.files import router as files_router
 from app.api.folder_ops import folder_op_error_handler
@@ -521,6 +522,7 @@ app.add_exception_handler(AuthError, auth_error_handler)
 app.add_exception_handler(SubtitleFileError, subtitle_file_error_handler)
 app.exception_handler(FolderOpError)(folder_op_error_handler)
 app.exception_handler(ProtectedFolder)(protected_folder_error_handler)
+app.add_exception_handler(OverflowError, overflow_error_handler)
 
 app.include_router(health_router, prefix="/api")
 app.include_router(auth_router, prefix="/api")
