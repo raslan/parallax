@@ -1014,6 +1014,7 @@ def test_build_cmd_vaapi_reencode_sets_a_constant_quality(monkeypatch):
     assert cmd[cmd.index("-qp") + 1] == "12"
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("rotate_deg", [90, 180])
 def test_rotating_an_odd_sized_video_crops_it_to_even(tmp_path, rotate_deg):
     src = str(tmp_path / "in.mp4")
@@ -1112,6 +1113,7 @@ def test_vaapi_upload_keeps_the_depth_of_a_ten_bit_source(encoder, rotate_deg, o
     assert cmd[cmd.index("-vf") + 1] == vf
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("pix_fmt, upload", [("yuv420p10le", "p010"), ("yuv420p", "nv12")])
 def test_toolbox_reads_the_depth_from_the_source(monkeypatch, tmp_path, pix_fmt, upload):
     src = str(tmp_path / "in.mkv")
@@ -1149,6 +1151,7 @@ def test_toolbox_reads_the_depth_from_the_source(monkeypatch, tmp_path, pix_fmt,
     )
 
 
+@pytest.mark.media
 def test_a_ten_bit_h264_video_is_re_encoded_as_hevc(tmp_path):
     src = str(tmp_path / "deep.mkv")
     subprocess.run(

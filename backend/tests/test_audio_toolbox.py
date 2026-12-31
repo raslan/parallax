@@ -3,6 +3,7 @@ import pytest
 from app.services import audio_toolbox as tb
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     "codec, expect_encoder_options, expect_bitrate",
     [
@@ -24,6 +25,7 @@ def test_encoder_for_source(codec, expect_encoder_options, expect_bitrate):
     assert bitrate == expect_bitrate
 
 
+@pytest.mark.media
 def test_encoder_for_source_bitrate_fallbacks_when_unknown():
     assert tb._encoder_for_source("aac", None)[1] == "192k"
     assert tb._encoder_for_source("opus", None)[1] == "128k"
@@ -31,11 +33,13 @@ def test_encoder_for_source_bitrate_fallbacks_when_unknown():
     assert tb._encoder_for_source("wmav2", None)[1] == "192k"
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("codec", [None, "wmapro", "wmalossless", "wmavoice"])
 def test_encoder_for_source_never_substitutes_another_codec(codec):
     assert tb._encoder_for_source(codec, 128_000) is None
 
 
+@pytest.mark.media
 def test_encoder_for_source_lossless_never_has_bitrate():
     assert tb._encoder_for_source("flac", 900_000)[1] is None
 

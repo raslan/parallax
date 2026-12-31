@@ -219,6 +219,7 @@ def test_files_run_side_by_side_up_to_the_audio_setting(db_factory, tmp_path, mo
     assert job.status == JobStatus.COMPLETED and job.error is None
 
 
+@pytest.mark.media
 def test_a_library_file_at_a_changed_path_is_rescanned(db_factory, tmp_path, monkeypatch):
     a, b = _files(tmp_path, "a.mkv", "b.mkv")
     with db_factory() as db:
@@ -284,6 +285,7 @@ def test_a_queued_job_makes_its_folder_busy(db_factory, tmp_path):
         assert folder_busy.is_busy(db, [str(tmp_path)], active)
 
 
+@pytest.mark.media
 def test_the_job_changes_real_files(db_factory, tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "apply_change", apply_change)
     a = tmp_path / "a.mkv"
@@ -303,6 +305,7 @@ def test_the_job_changes_real_files(db_factory, tmp_path, monkeypatch):
     assert _languages(a) == ["eng", "jpn"] and _defaults(a) == [1, 0]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mkv", "mp4", "mov"])
 def test_same_language_tracks_that_swapped_places_are_not_touched(db_factory, tmp_path, ext):
     path = tmp_path / f"a.{ext}"
@@ -331,6 +334,7 @@ def test_same_language_tracks_that_swapped_places_are_not_touched(db_factory, tm
     assert path.read_bytes() == swapped
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mkv", "mp4"])
 def test_untitled_tracks_that_swapped_places_are_not_touched(db_factory, tmp_path, ext):
     path = tmp_path / f"a.{ext}"

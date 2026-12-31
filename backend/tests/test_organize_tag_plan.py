@@ -45,6 +45,7 @@ def _image(path):
     return path
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @needs_mkvtoolnix
 def test_plan_mkv_is_in_place(tmp_path):
@@ -55,6 +56,7 @@ def test_plan_mkv_is_in_place(tmp_path):
     assert out.fields[: len(MEDIA_FIELDS)] == MEDIA_FIELDS
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @pytest.mark.parametrize("name", ["a.mp4", "a.m4a", "a.mp3", "a.flac", "a.ogg", "a.opus"])
 def test_plan_mp4_m4a_mp3_flac_opus_are_rewrite(tmp_path, name):
@@ -70,6 +72,7 @@ def test_plan_mp4_m4a_mp3_flac_opus_are_rewrite(tmp_path, name):
     assert ("description" in out.fields) == (expected is MEDIA_FIELDS)
 
 
+@pytest.mark.media
 @needs_exiftool
 @pytest.mark.parametrize("name", ["a.jpg", "a.png", "a.webp", "a.gif"])
 def test_plan_images_are_rewrite_with_image_fields(tmp_path, name):
@@ -100,6 +103,7 @@ def test_plan_heic_heif_avif_are_read_only(tmp_path, monkeypatch, name):
     assert out.reason == f"Parallax can't write tags into {ext} files."
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("name", "fields", "raw_ok"),
     [
@@ -144,6 +148,7 @@ def test_plan_unknown_video_container_is_read_only(tmp_path):
     assert out.fields == []
 
 
+@pytest.mark.media
 def test_plan_can_add_raw_follows_what_the_format_can_hold(tmp_path):
     flv = tmp_path / "a.flv"
     flv.write_bytes(b"\0")
@@ -169,6 +174,7 @@ def test_plan_other_kind_not_writable(tmp_path):
     assert not out.writable and out.reason
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @needs_mkvtoolnix
 def test_plan_hard_linked_file_refuses_rewrite_but_not_in_place(tmp_path):
@@ -181,6 +187,7 @@ def test_plan_hard_linked_file_refuses_rewrite_but_not_in_place(tmp_path):
     assert plan.plan_one(str(mkv)).writable
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_plan_includes_existing_raw_tags_as_fields(tmp_path):
     from mutagen.id3 import ID3, TXXX
@@ -194,6 +201,7 @@ def test_plan_includes_existing_raw_tags_as_fields(tmp_path):
     assert "raw:title" not in out.fields
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @needs_mkvtoolnix
 def test_plan_mkv_lists_global_raw_tags_but_not_per_track_ones(tmp_path):
@@ -212,6 +220,7 @@ def test_plan_mkv_lists_global_raw_tags_but_not_per_track_ones(tmp_path):
     assert "raw:title" not in out.fields
 
 
+@pytest.mark.media
 @needs_exiftool
 def test_plan_image_raw_fields_leave_out_location_and_canonical_sources(tmp_path):
     p = _image(tmp_path / "a.jpg")
@@ -240,6 +249,7 @@ def test_plan_hidden_symlink_missing_are_not_writable(tmp_path):
         assert not out.writable and out.reason
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("name", "bad"),
     [
@@ -277,6 +287,7 @@ def test_validate_raw_name_refuses(name, bad):
     assert plan.validate_raw_name(name, bad)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("name", "good"),
     [

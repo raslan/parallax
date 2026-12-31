@@ -22,6 +22,7 @@ def _media(path, *meta, video=False):
     return path
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_mp3_fields_raw_and_streams(tmp_path):
     p = _media(tmp_path / "a.mp3", "title=T", "artist=A")
@@ -32,6 +33,7 @@ def test_mp3_fields_raw_and_streams(tmp_path):
     assert out["truncated"] is False
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_batch_reads_carry_only_the_fields_the_list_uses(tmp_path):
     p = _media(tmp_path / "a.mp3", "title=T")
@@ -40,6 +42,7 @@ def test_batch_reads_carry_only_the_fields_the_list_uses(tmp_path):
     assert out["raw"] == {} and out["streams"] == []
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_long_description_is_capped_unless_full(tmp_path):
     text = "#tag " * 240
@@ -90,6 +93,7 @@ def test_symlink_is_none(tmp_path):
     assert organize_tags.read_tags(str(link)) is None
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_get_tags_maps_every_path_including_failures(tmp_path):
     ok = _media(tmp_path / "a.mp3", "title=T")
@@ -98,6 +102,7 @@ def test_get_tags_maps_every_path_including_failures(tmp_path):
     assert out[str(tmp_path / "gone.mp3")] is None
 
 
+@pytest.mark.media
 @needs_exiftool
 def test_jpeg_canonical_fields_prefer_xmp_then_exif_then_iptc(tmp_path):
     p = tmp_path / "p.jpg"
@@ -143,6 +148,7 @@ def test_container_tags_win_and_stream_noise_stays_out():
     assert organize_tags.tags_of(probe) == {"title": "Container"}
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_opus_file_tags_are_read(tmp_path):
     p = tmp_path / "a.opus"
@@ -158,6 +164,7 @@ def test_opus_file_tags_are_read(tmp_path):
     assert out["fields"] == {"title": "Opus T", "artist": "OA"}
 
 
+@pytest.mark.media
 @needs_exiftool
 def test_images_are_read_in_one_exiftool_call(tmp_path, monkeypatch):
     paths = []
@@ -180,6 +187,7 @@ def test_images_are_read_in_one_exiftool_call(tmp_path, monkeypatch):
     assert out[gone] is None
 
 
+@pytest.mark.media
 @needs_exiftool
 def test_a_batch_of_images_and_audio_reads_each_kind(tmp_path):
     img = tmp_path / "p.jpg"

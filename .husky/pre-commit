@@ -15,16 +15,28 @@ fi
 
 npx lint-staged
 
-# Frontend gates when frontend TS/TSX is staged: knip over the whole project, and the tests that
-# import a changed file (found from the import graph, so a dynamic import() is missed). The full
-# suite runs in CI (.github/workflows/frontend-checks.yml).
-if git diff --cached --name-only | grep -q '^frontend/src/.*\.tsx\?$'; then
+staged=$(git diff --cached --name-only)
+
+# Each side runs its fast suite when it changed: every test that needs no fake browser, other
+# program or running app. Everything runs in CI on push (.github/workflows/checks.yml).
+if printf '%s\n' "$staged" | grep -q '^frontend/src/.*\.tsx\?$'; then
   (cd frontend && npx knip) || {
     echo "error: knip found unused files/exports/deps — fix or adjust frontend/knip.json"
     exit 1
   }
-  (cd frontend && npm test --silent -- --changed) || {
-    echo "error: frontend unit tests failed (npm test -- --changed in frontend/)"
+  (cd frontend && npm run --silent test:fast) || {
+    echo "error: frontend tests failed (npm run test:fast in frontend/)"
     exit 1
   }
+fi
+
+if printf '%s\n' "$staged" | grep -q '^backend/.*\.py$'; then
+  if docker info >/dev/null 2>&1; then
+    scripts/test-backend.sh fast || {
+      echo "error: backend tests failed (scripts/test-backend.sh fast)"
+      exit 1
+    }
+  else
+    echo "warning: Docker is not running, so the backend tests were skipped; CI will run them"
+  fi
 fi

@@ -19,6 +19,7 @@ def _sleep(seconds: float) -> str:
     return "done"
 
 
+@pytest.mark.heavy
 def test_finishes_normally_when_never_cancelled():
     pool = WorkerPool(idle_timeout=60)
     try:
@@ -27,6 +28,7 @@ def test_finishes_normally_when_never_cancelled():
         pool.release()
 
 
+@pytest.mark.heavy
 def test_cancel_terminates_a_busy_worker_after_the_grace_period():
     pool = WorkerPool(idle_timeout=60)
     try:
@@ -46,6 +48,7 @@ def _raise_timeout() -> None:
     raise TimeoutError("raised by the worker function itself")
 
 
+@pytest.mark.heavy
 def test_a_timeout_raised_by_the_worker_is_an_error_not_a_hang():
     pool = WorkerPool(idle_timeout=60)
     try:
@@ -63,6 +66,7 @@ def _alive(pid: int) -> bool:
     return True
 
 
+@pytest.mark.heavy
 def test_cancel_really_kills_the_old_worker_process():
     pool = WorkerPool(idle_timeout=60)
     try:
@@ -80,6 +84,7 @@ def test_cancel_really_kills_the_old_worker_process():
         pool.release()
 
 
+@pytest.mark.heavy
 def test_a_call_that_ends_inside_the_grace_period_returns_its_result():
     pool = WorkerPool(idle_timeout=60)
     try:
@@ -88,6 +93,7 @@ def test_a_call_that_ends_inside_the_grace_period_returns_its_result():
         pool.release()
 
 
+@pytest.mark.heavy
 def test_worker_death_is_retried_once_then_raised():
     pool = WorkerPool(idle_timeout=60)
     try:

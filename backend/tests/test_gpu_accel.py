@@ -60,6 +60,7 @@ def test_apply_env_puts_the_libraries_on_the_path_once(tmp_path, monkeypatch):
     assert ga.installed()
 
 
+@pytest.mark.heavy
 def test_install_swaps_in_only_a_complete_download(tmp_path, monkeypatch):
     target = tmp_path / "nvidia"
     monkeypatch.setattr(ga, "NVIDIA_DIR", str(target))
@@ -81,6 +82,7 @@ def test_install_swaps_in_only_a_complete_download(tmp_path, monkeypatch):
     assert ga.remove() is True and not ga.installed()
 
 
+@pytest.mark.heavy
 def test_a_failed_download_leaves_the_old_install_alone(tmp_path, monkeypatch):
     target = tmp_path / "nvidia"
     (target / "nvidia" / "cublas" / "lib").mkdir(parents=True)
@@ -95,6 +97,7 @@ def test_a_failed_download_leaves_the_old_install_alone(tmp_path, monkeypatch):
     assert not os.path.exists(str(target) + ".installing")
 
 
+@pytest.mark.heavy
 def test_cancelling_an_install_leaves_nothing(tmp_path, monkeypatch):
     target = tmp_path / "nvidia"
     monkeypatch.setattr(ga, "NVIDIA_DIR", str(target))
@@ -115,6 +118,7 @@ def test_check_says_it_is_not_installed(tmp_path, monkeypatch):
     assert r["ok"] is False and "not installed" in r["message"]
 
 
+@pytest.mark.heavy
 def test_a_swap_that_fails_puts_the_old_install_back(tmp_path, monkeypatch):
     import sys
 

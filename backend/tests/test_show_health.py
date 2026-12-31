@@ -84,6 +84,7 @@ def refresh(env, show_id):
         return [v.video_id for v in show_health.refresh_missing(db, db.get(Show, show_id))]
 
 
+@pytest.mark.media
 def test_file_removed_outside_marks_missing(env, synced):
     os.remove(rows(env, synced)["a"].path)
     assert refresh(env, synced) == ["a"]
@@ -91,6 +92,7 @@ def test_file_removed_outside_marks_missing(env, synced):
     assert (got["a"].state, got["b"].state) == (ShowVideoState.MISSING, ShowVideoState.FILED)
 
 
+@pytest.mark.media
 def test_missing_is_not_downloaded_by_sync(env, synced, listing, downloads):
     os.remove(rows(env, synced)["a"].path)
     asyncio.run(show_sync.run_sync(synced))
@@ -98,6 +100,7 @@ def test_missing_is_not_downloaded_by_sync(env, synced, listing, downloads):
     assert rows(env, synced)["a"].state == ShowVideoState.MISSING
 
 
+@pytest.mark.media
 def test_reappearing_file_restores_filed(env, synced):
     path = rows(env, synced)["a"].path
     os.rename(path, path + ".away")
@@ -107,12 +110,14 @@ def test_reappearing_file_restores_filed(env, synced):
     assert rows(env, synced)["a"].state == ShowVideoState.FILED
 
 
+@pytest.mark.media
 def test_missing_show_folder_marks_nothing(env, synced, tmp_path):
     os.rename(tmp_path / "Alpha", tmp_path / "unmounted")
     assert refresh(env, synced) == []
     assert {v.state for v in rows(env, synced).values()} == {ShowVideoState.FILED}
 
 
+@pytest.mark.media
 def test_empty_show_folder_marks_nothing(env, synced, tmp_path):
     shutil.rmtree(tmp_path / "Alpha")
     (tmp_path / "Alpha").mkdir()
@@ -120,6 +125,7 @@ def test_empty_show_folder_marks_nothing(env, synced, tmp_path):
     assert {v.state for v in rows(env, synced).values()} == {ShowVideoState.FILED}
 
 
+@pytest.mark.media
 def test_delete_keeps_record_and_reserves_number(env, synced):
     path = rows(env, synced)["b"].path
     with env() as db:
@@ -134,6 +140,7 @@ def test_delete_keeps_record_and_reserves_number(env, synced):
         assert show_records.next_episode(db, synced, 1) == 3
 
 
+@pytest.mark.media
 def test_deleted_video_is_not_downloaded_again(env, synced, listing, downloads):
     with env() as db:
         v = db.query(ShowVideo).filter_by(show_id=synced, video_id="b").one()
@@ -144,6 +151,7 @@ def test_deleted_video_is_not_downloaded_again(env, synced, listing, downloads):
     assert rows(env, synced)["b"].state == ShowVideoState.DELETED
 
 
+@pytest.mark.media
 def test_delete_refuses_a_file_outside_the_show(env, synced, tmp_path):
     outside = tmp_path / "other.mp4"
     outside.write_bytes(b"x")
@@ -156,6 +164,7 @@ def test_delete_refuses_a_file_outside_the_show(env, synced, tmp_path):
     assert outside.exists()
 
 
+@pytest.mark.media
 def test_redownload_keeps_season_and_episode(env, synced, listing, downloads):
     os.remove(rows(env, synced)["a"].path)
     refresh(env, synced)
@@ -171,6 +180,7 @@ def test_redownload_keeps_season_and_episode(env, synced, listing, downloads):
     assert os.path.isfile(got.path) and "S01E01" in got.path
 
 
+@pytest.mark.media
 def test_redownload_without_a_source_is_refused(env, synced):
     os.remove(rows(env, synced)["a"].path)
     refresh(env, synced)
@@ -183,6 +193,7 @@ def test_redownload_without_a_source_is_refused(env, synced):
     assert rows(env, synced)["a"].state == ShowVideoState.MISSING
 
 
+@pytest.mark.media
 def test_redownload_is_refused_when_another_video_holds_its_slot(env, synced):
     with env() as db:
         a = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
@@ -203,6 +214,7 @@ def test_redownload_is_refused_when_another_video_holds_its_slot(env, synced):
     assert rows(env, synced)["a"].state == ShowVideoState.DELETED
 
 
+@pytest.mark.media
 def test_delete_outside_the_show_folder_says_so(env, synced, tmp_path):
     with env() as db:
         db.get(Show, synced).folder = str(tmp_path / "Elsewhere")
@@ -211,6 +223,7 @@ def test_delete_outside_the_show_folder_says_so(env, synced, tmp_path):
             show_health.delete_video(db, db.get(Show, synced), v)
 
 
+@pytest.mark.media
 def test_redownload_of_a_filed_video_is_refused(env, synced):
     with env() as db:
         v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
@@ -218,6 +231,7 @@ def test_redownload_of_a_filed_video_is_refused(env, synced):
             show_health.redownload(db, db.get(Show, synced), v)
 
 
+@pytest.mark.media
 def test_forget_frees_record(env, synced, listing, downloads):
     os.remove(rows(env, synced)["b"].path)
     refresh(env, synced)
@@ -232,6 +246,7 @@ def test_forget_frees_record(env, synced, listing, downloads):
     assert downloads == ["https://x.example/b"]
 
 
+@pytest.mark.media
 def test_forget_of_a_filed_video_is_refused(env, synced):
     with env() as db:
         v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
@@ -304,6 +319,7 @@ def test_route_redownload_without_a_source_is_409(client, engine, tmp_path):
     assert r.status_code == 409 and "source" in r.json()["detail"]
 
 
+@pytest.mark.media
 def test_delete_leaves_a_longer_titled_siblings_subtitles(env, show, listing, downloads):
     listing["entries"] = [entry("a"), entry("b")]
     asyncio.run(show_sync.run_sync(show))
@@ -318,6 +334,7 @@ def test_delete_leaves_a_longer_titled_siblings_subtitles(env, show, listing, do
         assert os.path.exists(stem + ".Bar.srt") and os.path.exists(stem + ".Bar.mp4")
 
 
+@pytest.mark.media
 def test_throttled_refresh_skips_the_file_checks_within_the_window(env, synced):
     show_health._last_run.clear()
     with env() as db:
@@ -328,6 +345,7 @@ def test_throttled_refresh_skips_the_file_checks_within_the_window(env, synced):
         assert [v.video_id for v in show_health.refresh_missing(db, show)] == ["a"]
 
 
+@pytest.mark.media
 def test_an_empty_season_folder_marks_nothing_missing(env, synced, tmp_path):
     season = tmp_path / "Alpha" / "Season 01"
     shutil.rmtree(season)
@@ -336,11 +354,13 @@ def test_an_empty_season_folder_marks_nothing_missing(env, synced, tmp_path):
     assert {v.state for v in rows(env, synced).values()} == {ShowVideoState.FILED}
 
 
+@pytest.mark.media
 def test_a_missing_season_folder_marks_nothing_missing(env, synced, tmp_path):
     shutil.rmtree(tmp_path / "Alpha" / "Season 01")
     assert refresh(env, synced) == []
 
 
+@pytest.mark.media
 def test_a_failed_video_can_be_forgotten(env, synced):
     with env() as db:
         v = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()

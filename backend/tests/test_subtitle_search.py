@@ -384,6 +384,7 @@ def test_hung_video_probe_fails_that_row_and_continues(env, monkeypatch):
     assert st["status"] == JobStatus.COMPLETED
 
 
+@pytest.mark.heavy
 def test_a_dead_folder_stops_costing_a_deadline_per_video(env, monkeypatch):
     release = threading.Event()
     monkeypatch.setattr(ss, "ROW_DEADLINE_SECONDS", 0.2)
@@ -406,6 +407,7 @@ def test_a_dead_folder_stops_costing_a_deadline_per_video(env, monkeypatch):
         assert rows[row_key(n)]["length"] == {"error": f"Could not read the video: {n}"}
 
 
+@pytest.mark.heavy
 def test_cancel_ends_a_hung_search_at_once_without_marking_the_row(env, monkeypatch):
     release = threading.Event()
     env.search_outcomes["a.mkv"] = lambda: release.wait(10) or {"candidates": [], "errors": []}
@@ -529,6 +531,7 @@ def test_each_source_failure_is_logged_once(env):
     assert len([m for m in env.logs(jid) if "Subf2m refused (403)" in m]) == 1
 
 
+@pytest.mark.heavy
 def test_start_and_summary_lines_and_the_settings_size_are_logged(env):
     jid = env.new_job(make_settings([f"v{n}.mkv" for n in range(600)], check_lengths=False))
     ss.run_subtitle_search_job(jid)

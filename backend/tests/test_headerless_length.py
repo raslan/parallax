@@ -11,7 +11,7 @@ from app.models.job import Job, JobStatus, JobType
 from app.services import audio_scanner, fs_watcher, length_backfill, media_length
 from tests.audio_samples import HEADERLESS_S, headerless_mp3, needs_ffmpeg, raw_aac, tone
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 TRUE = pytest.approx(HEADERLESS_S, abs=0.3)
 WRONG = 7.0

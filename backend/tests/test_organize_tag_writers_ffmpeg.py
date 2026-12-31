@@ -64,6 +64,7 @@ def _read(path):
     return organize_tags.read_tags(path, full=True)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", list(BUILD))
 def test_ffmpeg_tier_writes_every_offered_field_and_keeps_streams(tmp_path, ext):
     src = _make(tmp_path, ext)
@@ -76,6 +77,7 @@ def test_ffmpeg_tier_writes_every_offered_field_and_keeps_streams(tmp_path, ext)
     assert os.path.exists(src)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", [".avi", ".flv", ".wmv", ".wav", ".aiff"])
 def test_ffmpeg_tier_clear_removes_only_that_tag(tmp_path, ext):
     src = _make(tmp_path, ext, "title=Keep", "comment=Drop")
@@ -85,6 +87,7 @@ def test_ffmpeg_tier_clear_removes_only_that_tag(tmp_path, ext):
     assert got.get("title") == "Keep" and "comment" not in got
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", [".flv", ".wmv", ".wma"])
 def test_ffmpeg_tier_raw_tag_add_and_clear(tmp_path, ext):
     src = _make(tmp_path, ext, "title=T")
@@ -97,6 +100,7 @@ def test_ffmpeg_tier_raw_tag_add_and_clear(tmp_path, ext):
     assert "mood" not in {k.lower() for k in _read(dest2)["raw"]}
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", [".avi", ".wav", ".aiff"])
 def test_ffmpeg_tier_refuses_custom_names_where_fields_are_fixed(tmp_path, ext):
     src = _make(tmp_path, ext)
@@ -104,6 +108,7 @@ def test_ffmpeg_tier_refuses_custom_names_where_fields_are_fixed(tmp_path, ext):
         writers.edit_with_ffmpeg(src, str(tmp_path / f"d{ext}"), {"raw:MOOD": "x"})
 
 
+@pytest.mark.media
 def test_ffmpeg_tier_refuses_a_field_the_container_cannot_hold(tmp_path):
     src = _make(tmp_path, ".avi")
     with pytest.raises(writers.WriteError, match="[Aa]lbum"):
@@ -111,6 +116,7 @@ def test_ffmpeg_tier_refuses_a_field_the_container_cannot_hold(tmp_path):
     assert not os.path.exists(tmp_path / "d.avi")
 
 
+@pytest.mark.media
 def test_ffmpeg_tier_value_with_newline_and_equals_roundtrips(tmp_path):
     src = _make(tmp_path, ".flv")
     dest = str(tmp_path / "d.flv")
@@ -119,6 +125,7 @@ def test_ffmpeg_tier_value_with_newline_and_equals_roundtrips(tmp_path):
     assert _read(dest)["fields"]["comment"] == text
 
 
+@pytest.mark.media
 def test_ffmpeg_tier_failure_is_a_write_error_and_leaves_no_output(tmp_path):
     src = tmp_path / "bad.avi"
     src.write_bytes(b"not a video")

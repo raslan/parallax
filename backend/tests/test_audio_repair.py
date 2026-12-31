@@ -121,6 +121,7 @@ def _compress(path: str, **audio) -> str:
 AAC = [*H264, "-c:a", "aac", "-b:a", "96k"]
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_the_damage_the_other_tests_repair_is_real(tmp_path):
     samples, errors = _decode(_video(tmp_path, ".mp4", AAC))
@@ -128,6 +129,7 @@ def test_the_damage_the_other_tests_repair_is_real(tmp_path):
     assert len(samples) / RATE < LENGTH - 0.5
 
 
+@pytest.mark.media
 @needs_repair
 @pytest.mark.parametrize("mode", ["auto", "copy", "reencode"])
 def test_compress_repairs_a_track_it_would_otherwise_copy(tmp_path, mode):
@@ -136,6 +138,7 @@ def test_compress_repairs_a_track_it_would_otherwise_copy(tmp_path, mode):
     assert int(_streams(final, "a")[0]["bit_rate"]) < 110_000
 
 
+@pytest.mark.media
 @needs_repair
 def test_compress_repairs_every_track_and_never_raises_an_unstated_bitrate(tmp_path):
     source = _video(tmp_path, ".mkv", AAC, tracks=2, head=8)
@@ -148,6 +151,7 @@ def test_compress_repairs_every_track_and_never_raises_an_unstated_bitrate(tmp_p
         assert sum(int(p["size"]) for p in packets) * 8 / LENGTH < 110_000
 
 
+@pytest.mark.media
 @needs_repair
 @pytest.mark.parametrize("stereo", [False, True])
 def test_compress_repairs_surround_folded_or_not(tmp_path, stereo):
@@ -158,6 +162,7 @@ def test_compress_repairs_surround_folded_or_not(tmp_path, stereo):
     _assert_repaired(final, silent=False)
 
 
+@pytest.mark.media
 @needs_repair
 def test_compress_repairs_tracks_while_combining_them(tmp_path):
     final = _compress(_video(tmp_path, ".mp4", AAC, tracks=2), combine=True)
@@ -174,6 +179,7 @@ def _picture_packets(path) -> list[str]:
     return [p["data_hash"] for p in _probe(path, *cmd)["packets"]]
 
 
+@pytest.mark.media
 @needs_repair
 @pytest.mark.parametrize(
     "ext, codec, head, written",
@@ -194,6 +200,7 @@ def test_toolbox_repairs_audio_and_copies_the_picture(tmp_path, ext, codec, head
     _assert_repaired(path, silent=ext != ".webm")
 
 
+@pytest.mark.media
 @needs_repair
 def test_toolbox_repairs_with_a_trim_channel_fix_and_volume_together(tmp_path):
     path = _video(tmp_path, ".mp4", AAC)
@@ -204,6 +211,7 @@ def test_toolbox_repairs_with_a_trim_channel_fix_and_volume_together(tmp_path):
     assert len(samples) / RATE > DAMAGE[-1][0] - 2 - 0.15
 
 
+@pytest.mark.media
 @needs_repair
 @pytest.mark.parametrize("offset", [300, -300])
 def test_toolbox_repairs_and_keeps_the_sync_offset(tmp_path, offset):
@@ -224,6 +232,7 @@ def test_toolbox_repairs_and_keeps_the_sync_offset(tmp_path, offset):
 PTS = ("-show_entries", "packet=pts_time")
 
 
+@pytest.mark.media
 @needs_repair
 def test_a_track_that_changes_format_partway_is_refused_untouched(tmp_path):
     parts = []
@@ -245,6 +254,7 @@ def test_a_track_that_changes_format_partway_is_refused_untouched(tmp_path):
     assert path.read_bytes() == before
 
 
+@pytest.mark.media
 @needs_repair
 @pytest.mark.parametrize(
     "ext, codec, head, lasts, trim",
@@ -268,6 +278,7 @@ def test_audio_toolbox_repairs_and_keeps_the_codec(tmp_path, ext, codec, head, l
     _assert_repaired(path, cut=trim, lasts=lasts, slack=0.11, silent=ext != ".mp3")
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @pytest.mark.parametrize("ext, codec", [(".wav", "pcm_s16le"), (".mp2", "mp2")])
 def test_audio_toolbox_refuses_formats_whose_damage_cannot_be_found(tmp_path, ext, codec):
@@ -303,6 +314,7 @@ def test_more_drops_than_bad_packets_means_a_real_format_change(tmp_path, droppe
     assert (lost_to_format_change(str(log)) is None) is kept
 
 
+@pytest.mark.media
 @needs_repair
 def test_copy_video_repairs_the_audio_and_leaves_the_picture_alone(tmp_path):
     source = _video(tmp_path, ".mp4", AAC)

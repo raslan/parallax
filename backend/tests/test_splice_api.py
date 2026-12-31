@@ -70,6 +70,7 @@ def seeded(engine, tmp_path, monkeypatch):
     db.close()
 
 
+@pytest.mark.media
 def test_preflight_compatible_is_copy(client, seeded):
     ids, tmp = seeded
     r = client.post("/api/splice/preflight", json={"file_ids": [ids["a.mp4"], ids["b.mp4"]]})
@@ -82,6 +83,7 @@ def test_preflight_compatible_is_copy(client, seeded):
     assert body["total_size"] > 0 and body["free_bytes"] > 0
 
 
+@pytest.mark.media
 def test_preflight_mismatch_is_reencode_with_reasons(client, seeded):
     ids, _ = seeded
     r = client.post("/api/splice/preflight", json={"file_ids": [ids["a.mp4"], ids["c_small.mp4"]]})
@@ -90,6 +92,7 @@ def test_preflight_mismatch_is_reencode_with_reasons(client, seeded):
     assert any("resolution" in x for x in body["files"][1]["reasons"])
 
 
+@pytest.mark.media
 def test_preflight_name_conflict_ignores_sources_but_flags_others(client, seeded):
     ids, tmp = seeded
     (tmp / "taken.mp4").write_bytes(b"x")
@@ -119,6 +122,7 @@ def test_preflight_needs_two_files(client, payload):
     assert client.post("/api/splice/preflight", json=payload).status_code == 422
 
 
+@pytest.mark.media
 def test_preflight_rejects_duplicates_unknown_and_mixed_library(client, seeded):
     ids, _ = seeded
     a = ids["a.mp4"]
@@ -130,6 +134,7 @@ def test_preflight_rejects_duplicates_unknown_and_mixed_library(client, seeded):
     )
 
 
+@pytest.mark.media
 def test_preflight_bad_name_422(client, seeded):
     ids, _ = seeded
     r = client.post(
@@ -139,6 +144,7 @@ def test_preflight_bad_name_422(client, seeded):
     assert r.status_code == 422
 
 
+@pytest.mark.media
 def test_merge_conflict_409_and_reencode_required(client, seeded, monkeypatch):
     ids, tmp = seeded
     (tmp / "taken.mp4").write_bytes(b"x")
@@ -154,6 +160,7 @@ def test_merge_conflict_409_and_reencode_required(client, seeded, monkeypatch):
     assert r.status_code == 422
 
 
+@pytest.mark.media
 def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
     ids, _ = seeded
     queued = {}
@@ -189,6 +196,7 @@ def test_retry_cpu_requires_failed_gpu_splice_job(client, seeded, monkeypatch):
     assert client.post("/api/jobs/999999/retry-cpu").status_code == 404
 
 
+@pytest.mark.media
 def test_merge_enqueues_job(client, seeded, monkeypatch):
     ids, _ = seeded
     queued = {}
@@ -204,6 +212,7 @@ def test_merge_enqueues_job(client, seeded, monkeypatch):
     assert r.status_code == 200 and r.json()["job_id"] == queued["job_id"]
 
 
+@pytest.mark.media
 def test_merge_checks_folders_off_the_event_loop(client, seeded, monkeypatch):
     """A stalled mount must not freeze every other request."""
     ids, _ = seeded
@@ -235,6 +244,7 @@ def test_merge_checks_folders_off_the_event_loop(client, seeded, monkeypatch):
     assert on_loop == {"_output_dir": False, "_target": False}
 
 
+@pytest.mark.media
 def test_routes_probe_without_holding_a_db_session(client, seeded, monkeypatch):
     ids, _ = seeded
     import app.api.splice as api
@@ -275,6 +285,7 @@ def test_routes_probe_without_holding_a_db_session(client, seeded, monkeypatch):
     assert len(seen) == 4 and seen == [0, 0, 0, 0]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     "reencode",
     [
@@ -297,6 +308,7 @@ def test_merge_rejects_invalid_reencode_settings(client, seeded, reencode):
     assert r.status_code == 422
 
 
+@pytest.mark.media
 def test_preflight_rejects_an_unknown_codec(client, seeded):
     ids, _ = seeded
     r = client.post(
@@ -306,6 +318,7 @@ def test_preflight_rejects_an_unknown_codec(client, seeded):
     assert r.status_code == 422
 
 
+@pytest.mark.media
 def test_unreadable_source_is_a_clear_422_naming_the_file(client, seeded):
     ids, tmp = seeded
     import app.api.splice as api
@@ -323,6 +336,7 @@ def test_unreadable_source_is_a_clear_422_naming_the_file(client, seeded):
     assert r.status_code == 422 and "gone.mp4" in r.json()["detail"]
 
 
+@pytest.mark.media
 def test_force_cpu_option_is_carried_into_the_job_settings(client, seeded, monkeypatch):
     ids, _ = seeded
     captured = {}
@@ -342,6 +356,7 @@ def test_force_cpu_option_is_carried_into_the_job_settings(client, seeded, monke
     assert r.status_code == 200 and captured["settings"]["force_cpu"] is True
 
 
+@pytest.mark.media
 def test_retry_cpu_twice_while_a_retry_is_active_is_a_409(client, seeded, monkeypatch):
     ids, _ = seeded
 
@@ -372,6 +387,7 @@ def _merge_body(ids, **extra):
     return {"file_ids": [ids["a.mp4"], ids["b.mp4"]], "output_name": "joined", **extra}
 
 
+@pytest.mark.media
 def test_default_output_dir_is_common_parent(client, seeded, engine):
     ids, tmp = seeded
     db = sessionmaker(bind=engine)()
@@ -387,6 +403,7 @@ def test_default_output_dir_is_common_parent(client, seeded, engine):
     assert r.json()["library_root"] == os.path.realpath(tmp)
 
 
+@pytest.mark.media
 def test_chosen_output_dir_is_used_for_conflict(client, seeded):
     ids, tmp = seeded
     (tmp / "out").mkdir()
@@ -398,6 +415,7 @@ def test_chosen_output_dir_is_used_for_conflict(client, seeded):
     assert client.post("/api/splice/merge", json=body).status_code == 409
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     "folder", ["..", "missing", ".hidden", "_originals", "_quarantine", "escape"]
 )
@@ -413,6 +431,7 @@ def test_bad_output_dir_is_422(client, seeded, folder, route):
     assert "folder" in r.json()["detail"].lower()
 
 
+@pytest.mark.media
 def test_symlinked_library_accepts_resolved_folder(client, seeded, engine):
     ids, tmp = seeded
     (tmp / "out").mkdir()
@@ -428,6 +447,7 @@ def test_symlinked_library_accepts_resolved_folder(client, seeded, engine):
     assert r.json()["output_dir"] == str(link / "out")
 
 
+@pytest.mark.media
 def test_preflight_lists_each_files_audio_tracks_and_the_preselected_one(client, seeded):
     ids, _ = seeded
     r = client.post("/api/splice/preflight", json={"file_ids": [ids["a.mp4"], ids["b.mp4"]]})
@@ -436,6 +456,7 @@ def test_preflight_lists_each_files_audio_tracks_and_the_preselected_one(client,
     assert [t["ordinal"] for t in first["audio_tracks"]] == [0]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("route", ["preflight", "merge"])
 def test_picking_a_track_a_file_does_not_have_is_422(client, seeded, route):
     ids, _ = seeded
@@ -445,6 +466,7 @@ def test_picking_a_track_a_file_does_not_have_is_422(client, seeded, route):
     assert "b.mp4 has no audio track 5" in r.json()["detail"]
 
 
+@pytest.mark.media
 def test_merge_stores_the_track_of_every_file_for_the_job(client, seeded, monkeypatch):
     ids, _ = seeded
     queued = []

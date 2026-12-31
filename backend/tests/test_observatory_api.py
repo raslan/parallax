@@ -126,6 +126,7 @@ def test_cover_validation(obs, folder, path, status):
     assert r.status_code == status
 
 
+@pytest.mark.media
 def test_a_video_can_be_a_cover(obs):
     r = obs.put(f"{API}/covers", json={"folder": "", "path": "clip.mp4"})
     assert r.status_code == 200

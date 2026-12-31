@@ -77,6 +77,7 @@ def test_library_overlap_with_no_libraries():
     assert library_overlap([], "/anything") is None
 
 
+@pytest.mark.heavy
 def test_kill_on_cancel_stops_a_silent_child_without_waiting_for_its_output():
     import subprocess
     import time
@@ -98,6 +99,7 @@ def test_kill_on_cancel_stops_a_silent_child_without_waiting_for_its_output():
             proc.kill()
 
 
+@pytest.mark.heavy
 def test_kill_on_cancel_leaves_a_child_alone_when_nothing_is_cancelled():
     import subprocess
 
@@ -109,6 +111,7 @@ def test_kill_on_cancel_leaves_a_child_alone_when_nothing_is_cancelled():
     assert proc.returncode == 0
 
 
+@pytest.mark.heavy
 def test_kill_on_cancel_takes_a_callable_too():
     import subprocess
 

@@ -74,6 +74,7 @@ def test_heic_thumbnail_is_400px_jpeg(tmp_path):
         assert thumb.size == (400, 300)
 
 
+@pytest.mark.heavy
 def test_heic_phash_is_computed(tmp_path):
     path = str(tmp_path / "a.heic")
     make_heic(path)

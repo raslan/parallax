@@ -282,6 +282,7 @@ def test_symlinked_clip_is_not_a_clip(tmp_path, monkeypatch):
     assert live_photo.find_clips([photo]) == {}
 
 
+@pytest.mark.heavy
 def test_real_runner_survives_undecodable_output():
     import sys
 

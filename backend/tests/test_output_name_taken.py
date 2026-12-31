@@ -5,7 +5,7 @@ from app.models.file import File  # noqa: F401
 from app.services import audio_compressor, compressor, file_props, toolbox
 from tests.audio_samples import ffmpeg, needs_ffmpeg
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 
 @pytest.fixture(autouse=True)

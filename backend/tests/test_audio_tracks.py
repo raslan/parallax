@@ -190,6 +190,7 @@ def _simple(folder, ext, *extra):
     return path
 
 
+@pytest.mark.media
 def test_probe_tracks_reads_each_audio_track(clip):
     first, second = probe_tracks(str(clip))
 
@@ -204,6 +205,7 @@ def test_probe_tracks_reads_each_audio_track(clip):
     assert second.index == first.index + 1
 
 
+@pytest.mark.media
 def test_setting_default_moves_that_track_first_and_keeps_other_flags(clip):
     before, chapters = _others(clip), _chapters(clip)
 
@@ -219,6 +221,7 @@ def test_setting_default_moves_that_track_first_and_keeps_other_flags(clip):
     assert order.index("subtitle") > max(i for i, k in enumerate(order) if k == "audio")
 
 
+@pytest.mark.media
 def test_remove_keeps_every_other_stream(clip):
     before, chapters = _others(clip), _chapters(clip)
 
@@ -229,6 +232,7 @@ def test_remove_keeps_every_other_stream(clip):
     assert _probe(clip)["format"]["tags"]["title"] == "Source title"
 
 
+@pytest.mark.media
 def test_removing_the_default_makes_the_first_remaining_default(clip):
     _apply(clip, TrackChange(expect=_JPN_ENG, remove=frozenset({1})))
 
@@ -236,6 +240,7 @@ def test_removing_the_default_makes_the_first_remaining_default(clip):
     assert _defaults(clip) == [1]
 
 
+@pytest.mark.media
 def test_set_language_writes_the_tag_without_reencoding(clip):
     before = [(s["codec_name"], s["nb_read_packets"]) for s in _audio(clip)]
 
@@ -246,6 +251,7 @@ def test_set_language_writes_the_tag_without_reencoding(clip):
     assert _defaults(clip) == [0, 1]
 
 
+@pytest.mark.media
 def test_a_language_change_does_not_hand_out_a_default(tmp_path):
     path = _simple(tmp_path, "mkv", "-disposition:a:0", "0")
     assert _defaults(path) == [0, 0]
@@ -256,6 +262,7 @@ def test_a_language_change_does_not_hand_out_a_default(tmp_path):
     assert [s["disposition"]["default"] for s in _probe(path)["streams"]] == [0, 0, 0, 0]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mkv", "mp4", "mov", "m4v", "webm"])
 def test_an_untagged_track_still_reads_as_untagged_after_a_change(tmp_path, ext):
     path = _simple(tmp_path, ext)
@@ -269,6 +276,7 @@ def test_an_untagged_track_still_reads_as_untagged_after_a_change(tmp_path, ext)
     assert notes == []
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mp4", "mov", "m4v"])
 def test_mp4_family_keeps_track_titles_and_the_file_type(tmp_path, ext):
     titles = ["-metadata:s:a:1", "title=Commentary", "-metadata:s:s:0", "title=Signs"]
@@ -285,6 +293,7 @@ def test_mp4_family_keeps_track_titles_and_the_file_type(tmp_path, ext):
     assert any(("name", "Signs") in tags for *_, tags in before)
 
 
+@pytest.mark.media
 def test_mp4_keeps_its_attached_cover(tmp_path):
     plain = _simple(tmp_path, "mp4")
     cover = tmp_path / "c.jpg"
@@ -323,6 +332,7 @@ def _raw_languages(path):
     return [_tags(s).get("language") for s in _audio(path)]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("ext", "code", "written"),
     [
@@ -349,6 +359,7 @@ def test_a_chosen_language_is_written_as_the_container_stores_it(tmp_path, ext, 
     assert probe_tracks(str(path))[0].language == normalize_language(code)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(("ext", "tag"), [("mkv", "deu"), ("mov", "fra")])
 def test_a_file_tagged_with_the_other_code_can_be_changed(tmp_path, ext, tag):
     path = _simple(tmp_path, ext, "-metadata:s:a:1", f"language={tag}")
@@ -363,6 +374,7 @@ def test_a_file_tagged_with_the_other_code_can_be_changed(tmp_path, ext, tag):
     assert [t.language for t in probe_tracks(str(path))] == [code, ""]
 
 
+@pytest.mark.media
 def test_combining_french_mov_tracks_keeps_the_language(tmp_path):
     path = _simple(tmp_path, "mov", "-metadata:s:a:0", "language=fra")
     _apply(path, TrackChange(expect=(("fre", None), ("eng", None)), languages={1: "fre"}))
@@ -448,6 +460,7 @@ def _assert_untouched(path, digest):
     assert [p.name for p in path.parent.iterdir()] == [path.name]
 
 
+@pytest.mark.media
 def test_unsupported_container_fails_and_leaves_the_file(tmp_path):
     path = tmp_path / "clip.avi"
     _ffmpeg(
@@ -462,6 +475,7 @@ def test_unsupported_container_fails_and_leaves_the_file(tmp_path):
     _assert_untouched(path, digest)
 
 
+@pytest.mark.media
 def test_an_unreadable_file_is_refused(tmp_path):
     path = tmp_path / "broken.mkv"
     path.write_bytes(b"not a video")
@@ -470,6 +484,7 @@ def test_an_unreadable_file_is_refused(tmp_path):
         _apply(path, TrackChange(expect=_JPN_ENG, default=1))
 
 
+@pytest.mark.media
 def test_failed_ffmpeg_leaves_the_file_and_no_temp(clip, monkeypatch):
     digest = _digest(clip)
     monkeypatch.setattr(
@@ -484,6 +499,7 @@ def test_failed_ffmpeg_leaves_the_file_and_no_temp(clip, monkeypatch):
     _assert_untouched(clip, digest)
 
 
+@pytest.mark.media
 def test_a_shortened_result_never_replaces_the_file(clip, monkeypatch):
     digest = _digest(clip)
     monkeypatch.setattr(audio_tracks.media_length, "cut_short", lambda *a, **k: "came out short")
@@ -494,6 +510,7 @@ def test_a_shortened_result_never_replaces_the_file(clip, monkeypatch):
     _assert_untouched(clip, digest)
 
 
+@pytest.mark.media
 def test_a_tag_the_container_did_not_take_leaves_the_file(clip, monkeypatch):
     digest = _digest(clip)
     real = audio_tracks._command
@@ -509,6 +526,7 @@ def test_a_tag_the_container_did_not_take_leaves_the_file(clip, monkeypatch):
     _assert_untouched(clip, digest)
 
 
+@pytest.mark.media
 def test_cancel_leaves_the_file_and_no_temp(clip):
     digest = _digest(clip)
     seen = []
@@ -532,6 +550,7 @@ def test_cancel_leaves_the_file_and_no_temp(clip):
     _assert_untouched(clip, digest)
 
 
+@pytest.mark.media
 def test_a_read_only_folder_is_refused_before_any_work(clip, monkeypatch):
     digest = _digest(clip)
     monkeypatch.setattr(audio_tracks, "unwritable_folder", lambda path: "Cannot write to it")
@@ -542,6 +561,7 @@ def test_a_read_only_folder_is_refused_before_any_work(clip, monkeypatch):
     _assert_untouched(clip, digest)
 
 
+@pytest.mark.media
 def test_mtime_is_kept(clip):
     os.utime(clip, (1_600_000_000, 1_600_000_000))
 
@@ -589,6 +609,7 @@ def _refused(path, change, match, monkeypatch):
     assert _digest(path) == digest
 
 
+@pytest.mark.media
 def test_a_bitmap_subtitle_mp4_cannot_be_rewritten_with_is_not_dropped(tmp_path, monkeypatch):
     plain = _simple(tmp_path, "mp4")
     path = tmp_path / "vobsub.mp4"
@@ -609,6 +630,7 @@ def test_a_bitmap_subtitle_mp4_cannot_be_rewritten_with_is_not_dropped(tmp_path,
 _RELABEL = TrackChange(expect=(("", None),), languages={0: "kor"})
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(("ext", "track"), [(".mov", "mebx"), (".mp4", "mebx"), (".m4v", "gpmd")])
 def test_a_data_track_that_would_be_lost_refuses_the_file(tmp_path, monkeypatch, ext, track):
     path = _camera_file(tmp_path / f"in{ext}", track)
@@ -616,6 +638,7 @@ def test_a_data_track_that_would_be_lost_refuses_the_file(tmp_path, monkeypatch,
     _refused(path, _RELABEL, rf"data stream \d+ \({track}\).*\{ext}", monkeypatch)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("ext", "track"),
     [(".mov", "tmcd"), (".mp4", "tmcd"), (".m4v", "tmcd"), (".mov", "gpmd"), (".mp4", "gpmd")],
@@ -629,6 +652,7 @@ def test_data_tracks_the_container_holds_survive(tmp_path, ext, track):
     assert _languages(path) == ["kor"]
 
 
+@pytest.mark.media
 def test_a_cover_mov_cannot_hold_refuses_the_file(tmp_path, monkeypatch):
     plain = _simple(tmp_path, "mp4")
     cover = tmp_path / "c.jpg"
@@ -648,6 +672,7 @@ def test_a_cover_mov_cannot_hold_refuses_the_file(tmp_path, monkeypatch):
     )
 
 
+@pytest.mark.media
 def test_an_unreadable_matroska_cover_refuses_the_file(clip, monkeypatch):
     monkeypatch.setattr(audio_tracks, "extract_covers", lambda *a: ["could not be read"])
 
@@ -678,6 +703,7 @@ def _tagged(folder, ext):
     return path
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mp4", "mov", "m4v"])
 def test_mp4_family_keeps_the_tags_ffmpeg_drops(tmp_path, ext):
     path = _tagged(tmp_path, ext)
@@ -691,6 +717,7 @@ def test_mp4_family_keeps_the_tags_ffmpeg_drops(tmp_path, ext):
     assert len(_chapters(path)) == 2
 
 
+@pytest.mark.media
 def test_metadata_that_cannot_be_carried_over_fails_the_file(tmp_path, monkeypatch):
     path = _tagged(tmp_path, "mp4")
     digest = _digest(path)
@@ -767,6 +794,7 @@ _XMP = b"<?xpacket begin=''?><x:xmpmeta xmlns:x='adobe:ns:meta/'/>"
 _XMP_UUID = bytes.fromhex("be7acfcb97a942e89c71999491e3afac")
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mp4", "mov"])
 def test_xmp_and_vendor_boxes_survive(tmp_path, ext):
     path = _simple(tmp_path, ext)
@@ -785,6 +813,7 @@ def test_xmp_and_vendor_boxes_survive(tmp_path, ext):
     assert [t.language for t in probe_tracks(str(path))] == ["eng", ""]
 
 
+@pytest.mark.media
 def test_an_android_gps_atom_stays_beside_its_keys(tmp_path):
     path = _simple(
         tmp_path, "mp4", "-movflags", "use_metadata_tags", "-metadata", "com.android.version=12"
@@ -801,6 +830,7 @@ def test_an_android_gps_atom_stays_beside_its_keys(tmp_path):
     assert _format_tags(path) == tags
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mp4", "mov"])
 def test_keys_metadata_stays_where_it_was(tmp_path, ext):
     path = _simple(
@@ -819,6 +849,7 @@ def test_keys_metadata_stays_where_it_was(tmp_path, ext):
     assert [t.title for t in probe_tracks(str(path))] == ["Commentary", None]
 
 
+@pytest.mark.media
 def test_quicktime_keys_under_moov_stay_there(tmp_path):
     path = _simple(
         tmp_path,
@@ -850,6 +881,7 @@ def _video_digest(path):
     ).stdout
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("ext", "faststart"), [("mp4", True), ("mp4", False), ("mov", True), ("m4v", False)]
 )
@@ -890,6 +922,7 @@ def test_an_offset_that_no_longer_fits_is_an_error():
         mp4_boxes.shift_chunks(moov, 100)
 
 
+@pytest.mark.media
 def test_a_metadata_box_that_would_go_missing_refuses_the_file(tmp_path, monkeypatch):
     path = _simple(tmp_path, "mp4")
     _add_udta(path, _box(b"XMP_", _XMP))
@@ -902,6 +935,7 @@ def test_a_metadata_box_that_would_go_missing_refuses_the_file(tmp_path, monkeyp
     assert _digest(path) == digest
 
 
+@pytest.mark.media
 def test_a_tag_that_would_go_missing_refuses_the_file(clip, monkeypatch):
     digest = _digest(clip)
     real = audio_tracks._command
@@ -986,6 +1020,7 @@ def test_speakers_no_layout_holds_together_are_refused(layouts):
         mix_layout(inputs, "aac")
 
 
+@pytest.mark.media
 def test_the_speaker_table_agrees_with_ffmpeg():
     listed = subprocess.run(
         ["ffmpeg", "-v", "error", "-layouts"], check=True, capture_output=True, text=True
@@ -1069,6 +1104,7 @@ def _db(samples):
     return 20 * np.log10(np.sqrt(np.mean(np.square(samples, dtype=np.float64))))
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("codec", ["flac", "aac"])
 def test_a_lone_layer_keeps_its_volume_beside_a_silent_one(tmp_path, codec):
     path = _layers(tmp_path, _tone(440), "0", codec=codec)
@@ -1080,6 +1116,7 @@ def test_a_lone_layer_keeps_its_volume_beside_a_silent_one(tmp_path, codec):
     assert _db(_samples(path)) == pytest.approx(before, abs=0.5)
 
 
+@pytest.mark.media
 def test_two_loud_layers_do_not_clip_and_keep_the_length(tmp_path):
     path = _layers(tmp_path, _tone(440, 0.9), _tone(660, 0.9))
     before = media_length.packet_length(str(path), audio=(0, 1))
@@ -1092,6 +1129,7 @@ def test_two_loud_layers_do_not_clip_and_keep_the_length(tmp_path):
     assert media_length.packet_length(str(path), audio=(0,)) == pytest.approx(before, abs=0.05)
 
 
+@pytest.mark.media
 def test_surround_and_stereo_mix_into_surround_with_every_tone(tmp_path):
     surround = (300, 400, 500, 60, 700, 800)
     path = _layers(
@@ -1112,6 +1150,7 @@ def test_surround_and_stereo_mix_into_surround_with_every_tone(tmp_path):
         assert _level(mixed[:, channel], freq, rate) == pytest.approx(0.2, abs=0.04), freq
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("rates", [(44100, 48000), (48000, 44100)])
 def test_different_rates_keep_the_higher_one_and_the_longest_length(tmp_path, rates):
     short, long = (
@@ -1127,6 +1166,7 @@ def test_different_rates_keep_the_higher_one_and_the_longest_length(tmp_path, ra
     assert media_length.packet_length(str(path), audio=(0,)) == pytest.approx(5, abs=0.05)
 
 
+@pytest.mark.media
 def test_a_layer_that_starts_late_stays_late(tmp_path):
     late = ("-itsoffset", "2", "-f", "lavfi", "-i", "sine=f=880:d=2")
     path = _layers(tmp_path, _tone(440), late)
@@ -1156,6 +1196,7 @@ def three(tmp_path):
     )
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("combine", "extra", "languages", "defaults"),
     [
@@ -1176,6 +1217,7 @@ def test_the_combined_track_takes_its_place_flag_and_language(
     assert _defaults(three) == defaults
 
 
+@pytest.mark.media
 def test_the_combined_track_inherits_no_title(three):
     _combine(three, (0, 1))
 
@@ -1184,6 +1226,7 @@ def test_the_combined_track_inherits_no_title(three):
     assert _level(_samples(three, 1)[:, 0], 880, 44100) == pytest.approx(0.25, abs=0.01)
 
 
+@pytest.mark.media
 def test_combined_untagged_tracks_stay_untagged(tmp_path):
     path = _layers(tmp_path, _tone(440), _tone(660))
 
@@ -1193,6 +1236,7 @@ def test_combined_untagged_tracks_stay_untagged(tmp_path):
     assert _defaults(path) == [1]
 
 
+@pytest.mark.media
 def test_combining_with_no_default_hands_out_none(tmp_path):
     path = _layers(
         tmp_path,
@@ -1207,6 +1251,7 @@ def test_combining_with_no_default_hands_out_none(tmp_path):
     assert _defaults(path) == [0, 0]
 
 
+@pytest.mark.media
 def test_combining_keeps_every_other_stream(clip):
     before, chapters = _others(clip), _chapters(clip)
 
@@ -1218,6 +1263,7 @@ def test_combining_keeps_every_other_stream(clip):
     assert [p.name for p in clip.parent.iterdir()] == [clip.name]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("ext", "codec"),
     [("mkv", "aac"), ("mp4", "aac"), ("mov", "aac"), ("m4v", "aac"), ("webm", "opus")],
@@ -1235,6 +1281,7 @@ def test_combining_in_every_container(tmp_path, ext, codec):
     assert _others(path) == before and _chapters(path) == chapters
 
 
+@pytest.mark.media
 def test_combining_keeps_the_mp4_metadata_boxes(tmp_path):
     path = _tagged(tmp_path, "mp4")
 
@@ -1244,6 +1291,7 @@ def test_combining_keeps_the_mp4_metadata_boxes(tmp_path):
     assert {key: list(tags[key]) for key in _ATOMS} == _ATOMS
 
 
+@pytest.mark.media
 def test_a_layer_that_cannot_be_decoded_refuses_the_file(tmp_path):
     path = _layers(tmp_path, _tone(440), _tone(880), codec="aac")
     out = subprocess.run(
@@ -1266,6 +1314,7 @@ def test_a_layer_that_cannot_be_decoded_refuses_the_file(tmp_path):
     _assert_untouched(path, digest)
 
 
+@pytest.mark.media
 def test_a_short_combined_track_never_replaces_the_originals(tmp_path, monkeypatch):
     path = _layers(tmp_path, _tone(440), _tone(880))
     digest = _digest(path)
@@ -1292,6 +1341,7 @@ def _speakers(layout, freqs):
 _STEREO = (1000, 1200)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("name", "codec", "first", "freqs", "second", "layout", "lfe"),
     [
@@ -1318,6 +1368,7 @@ def test_every_lfe_survives_the_mix(tmp_path, name, codec, first, freqs, second,
     assert _level(mixed[:, 0], 300, rate) > 0.15 and _level(mixed[:, 0], 1000, rate) > 0.15
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("name", "first", "freqs", "rear"),
     [
@@ -1355,6 +1406,7 @@ def test_3_1_and_4_1_go_into_5_1_when_the_new_track_is_aac(tmp_path, name, first
             assert _level(mixed[:, channel], rear, rate) == pytest.approx(0.2 * 0.707, abs=0.02)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("first", "second", "layout", "channels", "second_codec"),
     [
@@ -1405,6 +1457,7 @@ def test_unlike_layouts_keep_every_speaker_in_its_place(
             assert level == pytest.approx(expected, abs=0.04), (layout, channel, freq)
 
 
+@pytest.mark.media
 def test_hexagonal_rears_move_to_the_sides_of_6_1(tmp_path):
     path = _layers(
         tmp_path,
@@ -1421,6 +1474,7 @@ def test_hexagonal_rears_move_to_the_sides_of_6_1(tmp_path):
         assert _level(mixed[:, channel], freq, rate) == pytest.approx(0.2, abs=0.04), freq
 
 
+@pytest.mark.media
 def test_a_layout_the_encoder_cannot_label_refuses_the_file(tmp_path):
     path = _layers(
         tmp_path,
@@ -1436,6 +1490,7 @@ def test_a_layout_the_encoder_cannot_label_refuses_the_file(tmp_path):
     _assert_untouched(path, digest)
 
 
+@pytest.mark.media
 def test_a_track_starting_over_a_minute_late_is_refused_before_ffmpeg(tmp_path, monkeypatch):
     late = ("-itsoffset", "150", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
     path = _layers(tmp_path, _tone(440), late, codec="aac", seconds=155)
@@ -1448,6 +1503,7 @@ def test_a_track_starting_over_a_minute_late_is_refused_before_ffmpeg(tmp_path, 
     _assert_untouched(path, digest)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("name", ["late.mkv", "late.mp4"])
 def test_a_track_starting_well_into_the_file_keeps_its_place(tmp_path, name):
     late = ("-itsoffset", "5.5", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
@@ -1482,6 +1538,7 @@ def _peak_memory(monkeypatch):
     return peaks
 
 
+@pytest.mark.media
 def test_a_much_shorter_track_does_not_fill_memory(tmp_path, monkeypatch):
     peaks = _peak_memory(monkeypatch)
 
@@ -1493,6 +1550,7 @@ def test_a_much_shorter_track_does_not_fill_memory(tmp_path, monkeypatch):
     assert_length_costs_no_memory(*peaks)
 
 
+@pytest.mark.media
 def test_a_dts_hd_master_audio_layer_is_mixed_losslessly(tmp_path, monkeypatch):
     # ffmpeg only encodes the DTS core, so the probe stands in for a Master Audio track.
     path = _layers(tmp_path, _tone(440), _tone(660), codec="dca", extra=["-strict", "-2"])
@@ -1513,6 +1571,7 @@ def test_a_dts_hd_master_audio_layer_is_mixed_losslessly(tmp_path, monkeypatch):
     assert _codecs(path) == ["flac"]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("change", "defaults"),
     [
@@ -1545,6 +1604,7 @@ def test_a_second_default_alone_is_nothing_to_change():
         validate_change(both, TrackChange(expect=_JPN_ENG, languages={0: "jpn"}))
 
 
+@pytest.mark.media
 def test_ac3_layers_are_decoded_without_dynamic_range_compression(tmp_path, monkeypatch):
     path = _layers(
         tmp_path,
@@ -1570,6 +1630,7 @@ def test_ac3_layers_are_decoded_without_dynamic_range_compression(tmp_path, monk
     assert [cmd[i - 2 : i] == ["-drc_scale", "0"] for i in inputs] == [False, True, True, False]
 
 
+@pytest.mark.media
 def test_combining_a_transport_stream_named_mp4_is_refused(tmp_path):
     path = _layers(
         tmp_path, _tone(440), _tone(880), name="a.mp4", codec="aac", extra=["-f", "mpegts"]
@@ -1619,6 +1680,7 @@ def _with_a_longer_dub(folder):
     return path
 
 
+@pytest.mark.media
 def test_a_track_much_longer_than_the_rest_can_be_removed(tmp_path):
     path = _with_a_longer_dub(tmp_path)
 
@@ -1627,6 +1689,7 @@ def test_a_track_much_longer_than_the_rest_can_be_removed(tmp_path):
     assert _languages(path) == ["jpn"]
 
 
+@pytest.mark.media
 def test_a_file_that_changes_while_it_is_worked_on_is_left_alone(clip):
     newer = clip.read_bytes() + b"newer"
 

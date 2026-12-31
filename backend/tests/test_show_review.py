@@ -70,6 +70,7 @@ def held(env, show_id):
         return {v.video_id: v for v in db.query(ShowVideo).filter_by(show_id=show_id)}
 
 
+@pytest.mark.media
 def test_held_source_leaves_file_in_pending(env, held_show, tmp_path):
     got = held(env, held_show)
     assert {v.state for v in got.values()} == {ShowVideoState.HELD}
@@ -82,6 +83,7 @@ def test_held_source_leaves_file_in_pending(env, held_show, tmp_path):
     assert not (tmp_path / "Alpha" / "Season 01").exists()
 
 
+@pytest.mark.media
 def test_held_files_survive_the_next_sync(env, held_show, monkeypatch):
     monkeypatch.setattr(show_listing, "list_entries", lambda url, *, shorts, live: [])
     asyncio.run(show_sync.run_sync(held_show))
@@ -97,6 +99,7 @@ def _approve(env, show_id, video_id, **kw):
         return SimpleNamespace(state=done.state, season=done.season, episode=done.episode)
 
 
+@pytest.mark.media
 def test_approve_moves_renames_and_writes_nfo(env, held_show, tmp_path):
     old = held(env, held_show)["a"].path
     v = _approve(env, held_show, "a")
@@ -107,18 +110,21 @@ def test_approve_moves_renames_and_writes_nfo(env, held_show, tmp_path):
     assert (tmp_path / "Alpha" / "Season 01" / "Alpha - S01E01 - Title a.en.srt").is_file()
 
 
+@pytest.mark.media
 def test_approve_with_changed_season_and_episode(env, held_show, tmp_path):
     v = _approve(env, held_show, "a", season=4, episode=9)
     assert (v.season, v.episode) == (4, 9)
     assert (tmp_path / "Alpha" / "Season 04" / "Alpha - S04E09 - Title a.mp4").is_file()
 
 
+@pytest.mark.media
 def test_approve_into_taken_slot_is_conflict(env, held_show):
     with pytest.raises(show_review.SlotTaken):
         _approve(env, held_show, "a", season=1, episode=2)
     assert held(env, held_show)["a"].state == ShowVideoState.HELD
 
 
+@pytest.mark.media
 def test_approve_into_a_deleted_videos_slot_is_conflict(env, held_show):
     with env() as db:
         db.add(
@@ -137,6 +143,7 @@ def test_approve_into_a_deleted_videos_slot_is_conflict(env, held_show):
     assert held(env, held_show)["a"].state == ShowVideoState.HELD
 
 
+@pytest.mark.media
 def test_reject_deletes_file_and_is_never_downloaded_again(env, held_show, monkeypatch, tmp_path):
     path = held(env, held_show)["a"].path
     folder = os.path.dirname(path)
@@ -158,6 +165,7 @@ def test_reject_deletes_file_and_is_never_downloaded_again(env, held_show, monke
     assert seen == [] and held(env, held_show)["a"].state == ShowVideoState.REJECTED
 
 
+@pytest.mark.media
 def test_rejecting_the_last_file_removes_its_staging_folder(env, held_show):
     got = held(env, held_show)
     folder = os.path.dirname(got["a"].path)
@@ -168,6 +176,7 @@ def test_rejecting_the_last_file_removes_its_staging_folder(env, held_show):
     assert not os.path.exists(folder)
 
 
+@pytest.mark.media
 def test_approve_all_files_every_held_video(env, held_show, tmp_path):
     with env() as db:
         assert show_review.approve_all(db, db.get(Show, held_show)) == (2, [])
@@ -175,6 +184,7 @@ def test_approve_all_files_every_held_video(env, held_show, tmp_path):
     assert len(os.listdir(tmp_path / "Alpha" / "Season 01")) >= 4
 
 
+@pytest.mark.media
 def test_approve_all_with_ids_approves_only_those(env, held_show):
     with env() as db:
         only = db.query(ShowVideo).filter_by(video_id="b").one().id
@@ -183,6 +193,7 @@ def test_approve_all_with_ids_approves_only_those(env, held_show):
     assert (got["a"].state, got["b"].state) == (ShowVideoState.HELD, ShowVideoState.FILED)
 
 
+@pytest.mark.media
 def test_approve_all_reports_the_videos_it_could_not_file(env, held_show):
     with env() as db:
         b = db.query(ShowVideo).filter_by(video_id="b").one()
@@ -205,6 +216,7 @@ def test_approve_all_reports_the_videos_it_could_not_file(env, held_show):
         }
 
 
+@pytest.mark.media
 def test_rejecting_keeps_a_sibling_whose_name_starts_with_the_same_stem(env, held_show):
     with env() as db:
         a = db.query(ShowVideo).filter_by(video_id="a").one()
@@ -224,6 +236,7 @@ def test_rejecting_keeps_a_sibling_whose_name_starts_with_the_same_stem(env, hel
     assert not os.path.exists(os.path.join(folder, "Part 1.en.srt"))
 
 
+@pytest.mark.media
 def test_a_number_below_one_is_refused(env, held_show):
     with pytest.raises(show_review.InvalidNumber):
         _approve(env, held_show, "a", season=0)
@@ -310,6 +323,7 @@ def test_approve_route_refuses_a_number_below_one(client, api_show):
     assert client.post(url, json={"episode": -3}).status_code == 422
 
 
+@pytest.mark.media
 def test_reject_keeps_the_other_held_file_when_the_show_folder_is_a_symlink(
     env, held_show, tmp_path
 ):
@@ -326,6 +340,7 @@ def test_reject_keeps_the_other_held_file_when_the_show_folder_is_a_symlink(
     assert os.path.isfile(held(env, held_show)["b"].path)
 
 
+@pytest.mark.media
 def test_reject_spares_a_held_neighbours_subtitle_when_the_folder_is_a_symlink(
     env, held_show, tmp_path
 ):

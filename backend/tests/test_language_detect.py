@@ -152,6 +152,7 @@ def test_removing_the_installed_model(client, installed):
     assert client.delete(LM).status_code == 404
 
 
+@pytest.mark.media
 def test_detect_is_409_without_the_model(client, root, worker):
     path = _media(root / "v.mkv", 2, _TONE)
     response = _detect(client, (path, 0))
@@ -164,6 +165,7 @@ def test_detect_takes_one_to_ten_items(client, root, installed, count):
     assert _detect(client, *[(str(root / "v.mkv"), 0)] * count).status_code == 422
 
 
+@pytest.mark.media
 def test_detect_stays_inside_the_folder(client, root, installed, worker, tmp_path):
     outside = _media(tmp_path / "out.mkv", 2, _TONE)
     inside = _media(root / "v.mkv", 2, _TONE)
@@ -171,6 +173,7 @@ def test_detect_stays_inside_the_folder(client, root, installed, worker, tmp_pat
     assert not worker.heard
 
 
+@pytest.mark.media
 def test_a_short_clip_is_sent_whole_with_its_code_as_the_page_uses_it(
     client, root, installed, worker
 ):
@@ -184,6 +187,7 @@ def test_a_short_clip_is_sent_whole_with_its_code_as_the_page_uses_it(
     assert [_seconds(a) for a in worker.heard] == pytest.approx([3, 3], abs=0.1)
 
 
+@pytest.mark.media
 def test_a_long_file_sends_30_seconds_from_30_percent(tmp_path, installed, worker):
     # Sound from 45 s to 50 s only, which is 15 s to 20 s into the window of 30 s to 60 s.
     gate = "volume=volume=0:enable='not(between(t,45,50))':eval=frame"
@@ -196,6 +200,7 @@ def test_a_long_file_sends_30_seconds_from_30_percent(tmp_path, installed, worke
     assert min(loud) == pytest.approx(15, abs=0.5) and max(loud) == pytest.approx(20, abs=0.5)
 
 
+@pytest.mark.media
 def test_a_track_that_cannot_be_read_names_no_language(client, root, installed, worker):
     good = _media(root / "a.mkv", 2, _TONE)
     broken = root / "b.mkv"
@@ -208,6 +213,7 @@ def test_a_track_that_cannot_be_read_names_no_language(client, root, installed, 
     ]
 
 
+@pytest.mark.media
 def test_a_model_that_cannot_run_is_an_error_not_an_unsure(client, root, installed, monkeypatch):
     def boom(*args):
         raise RuntimeError("bad model")
@@ -244,6 +250,7 @@ def test_speech_is_named_by_the_model(monkeypatch):
     assert _language_impl.detect("dir", bytes(4 * _RATE)) == ("ko", 0.88)
 
 
+@pytest.mark.media
 def test_detect_is_503_while_another_holds_the_turn(client, root, installed, worker, monkeypatch):
     path = _media(root / "v.mkv", 2, _TONE)
     monkeypatch.setattr(language_detect, "_SLOTS", threading.BoundedSemaphore(1))
@@ -253,6 +260,7 @@ def test_detect_is_503_while_another_holds_the_turn(client, root, installed, wor
     assert response.status_code == 503 and not worker.heard
 
 
+@pytest.mark.media
 def test_nothing_more_runs_once_the_page_has_gone(root, installed, worker):
     path = _media(root / "v.mkv", 2, _TONE)
 
@@ -266,6 +274,7 @@ def test_nothing_more_runs_once_the_page_has_gone(root, installed, worker):
     assert len(worker.heard) == 1
 
 
+@pytest.mark.media
 def test_the_route_stops_at_a_client_that_hung_up(client, root, installed, worker):
     path = _media(root / "v.mkv", 2, _TONE)
     body = json.dumps({"items": [{"path": path, "track": 0}] * 3}).encode()
@@ -293,6 +302,7 @@ def test_the_route_stops_at_a_client_that_hung_up(client, root, installed, worke
     assert sent[0]["status"] == 422 and not worker.heard
 
 
+@pytest.mark.media
 def test_no_database_connection_is_held_while_detecting(
     client, engine, root, installed, monkeypatch
 ):

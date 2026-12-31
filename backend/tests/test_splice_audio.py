@@ -148,6 +148,7 @@ def _merge(tmp_path, names, settings, cancel=lambda: False):
     return sp.perform_merge(list(range(1, len(paths) + 1)), paths, settings, lambda f: None, cancel)
 
 
+@pytest.mark.media
 def test_a_copy_merge_takes_the_picked_track_of_each_file(tmp_path):
     # The same two languages, in the opposite order.
     _clip(tmp_path / "a.mkv", (("jpn", 440), ("eng", 880)))
@@ -158,6 +159,7 @@ def test_a_copy_merge_takes_the_picked_track_of_each_file(tmp_path):
     assert not [p for p in os.listdir(tmp_path) if p.startswith(".compressing")]
 
 
+@pytest.mark.media
 def test_picking_a_later_track_leaves_the_video_packets_as_they_were(tmp_path):
     _clip(tmp_path / "a.mkv")
     _clip(tmp_path / "b.mkv")
@@ -176,6 +178,7 @@ def test_picking_a_later_track_leaves_the_video_packets_as_they_were(tmp_path):
     assert _video_packets(out) == expected
 
 
+@pytest.mark.media
 def test_a_failed_merge_leaves_no_temp_tracks(tmp_path, monkeypatch):
     _clip(tmp_path / "a.mkv")
     _clip(tmp_path / "b.mkv")
@@ -185,6 +188,7 @@ def test_a_failed_merge_leaves_no_temp_tracks(tmp_path, monkeypatch):
     assert sorted(os.listdir(tmp_path)) == ["a.mkv", "b.mkv"]
 
 
+@pytest.mark.media
 def test_a_cancel_while_preparing_tracks_leaves_no_temp(tmp_path):
     _clip(tmp_path / "a.mkv")
     _clip(tmp_path / "b.mkv")
@@ -222,6 +226,7 @@ def _reorder(path, *maps):
     source.unlink()
 
 
+@pytest.mark.media
 def test_files_whose_streams_are_ordered_differently_keep_their_sound(tmp_path):
     _clip(tmp_path / "a.mkv")
     _clip(tmp_path / "b.mkv")
@@ -239,6 +244,7 @@ def _with_a_long_unpicked_track(path):
     subprocess.run([*args, "-c:a", "aac", str(path)], check=True, capture_output=True)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("verdict", ["copy", "reencode"])
 def test_a_longer_track_that_is_left_out_does_not_stretch_the_merge(tmp_path, verdict):
     _with_a_long_unpicked_track(tmp_path / "a.mkv")

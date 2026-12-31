@@ -52,6 +52,7 @@ def _hidden_leftovers(folder):
     return [n for n in os.listdir(folder) if n.startswith(".parallax-tags")]
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_rewrite_replaces_file_and_keeps_mtime_and_mode(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=Old", "artist=Art")
@@ -66,6 +67,7 @@ def test_apply_rewrite_replaces_file_and_keeps_mtime_and_mode(tmp_path):
     assert sorted(os.listdir(tmp_path)) == ["a.mp3"]
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_verify_failure_leaves_original_untouched(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -77,6 +79,7 @@ def test_apply_verify_failure_leaves_original_untouched(tmp_path, monkeypatch):
     assert _hidden_leftovers(tmp_path) == []
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_refuses_when_free_space_short(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -90,6 +93,7 @@ def test_apply_refuses_when_free_space_short(tmp_path, monkeypatch):
     assert open(p, "rb").read() == original
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_refuses_hard_linked_rewrite(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -99,6 +103,7 @@ def test_apply_refuses_hard_linked_rewrite(tmp_path):
     assert _fields(str(tmp_path / "b.mp3"))["title"] == "Old"
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_verify_checks_stream_count(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -121,6 +126,7 @@ def test_apply_verify_checks_stream_count(tmp_path, monkeypatch):
     assert _fields(p)["title"] == "Old"
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_verify_duration_tolerance(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -134,6 +140,7 @@ def test_apply_verify_duration_tolerance(tmp_path, monkeypatch):
     assert _fields(p)["title"] == "A"
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_clear_verifies_field_gone(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=Old", "comment=c")
@@ -142,6 +149,7 @@ def test_apply_clear_verifies_field_gone(tmp_path):
     assert _fields(p) == {"title": "Old"}
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_value_with_control_characters_is_refused(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -154,6 +162,7 @@ def test_apply_value_with_control_characters_is_refused(tmp_path):
     assert open(p, "rb").read() != original
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_blank_value_clears(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=Old", "artist=A")
@@ -161,6 +170,7 @@ def test_apply_blank_value_clears(tmp_path):
     assert _fields(p) == {"title": "Old"}
 
 
+@pytest.mark.media
 @needs_exiftool
 def test_apply_unknown_field_fails_that_file_only(tmp_path):
     p = _image(tmp_path / "a.jpg")
@@ -169,6 +179,7 @@ def test_apply_unknown_field_fails_that_file_only(tmp_path):
     assert _hidden_leftovers(tmp_path) == []
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_temp_is_hidden_and_in_the_same_folder(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -198,6 +209,7 @@ def test_apply_read_only_format_reports_the_plans_reason(tmp_path):
     assert out.status == "failed" and "this format" in out.message
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_logs_no_tag_text(tmp_path, caplog):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -208,6 +220,7 @@ def test_apply_logs_no_tag_text(tmp_path, caplog):
     assert secret not in caplog.text
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @needs_mkv
 def test_apply_in_place_failure_triggers_restore(tmp_path, monkeypatch):
@@ -238,6 +251,7 @@ def test_apply_in_place_failure_triggers_restore(tmp_path, monkeypatch):
     assert f["artist"] == "A" and f["title"] == "Seg"
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @needs_mkv
 @needs_exiftool
@@ -275,6 +289,7 @@ def test_apply_dispatches_by_extension(tmp_path, monkeypatch):
     assert calls == ["edit_with_ffmpeg"]
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_stale_temp_from_a_previous_run_does_not_break_it(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -285,6 +300,7 @@ def test_apply_stale_temp_from_a_previous_run_does_not_break_it(tmp_path):
     assert _fields(p)["title"] == "New"
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_sweeps_old_stale_temps_but_leaves_young_ones(tmp_path):
     import time
@@ -304,6 +320,7 @@ def test_apply_sweeps_old_stale_temps_but_leaves_young_ones(tmp_path):
     assert young.exists() and unrelated.exists()
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_fails_when_the_file_was_replaced_while_it_was_being_edited(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -322,6 +339,7 @@ def test_apply_fails_when_the_file_was_replaced_while_it_was_being_edited(tmp_pa
     assert _hidden_leftovers(tmp_path) == []
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_collateral_new_field_appearing_fails(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old")
@@ -338,6 +356,7 @@ def test_apply_collateral_new_field_appearing_fails(tmp_path, monkeypatch):
     assert open(p, "rb").read() == original
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_collateral_change_to_another_field_fails(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=Old", "artist=Keep")
@@ -354,6 +373,7 @@ def test_apply_collateral_change_to_another_field_fails(tmp_path, monkeypatch):
     assert open(p, "rb").read() == original
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_raw_tag_add_and_clear_verify(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=T")
@@ -363,6 +383,7 @@ def test_apply_raw_tag_add_and_clear_verify(tmp_path):
     assert "MOOD" not in organize_tags.read_tags(p, full=True)["raw"]
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_refuses_unsafe_raw_names(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=T")
@@ -371,6 +392,7 @@ def test_apply_refuses_unsafe_raw_names(tmp_path):
     assert _fields(p) == {"title": "T"}
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_track_and_mp4_numbers_verify(tmp_path):
     p = _audio(tmp_path / "a.m4a", "title=T", args=["-c:a", "aac"])
@@ -379,6 +401,7 @@ def test_apply_track_and_mp4_numbers_verify(tmp_path):
     assert _fields(p)["track"].split("/")[0] == "3"
 
 
+@pytest.mark.media
 @needs_exiftool
 def test_apply_image_date_keywords_and_gps_verify(tmp_path):
     p = _image(tmp_path / "a.jpg")
@@ -394,6 +417,7 @@ def test_apply_image_date_keywords_and_gps_verify(tmp_path):
     assert not [k for k in raw if k.startswith("GPS:")]
 
 
+@pytest.mark.media
 @needs_exiftool
 def test_apply_image_keeps_mtime_and_leaves_no_temp(tmp_path):
     p = _image(tmp_path / "a.png")
@@ -403,6 +427,7 @@ def test_apply_image_keeps_mtime_and_leaves_no_temp(tmp_path):
     assert sorted(os.listdir(tmp_path)) == ["a.png"]
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_mkv_keeps_mtime(tmp_path):
     if shutil.which("mkvpropedit") is None:
@@ -413,6 +438,7 @@ def test_apply_mkv_keeps_mtime(tmp_path):
     assert os.stat(p).st_mtime_ns == 1_600_000_000_000_000_000
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_same_file_twice_at_once_is_serialised(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=T")
@@ -433,6 +459,7 @@ def test_apply_same_file_twice_at_once_is_serialised(tmp_path):
     assert _fields(p) == {"title": "T", "artist": "A", "album": "B"}
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_leaves_no_lock_behind_once_a_file_is_done(tmp_path):
     p = _audio(tmp_path / "a.mp3", "title=T")
@@ -441,6 +468,7 @@ def test_apply_leaves_no_lock_behind_once_a_file_is_done(tmp_path):
     assert apply._locks == {}
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_keeps_the_lock_while_another_request_waits_for_it(tmp_path, monkeypatch):
     p = _audio(tmp_path / "a.mp3", "title=T")
@@ -469,6 +497,7 @@ def test_apply_keeps_the_lock_while_another_request_waits_for_it(tmp_path, monke
     assert apply._locks == {}
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_keeps_cover_art_and_other_frames(tmp_path):
     from mutagen.id3 import APIC, ID3

@@ -121,6 +121,7 @@ def test_fold_honours_cancel_between_chunks():
     assert len(seen) < 10
 
 
+@pytest.mark.media
 def test_sine_wav_gives_1024_sane_buckets(tmp_path):
     p = tmp_path / "s.wav"
     _wav(p, seconds=10.0)
@@ -129,6 +130,7 @@ def test_sine_wav_gives_1024_sane_buckets(tmp_path):
     assert min(out) > 180
 
 
+@pytest.mark.media
 def test_decode_with_a_known_duration_uses_the_streaming_fold(tmp_path):
     p = tmp_path / "d.wav"
     _wav(p, seconds=3.0)
@@ -136,6 +138,7 @@ def test_decode_with_a_known_duration_uses_the_streaming_fold(tmp_path):
     assert len(out) == 1024 and max(out) == 255
 
 
+@pytest.mark.media
 def test_decode_without_a_duration_buffers_and_still_returns_1024(tmp_path):
     p = tmp_path / "u.wav"
     _wav(p, seconds=3.0)
@@ -143,6 +146,7 @@ def test_decode_without_a_duration_buffers_and_still_returns_1024(tmp_path):
     assert len(out) == 1024 and max(out) == 255
 
 
+@pytest.mark.media
 def test_stereo_and_other_rates_are_downmixed_and_resampled(tmp_path):
     p = tmp_path / "st.wav"
     _wav(p, seconds=1.5, rate=44100, channels=2)
@@ -150,18 +154,21 @@ def test_stereo_and_other_rates_are_downmixed_and_resampled(tmp_path):
     assert len(out) == 1024 and max(out) == 255
 
 
+@pytest.mark.media
 def test_silent_wav_is_all_zero(tmp_path):
     p = tmp_path / "z.wav"
     _wav(p, amp=0.0)
     assert op.compute_peaks(str(p)) == bytes(1024)
 
 
+@pytest.mark.media
 def test_tiny_wav_still_returns_1024_bytes(tmp_path):
     p = tmp_path / "t.wav"
     _wav(p, seconds=0.05)
     assert len(op.compute_peaks(str(p))) == 1024
 
 
+@pytest.mark.media
 def test_garbage_is_a_typed_decode_error(tmp_path):
     p = tmp_path / "g.mp3"
     p.write_bytes(b"this is not audio" * 50)
@@ -169,6 +176,7 @@ def test_garbage_is_a_typed_decode_error(tmp_path):
         op.compute_peaks(str(p))
 
 
+@pytest.mark.media
 def test_cancel_stops_the_decode(tmp_path):
     p = tmp_path / "c.wav"
     _wav(p, seconds=5.0)
@@ -252,6 +260,7 @@ def _jobs(c):
         s.close()
 
 
+@pytest.mark.media
 def test_first_call_is_202_then_the_stored_bytes(pk):
     rid, d = _add_root(pk)
     _wav(d / "a.wav")
@@ -283,6 +292,7 @@ def test_one_request_per_file_in_a_folder_creates_one_job(pk):
     assert json.loads(jobs[0].settings) == {"library_id": rid, "folder": ""}
 
 
+@pytest.mark.media
 def test_the_batch_stores_every_file_and_finishes_at_100(pk):
     rid, d = _add_root(pk)
     for n in "abcde":
@@ -319,6 +329,7 @@ def test_twenty_requests_across_a_folder_still_make_one_job(pk):
     assert len(_jobs(pk)) == 1
 
 
+@pytest.mark.media
 def test_a_decode_failure_marks_only_that_file_and_continues(pk):
     rid, d = _add_root(pk)
     _wav(d / "good.wav")
@@ -370,6 +381,7 @@ def test_bad_path_is_400(pk):
     assert _get(pk, "../x.wav").status_code == 400
 
 
+@pytest.mark.media
 def test_a_changed_file_recomputes(pk):
     rid, d = _add_root(pk)
     _wav(d / "a.wav", amp=0.0)
@@ -386,6 +398,7 @@ def test_a_changed_file_recomputes(pk):
     assert r.status_code == 200 and max(r.content) == 255
 
 
+@pytest.mark.media
 def test_a_changed_file_clears_a_failed_marker(pk):
     rid, d = _add_root(pk)
     (d / "a.wav").write_bytes(b"junk" * 100)
@@ -421,6 +434,7 @@ def test_a_fresh_folder_creates_no_job_and_answers_at_once(pk):
     assert pk.queued == [] and _jobs(pk) == []
 
 
+@pytest.mark.media
 def test_two_roots_keep_separate_folder_jobs(pk):
     r1, d1 = _add_root(pk, "one")
     r2, d2 = _add_root(pk, "two")
@@ -440,6 +454,7 @@ def test_two_roots_keep_separate_folder_jobs(pk):
     assert max(_get(pk, "sub/a.wav", r2).content) == 255
 
 
+@pytest.mark.media
 def test_cancelling_mid_batch_keeps_the_finished_files(pk, monkeypatch):
     rid, d = _add_root(pk)
     for n in "abcde":
@@ -476,6 +491,7 @@ def test_job_settings_carry_root_and_folder(pk):
     assert json.loads(job.settings) == {"library_id": rid, "folder": "sub"}
 
 
+@pytest.mark.media
 def test_two_batch_jobs_decode_through_the_two_slots(pk, monkeypatch):
     rid, d = _add_root(pk)
     live, high, gate = [0], [0], threading.Lock()

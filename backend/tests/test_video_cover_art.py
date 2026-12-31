@@ -9,6 +9,8 @@ import app.services.toolbox as tb
 from app.services import compressor
 from app.services.retry_cpu import software_encoder
 
+pytestmark = pytest.mark.media
+
 _FONT = b"not really a font"
 
 

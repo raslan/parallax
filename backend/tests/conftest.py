@@ -1,5 +1,7 @@
 import os
 import shutil
+import subprocess
+from multiprocessing.process import BaseProcess
 
 import pytest
 from fastapi.testclient import TestClient
@@ -10,6 +12,53 @@ from app.database import Base, get_db
 from app.main import app
 from app.models.auth import AuthSession, User
 from app.services import auth as auth_svc
+
+_MEDIA_TOOLS = {"ffmpeg", "ffprobe", "exiftool", "mkvmerge", "mkvextract", "mkvpropedit"}
+_STARTS_THE_APP = {"client", "anon_client"}
+_started: list[tuple[str, str]] = []  # (program, the label that allows it), this test
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:
+        if _STARTS_THE_APP & set(item.fixturenames):
+            item.add_marker(pytest.mark.heavy)
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_runtest_setup():
+    _started.clear()  # what loading Python modules started belongs to no test
+
+
+_popen, _start = subprocess.Popen.__init__, BaseProcess.start
+
+
+def _watched_popen(self, args, *rest, **kwargs):
+    first = args if isinstance(args, str) else next(iter(args), "")
+    program = os.path.basename((str(first).split() or [""])[0])
+    _started.append((program, "media" if program in _MEDIA_TOOLS else "heavy"))
+    return _popen(self, args, *rest, **kwargs)
+
+
+def _watched_start(self):
+    _started.append(("a worker process", "heavy"))
+    return _start(self)
+
+
+subprocess.Popen.__init__ = _watched_popen
+BaseProcess.start = _watched_start
+
+
+@pytest.fixture(autouse=True)
+def _only_labelled_tests_start_programs(request):
+    """A test without a label belongs to the fast suite, which starts nothing."""
+    yield
+    started = _started.copy()
+    _started.clear()
+    labels = {mark.name for mark in request.node.iter_markers()}
+    allowed = {"media", "heavy"} if "media" in labels else labels & {"heavy"}
+    wrong = {f"{p} needs @pytest.mark.{label}" for p, label in started if label not in allowed}
+    assert not wrong, f"{', '.join(sorted(wrong))} (docs: backend/CLAUDE.md, Testing)"
+
 
 TEST_DB_URL = f"sqlite:///{os.path.join(os.environ.get('DATA_DIR', '.'), 'test_images.db')}"
 
@@ -256,6 +305,14 @@ def lib_env(client, engine, tmp_path, monkeypatch):
         thumbs=thumbs,
     )
     wipe()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _the_apps_own_database():
+    """Code that opens its own session must not need another test to have started the app first."""
+    from app.database import engine as own
+
+    Base.metadata.create_all(bind=own)
 
 
 @pytest.fixture(scope="session")

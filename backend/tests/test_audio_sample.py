@@ -15,6 +15,8 @@ from app.main import app
 from app.services import audio_sample
 from app.services.audio_sample import SampleBusy, SampleError, sample_track
 
+pytestmark = pytest.mark.media
+
 AC = "/api/audio-controls"
 _TONE = "sine=frequency=440:sample_rate=48000"
 _QUIET = "anullsrc=r=48000:cl=stereo"

@@ -11,6 +11,9 @@ from app.models.settings import set_setting
 def jobs(engine, monkeypatch):
     Session = sessionmaker(bind=engine)
     monkeypatch.setattr("app.database.SessionLocal", Session)
+    with Session() as s:  # other tests leave jobs behind, and these count every waiting one
+        s.query(Job).delete()
+        s.commit()
 
     def add(type_, status, settings="__path__", path="/m/a", **kw):
         s = Session()

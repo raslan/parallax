@@ -11,7 +11,7 @@ from app.services import audio_scanner
 from app.services import audio_toolbox as at
 from tests.audio_samples import ffmpeg, needs_ffmpeg
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 SOURCES = {
     **{

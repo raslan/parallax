@@ -217,6 +217,7 @@ def test_a_toolbox_fix_of_a_file_being_compressed_is_409(lib):
     assert r.status_code == 409
 
 
+@pytest.mark.media
 def test_audio_jobs_refuse_each_others_files(lib):
     _, ids, _ = _seed(lib, AudioLibrary, AudioFile, 1, "mp3", codec_name="mp3", duration=60.0)
     assert lib.client.post(
@@ -362,6 +363,7 @@ def test_a_crashed_job_frees_its_files(monkeypatch):
     job_files.claim(2, "video", [A])
 
 
+@pytest.mark.heavy
 def test_a_job_removed_while_it_waits_for_its_turn_never_runs(monkeypatch):
     monkeypatch.setattr("app.services.stats.record_finished_job", lambda job_id: None)
     ran = []

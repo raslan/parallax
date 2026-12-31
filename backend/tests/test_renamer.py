@@ -1,3 +1,6 @@
+import pytest
+
+
 def test_guess_file_episodes_standard_naming():
     from app.services.renamer import guess_file_episodes
 
@@ -150,6 +153,7 @@ def test_compute_ops_season_zero_is_not_coerced_to_one(tmp_path):
     )
 
 
+@pytest.mark.media
 def test_preview_season_zero_reaches_nfo_and_artwork(tmp_path, client):
     src = tmp_path / "bad.name"
     src.mkdir()

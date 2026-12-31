@@ -6,7 +6,7 @@ from app.services import audio_compressor as ac
 from app.services import audio_toolbox as at
 from tests.audio_samples import needs_ffmpeg, stated_length, tone
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 
 @pytest.fixture(autouse=True)

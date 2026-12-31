@@ -146,6 +146,7 @@ def test_file_headers_and_safe_type(obs, tree):
     assert Image.open(io.BytesIO(r.content)).size == (40, 20)
 
 
+@pytest.mark.media
 def test_file_serves_a_range(obs, tree):
     r = obs.get(f"{API}/file", params={"path": "a.mp3"}, headers={"Range": "bytes=0-3"})
     assert r.status_code == 206
@@ -248,6 +249,7 @@ def test_same_path_in_two_roots_gets_two_thumbnails(obs, tree, tmp_path):
     assert len([n for n in os.listdir(thumbs.folder("image")) if n.endswith(".webp")]) == 2
 
 
+@pytest.mark.media
 def test_a_converted_mp3_lands_in_its_librarys_audio_folder(obs, tree, converter):
     _add_audio(obs, tree, "old.wma")
     assert obs.get(f"{API}/file", params={"path": "old.wma"}).status_code == 200
@@ -326,6 +328,7 @@ def test_a_stale_marker_is_retried(obs, tree, monkeypatch):
     assert calls == [1]
 
 
+@pytest.mark.media
 def test_the_placeholder_is_deterministic(obs, tree):
     a = obs.get(f"{API}/thumbnail", params={"path": "bad.jpg"}).content
     b = obs.get(f"{API}/thumbnail", params={"path": "v.mp4"}).content
@@ -376,6 +379,7 @@ def converter(monkeypatch):
     return seen
 
 
+@pytest.mark.media
 def test_audio_a_browser_cannot_play_is_sent_as_an_mp3_copy(obs, tree, converter):
     _add_audio(obs, tree, "old.wma")
     r = obs.get(f"{API}/file", params={"path": "old.wma"})
@@ -388,6 +392,7 @@ def test_audio_a_browser_cannot_play_is_sent_as_an_mp3_copy(obs, tree, converter
     )
 
 
+@pytest.mark.media
 def test_the_mp3_copy_is_made_once_and_serves_a_range(obs, tree, converter):
     _add_audio(obs, tree, "old.wma")
     obs.get(f"{API}/file", params={"path": "old.wma"})
@@ -396,6 +401,7 @@ def test_the_mp3_copy_is_made_once_and_serves_a_range(obs, tree, converter):
     assert len(converter) == 1
 
 
+@pytest.mark.media
 def test_a_changed_file_gets_a_new_mp3_copy(obs, tree, converter):
     _add_audio(obs, tree, "old.wma")
     obs.get(f"{API}/file", params={"path": "old.wma"})
@@ -415,12 +421,14 @@ def test_audio_that_will_not_convert_is_a_422_and_is_not_retried(obs, tree, monk
     assert len(calls) == 1
 
 
+@pytest.mark.media
 def test_audio_browsers_play_is_not_converted(obs, tree, converter):
     r = obs.get(f"{API}/file", params={"path": "a.mp3"})
     assert r.status_code == 200 and r.headers["content-type"] == "audio/mpeg"
     assert r.content == b"0123456789" * 10 and converter == []
 
 
+@pytest.mark.media
 def test_a_copy_swept_away_before_it_is_opened_is_made_again(obs, tree, monkeypatch):
     _add_audio(obs, tree, "old.wma")
     made = []
@@ -471,6 +479,7 @@ def test_every_scanned_media_extension_has_a_content_type():
     assert missing == set()
 
 
+@pytest.mark.media
 def test_converting_audio_starts_a_sweep_with_the_larger_audio_cap(
     obs, tree, converter, monkeypatch
 ):

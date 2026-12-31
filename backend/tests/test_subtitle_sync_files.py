@@ -196,6 +196,7 @@ def test_sync_files_every_video_failing_fails_the_job(tmp_path, fs_db, monkeypat
     assert settings["results"][0]["status"] == "failed"
 
 
+@pytest.mark.heavy
 def test_cancel_kills_a_running_sync_engine_and_raises(tmp_path, monkeypatch):
     import sys
     import threading

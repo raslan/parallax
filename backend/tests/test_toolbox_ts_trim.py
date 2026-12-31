@@ -5,7 +5,7 @@ import pytest
 from app.services import toolbox
 from tests.audio_samples import ffmpeg, needs_ffmpeg
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 
 @pytest.fixture(autouse=True)

@@ -600,6 +600,7 @@ def _run_cmd(c, src, dst, audio=None, **kw):
     subprocess.run(cmd, check=True, capture_output=True)
 
 
+@pytest.mark.media
 def test_compress_keeps_every_track_flag_font_and_chapter_of_a_dual_audio_mkv(
     tmp_path, monkeypatch
 ):
@@ -633,6 +634,7 @@ def test_compress_keeps_every_track_flag_font_and_chapter_of_a_dual_audio_mkv(
     assert [ch["tags"]["title"] for ch in probed["chapters"]] == ["c1", "c2"]
 
 
+@pytest.mark.media
 def test_compress_to_mp4_converts_text_subs_and_leaves_out_what_mp4_cannot_hold(
     tmp_path, monkeypatch
 ):
@@ -775,6 +777,7 @@ def _audio_info(path):
     return json.loads(out)["streams"]
 
 
+@pytest.mark.media
 def test_auto_converts_only_the_ac3_track_and_keeps_both_languages_and_the_default(
     tmp_path, monkeypatch
 ):
@@ -795,6 +798,7 @@ def test_auto_converts_only_the_ac3_track_and_keeps_both_languages_and_the_defau
     assert (first["disposition"]["default"], second["disposition"]["default"]) == (1, 0)
 
 
+@pytest.mark.media
 def test_reencode_stereo_folds_the_surround_track_and_keeps_the_stereo_one(tmp_path, monkeypatch):
     import app.services.compressor as c
     from app.services.splice import software_encoder
@@ -851,6 +855,7 @@ def test_a_converted_track_and_the_encoded_picture_drop_their_old_statistics_tag
     assert cmd[cmd.index("-metadata:s:v:0") + 1] == "BPS="
 
 
+@pytest.mark.media
 def test_the_old_bitrate_tag_does_not_survive_a_conversion_but_a_copied_track_keeps_its_own(
     tmp_path, monkeypatch
 ):
@@ -1084,6 +1089,7 @@ def _picture(path):
     ).stdout.strip()
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("codec, encoder", [("h264", "libx264"), ("hevc", "libx265")])
 @pytest.mark.parametrize(
     "size, pix_fmt, expected",
@@ -1286,6 +1292,7 @@ def _refused(path, match):
     assert sorted(os.listdir(os.path.dirname(path))) == before
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("languages", [("kor", "kor", "kor"), ("", ""), ("deu", "ger")])
 def test_tracks_in_one_language_come_out_as_one(tmp_path, languages):
     src = _voices(tmp_path, *languages)
@@ -1301,6 +1308,7 @@ def test_tracks_in_one_language_come_out_as_one(tmp_path, languages):
         assert _tone_level(heard, 440 * (n + 1)) > 0.05, n
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("languages", [("jpn", "eng"), ("", "eng")])
 def test_tracks_in_different_languages_are_kept_and_the_log_says_why(tmp_path, languages):
     src = _voices(tmp_path, *languages)
@@ -1312,6 +1320,7 @@ def test_tracks_in_different_languages_are_kept_and_the_log_says_why(tmp_path, l
     assert "not combined: tracks differ in language" in notes
 
 
+@pytest.mark.media
 def test_a_file_with_one_track_is_left_to_the_audio_mode(tmp_path, monkeypatch):
     src = _voices(tmp_path, "jpn", codec="ac3")
     commands = _record_commands(monkeypatch)
@@ -1324,6 +1333,7 @@ def test_a_file_with_one_track_is_left_to_the_audio_mode(tmp_path, monkeypatch):
     assert not any("combine" in note for note in notes)
 
 
+@pytest.mark.media
 def test_copy_still_encodes_the_combined_track_and_copies_the_ones_it_leaves(tmp_path):
     same = _voices(tmp_path, "kor", "kor", name="same.mkv", codec="ac3")
     mixed = _voices(tmp_path, "jpn", "eng", name="mixed.mkv", codec="ac3")
@@ -1337,6 +1347,7 @@ def test_copy_still_encodes_the_combined_track_and_copies_the_ones_it_leaves(tmp
     assert [t.codec for t in probe_tracks(mixed)] == ["ac3", "ac3"]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("audio", "channels", "bitrate"),
     [
@@ -1362,6 +1373,7 @@ def test_the_combined_track_follows_the_quality_and_stereo_picks(
     assert commands[0][commands[0].index("-b:a:0") + 1] == bitrate
 
 
+@pytest.mark.media
 def test_a_loud_combined_track_folded_to_stereo_does_not_clip(tmp_path):
     loud = _wave("'" + "|".join(["0.9*sin(2*PI*440*t)"] * 6) + "':c=5.1")
     src = _voices(tmp_path, "jpn", "jpn", codec="flac", sources=(loud, loud))
@@ -1375,6 +1387,7 @@ def test_a_loud_combined_track_folded_to_stereo_does_not_clip(tmp_path):
     assert _tone_level(heard, 1320) < 0.01
 
 
+@pytest.mark.media
 def test_lossless_tracks_in_matroska_combine_losslessly(tmp_path):
     src = _voices(tmp_path, "jpn", "jpn", codec="flac")
 
@@ -1384,6 +1397,7 @@ def test_lossless_tracks_in_matroska_combine_losslessly(tmp_path):
     assert [t.codec for t in probe_tracks(final)] == ["flac"]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(("name", "out"), [("a.mp4", ".mp4"), ("a.mov", ".mov"), ("a.avi", ".mkv")])
 def test_the_combined_track_keeps_its_language_in_every_container(tmp_path, name, out):
     # QuickTime writes French as `fra`, and drops `fre` without a word.
@@ -1402,6 +1416,7 @@ def test_the_combined_track_keeps_its_language_in_every_container(tmp_path, name
     assert track.language == ("" if name.endswith(".avi") else "fre")
 
 
+@pytest.mark.media
 def test_combining_keeps_the_other_streams_and_drops_the_old_statistics(tmp_path):
     src = _dual_audio_mkv(tmp_path)
     same = str(tmp_path / "same.mkv")
@@ -1438,6 +1453,7 @@ def test_combining_keeps_the_other_streams_and_drops_the_old_statistics(tmp_path
     assert "2 audio tracks combined into one AAC 192k track" in notes
 
 
+@pytest.mark.media
 def test_each_mixed_track_has_an_input_of_its_own_and_ac3_is_read_without_drc(
     tmp_path, monkeypatch
 ):
@@ -1453,6 +1469,7 @@ def test_each_mixed_track_has_an_input_of_its_own_and_ac3_is_read_without_drc(
     assert cmd[cmd.index("-max_error_rate") + 1] == "0.01"
 
 
+@pytest.mark.media
 def test_combine_refuses_a_track_starting_over_a_minute_late(tmp_path, monkeypatch):
     late = ("-itsoffset", "150", "-f", "lavfi", "-i", "sine=f=880:r=48000:d=2")
     src = _voices(tmp_path, "jpn", "jpn", seconds=155, sources=(_wave("0", 155), late))
@@ -1461,6 +1478,7 @@ def test_combine_refuses_a_track_starting_over_a_minute_late(tmp_path, monkeypat
     _refused(src, "Audio track 2 starts 2 minutes into the file")
 
 
+@pytest.mark.media
 def test_combine_refuses_a_layer_that_cannot_be_decoded(tmp_path):
     src = _voices(tmp_path, "jpn", "jpn")
     out = subprocess.run(
@@ -1479,6 +1497,7 @@ def test_combine_refuses_a_layer_that_cannot_be_decoded(tmp_path):
     _refused(src, "could not be decoded cleanly")
 
 
+@pytest.mark.media
 def test_a_short_mix_never_replaces_the_file(tmp_path, monkeypatch):
     src = _voices(tmp_path, "jpn", "jpn")
     real = compress_audio.mix_filter
@@ -1491,6 +1510,7 @@ def test_a_short_mix_never_replaces_the_file(tmp_path, monkeypatch):
     _refused(src, "The combined track came out 1 s long")
 
 
+@pytest.mark.media
 def test_a_layout_aac_cannot_label_never_replaces_the_file(tmp_path):
     wide = _wave("'" + "|".join(["0.1*sin(2*PI*440*t)"] * 8) + "':c=7.1(wide)")
     stereo = _wave("'0.1*sin(2*PI*440*t)|0.1*sin(2*PI*660*t)':c=stereo")
@@ -1531,6 +1551,7 @@ def test_with_combine_off_the_command_is_what_it_always_was(monkeypatch, tmp_pat
     ]  # fmt: skip
 
 
+@pytest.mark.media
 def test_combine_preview_matches_what_the_job_does(client, engine, tmp_path):
     wanted = {
         "same.mkv": ("kor", "kor"),
@@ -1652,6 +1673,7 @@ def _onsets(path):
     return found
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("name", "codec", "extra"),
     [
@@ -1673,6 +1695,7 @@ def test_a_combined_layer_keeps_its_place_against_the_picture(tmp_path, name, co
     assert _onsets(final) == pytest.approx({440: 1.0, 880: 3.5}, abs=0.03)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("name", "codec", "extra"),
     [
@@ -1690,6 +1713,7 @@ def test_combine_refuses_a_file_whose_tracks_would_slide(tmp_path, name, codec, 
     _refused(src, "would lose its sync with the picture")
 
 
+@pytest.mark.media
 def test_a_transport_stream_that_keeps_its_tracks_is_still_compressed(tmp_path):
     src = _voices(tmp_path, "jpn", "eng", name="a.ts")
 
@@ -1724,6 +1748,7 @@ def test_combine_preview_leaves_out_a_file_the_job_would_refuse(client, engine, 
     assert body == {"combine_ids": [mkv], "skipped_ids": []}
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("stderr", "shown", "device_retry"),
     [
@@ -1767,6 +1792,7 @@ def _covered_mp4(folder):
     return path
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("caller", ["compress", "audio controls"])
 def test_the_combined_track_goes_before_the_subtitles_of_an_mp4_with_a_cover(tmp_path, caller):
     src = _covered_mp4(tmp_path)

@@ -24,7 +24,7 @@ from tests.audio_samples import (
 )
 from tests.obs_helpers import add_files, add_folder
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 TAGS = ";FFMETADATA1\ntitle=Talk\nartist=Someone\n"
 CHAPTERS = "".join(

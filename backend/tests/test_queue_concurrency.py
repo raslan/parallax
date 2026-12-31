@@ -2,7 +2,11 @@ import asyncio
 import threading
 import time
 
+import pytest
+
 from app import queue
+
+pytestmark = pytest.mark.heavy
 
 
 def _reset(n: int) -> None:

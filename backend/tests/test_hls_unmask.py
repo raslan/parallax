@@ -150,6 +150,7 @@ def test_a_segment_is_fetched_once_even_if_asked_for_twice():
     assert [u for u, _ in up.requests].count("https://cdn.example/a/one.image?sig=1") == 1
 
 
+@pytest.mark.heavy
 def test_server_round_trip_on_loopback():
     up = Upstream(
         {
@@ -305,6 +306,7 @@ def test_playlists_the_fix_would_break_are_refused_with_a_reason(tag):
         unmasker.serve(ROOT_PATH)
 
 
+@pytest.mark.heavy
 def test_a_refused_playlist_is_a_502_with_the_reason_over_the_wire():
     text = "#EXTM3U\n#EXT-X-BYTERANGE:1000@0\n#EXTINF:10,\nhttps://cdn.example/a.image\n"
     up = Upstream({"https://site.example/p/index.m3u8": text.encode()})

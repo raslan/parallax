@@ -5,6 +5,8 @@ import pytest
 
 from app.services import keyframes
 
+pytestmark = pytest.mark.media
+
 needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs ffmpeg")
 
 

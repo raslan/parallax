@@ -48,6 +48,7 @@ def test_latest_release_picks_this_cpu():
         node_runtime.latest_release(shasums, "riscv64")
 
 
+@pytest.mark.heavy
 def test_update_installs_then_skips_when_current(release, tmp_path):
     _, seen = release
     node_runtime.update_node()
@@ -56,6 +57,7 @@ def test_update_installs_then_skips_when_current(release, tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["node"]
 
 
+@pytest.mark.heavy
 def test_bad_checksum_keeps_the_old_copy(release, tmp_path):
     served, _ = release
     (tmp_path / "node").write_text("old")
@@ -65,6 +67,7 @@ def test_bad_checksum_keeps_the_old_copy(release, tmp_path):
     assert [p.name for p in tmp_path.iterdir()] == ["node"]
 
 
+@pytest.mark.heavy
 def test_ensure_leaves_an_installed_copy_alone(release, tmp_path):
     _, seen = release
     node_runtime.update_node()

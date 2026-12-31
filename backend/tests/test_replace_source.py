@@ -116,6 +116,7 @@ def media(tmp_path):
     return folder
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @pytest.mark.parametrize("keep", [True, False], ids=["keep", "delete"])
 @pytest.mark.parametrize("name,result,job", JOBS, ids=IDS)
@@ -132,6 +133,7 @@ def test_a_failed_move_off_the_scratch_disk_leaves_the_source(
     assert list(scratch.iterdir()) == []
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @pytest.mark.parametrize("keep", [True, False], ids=["keep", "delete"])
 @pytest.mark.parametrize("name,result,job", JOBS, ids=IDS)

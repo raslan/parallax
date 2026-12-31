@@ -105,6 +105,7 @@ def run_all(*ids):
     asyncio.run(go())
 
 
+@pytest.mark.media
 def test_unset_concurrency_follows_the_downloads_setting(env, tmp_path, listing, downloads):
     put(env, max_concurrent_downloads=2)
     sid = make_show(env, tmp_path, "Alpha")
@@ -114,6 +115,7 @@ def test_unset_concurrency_follows_the_downloads_setting(env, tmp_path, listing,
     assert set(downloads["ceiling"]) == {2}
 
 
+@pytest.mark.media
 def test_shows_value_lowers_the_pool(env, tmp_path, listing, downloads):
     put(env, max_concurrent_downloads=3, shows_concurrent_downloads=1)
     sid = make_show(env, tmp_path, "Alpha")
@@ -122,6 +124,7 @@ def test_shows_value_lowers_the_pool(env, tmp_path, listing, downloads):
     assert downloads["peak"] == 1
 
 
+@pytest.mark.media
 def test_shows_value_never_passes_the_downloads_limit(env, tmp_path, listing, downloads):
     put(env, max_concurrent_downloads=2, shows_concurrent_downloads=5)
     sid = make_show(env, tmp_path, "Alpha")
@@ -130,6 +133,7 @@ def test_shows_value_never_passes_the_downloads_limit(env, tmp_path, listing, do
     assert downloads["peak"] == 2
 
 
+@pytest.mark.media
 def test_zero_means_same_as_downloads(env, tmp_path, listing, downloads):
     put(env, max_concurrent_downloads=3, shows_concurrent_downloads=0)
     sid = make_show(env, tmp_path, "Alpha")
@@ -138,6 +142,7 @@ def test_zero_means_same_as_downloads(env, tmp_path, listing, downloads):
     assert downloads["peak"] == 3
 
 
+@pytest.mark.media
 def test_two_shows_at_once_share_one_pool(env, tmp_path, listing, downloads):
     put(env, max_concurrent_downloads=3, shows_concurrent_downloads=2)
     a = make_show(env, tmp_path, "Alpha")
@@ -150,6 +155,7 @@ def test_two_shows_at_once_share_one_pool(env, tmp_path, listing, downloads):
         assert db.query(ShowVideo).count() == 8
 
 
+@pytest.mark.media
 def test_delay_separates_videos_but_not_the_first_or_the_last(
     env, tmp_path, listing, downloads, waits
 ):
@@ -160,6 +166,7 @@ def test_delay_separates_videos_but_not_the_first_or_the_last(
     assert [w for w, _ in waits] == [30, 30]
 
 
+@pytest.mark.media
 def test_a_single_video_never_waits(env, tmp_path, listing, downloads, waits):
     put(env, shows_delay_seconds=30)
     sid = make_show(env, tmp_path, "Alpha")
@@ -168,6 +175,7 @@ def test_a_single_video_never_waits(env, tmp_path, listing, downloads, waits):
     assert waits == []
 
 
+@pytest.mark.media
 def test_no_delay_by_default(env, tmp_path, listing, downloads, waits):
     put(env, max_concurrent_downloads=1)
     sid = make_show(env, tmp_path, "Alpha")
@@ -176,6 +184,7 @@ def test_no_delay_by_default(env, tmp_path, listing, downloads, waits):
     assert waits == []
 
 
+@pytest.mark.media
 def test_a_waiting_slot_still_counts_against_the_pool(env, tmp_path, listing, downloads, waits):
     put(env, max_concurrent_downloads=1, shows_delay_seconds=5)
     a = make_show(env, tmp_path, "Alpha")
@@ -187,6 +196,7 @@ def test_a_waiting_slot_still_counts_against_the_pool(env, tmp_path, listing, do
     assert downloads["peak"] == 1
 
 
+@pytest.mark.media
 def test_delay_applies_across_shows(env, tmp_path, listing, downloads, waits):
     put(env, max_concurrent_downloads=2, shows_concurrent_downloads=1, shows_delay_seconds=10)
     a = make_show(env, tmp_path, "Alpha")
@@ -197,6 +207,7 @@ def test_delay_applies_across_shows(env, tmp_path, listing, downloads, waits):
     assert [w for w, _ in waits] == [10, 10, 10]
 
 
+@pytest.mark.media
 def test_jitter_adds_a_random_part(env, tmp_path, listing, downloads, waits, monkeypatch):
     asked = []
     monkeypatch.setattr(show_pool.secrets, "randbelow", lambda n: asked.append(n) or n - 1)
@@ -208,6 +219,7 @@ def test_jitter_adds_a_random_part(env, tmp_path, listing, downloads, waits, mon
     assert [w for w, _ in waits] == [14]
 
 
+@pytest.mark.media
 def test_cancel_ends_a_wait_and_the_sync(env, tmp_path, listing, downloads):
     put(env, max_concurrent_downloads=1, shows_delay_seconds=3600)
     sid = make_show(env, tmp_path, "Alpha")

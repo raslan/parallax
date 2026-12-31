@@ -23,14 +23,17 @@ def pool():
     p.release()
 
 
+@pytest.mark.heavy
 def test_submit_runs_in_other_process(pool):
     assert pool.submit(_pid) != os.getpid()
 
 
+@pytest.mark.heavy
 def test_worker_is_reused_between_calls(pool):
     assert pool.submit(_pid) == pool.submit(_pid)
 
 
+@pytest.mark.heavy
 def test_release_then_submit_respawns(pool):
     first = pool.submit(_pid)
     pool.release()
@@ -41,11 +44,13 @@ def test_release_without_worker_is_noop():
     WorkerPool().release()
 
 
+@pytest.mark.heavy
 def test_broken_executor_retried_once(pool, tmp_path):
     pid = pool.submit(_crash_once, str(tmp_path / "flag"))
     assert pid != os.getpid()
 
 
+@pytest.mark.heavy
 def test_idle_timeout_releases_worker():
     import time
 

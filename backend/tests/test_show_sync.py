@@ -84,6 +84,7 @@ def rows(env, show_id):
         return {v.video_id: v for v in db.query(ShowVideo).filter_by(show_id=show_id)}
 
 
+@pytest.mark.media
 def test_sync_files_new_videos_in_season_folders(env, show, listing, downloads, tmp_path):
     listing["entries"] = [entry("a"), entry("b")]
     asyncio.run(show_sync.run_sync(show))
@@ -99,6 +100,7 @@ def test_sync_files_new_videos_in_season_folders(env, show, listing, downloads, 
     assert not [p for p in os.listdir(tmp_path / "Alpha" / ".pending") if p.startswith("sync-")]
 
 
+@pytest.mark.media
 def test_second_sync_downloads_nothing_new(env, show, listing, downloads):
     listing["entries"] = [entry("a")]
     asyncio.run(show_sync.run_sync(show))
@@ -106,6 +108,7 @@ def test_second_sync_downloads_nothing_new(env, show, listing, downloads):
     assert downloads.seen == ["https://x.example/a"]
 
 
+@pytest.mark.media
 def test_failed_video_is_retried_next_sync(env, show, listing, downloads):
     listing["entries"] = [entry("a")]
     downloads.fail.add("a")
@@ -140,6 +143,7 @@ def test_missing_show_folder_stops_sync_with_error(env, show, listing, downloads
     assert not (tmp_path / "gone").exists()
 
 
+@pytest.mark.media
 def test_a_missing_base_folder_is_created_when_its_own_parent_is_in_use(
     env, show, listing, downloads, tmp_path
 ):
@@ -203,6 +207,7 @@ def test_a_redownload_that_turns_out_unavailable_frees_its_number(
     assert (row.season, row.episode) == (None, None)
 
 
+@pytest.mark.media
 def test_a_new_shows_folder_is_created_when_its_parent_exists(
     env, show, listing, downloads, tmp_path
 ):
@@ -214,6 +219,7 @@ def test_a_new_shows_folder_is_created_when_its_parent_exists(
     assert rows(env, show)["a"].state == ShowVideoState.FILED
 
 
+@pytest.mark.media
 def test_first_sync_latest_marks_older_skipped(env, show, listing, downloads):
     with env() as db:
         src = db.query(ShowSource).first()
@@ -284,6 +290,7 @@ def test_snapshot_counts_finished_downloads_while_the_batch_is_still_downloading
     assert snap["queued"] == 10 - len(finished)
 
 
+@pytest.mark.media
 def test_filing_runs_off_the_event_loop(env, show, listing, downloads, monkeypatch):
     import threading
 
@@ -297,6 +304,7 @@ def test_filing_runs_off_the_event_loop(env, show, listing, downloads, monkeypat
     assert seen and seen[0] is not threading.main_thread()
 
 
+@pytest.mark.media
 def test_each_filed_video_is_committed_before_the_next(env, show, listing, downloads, monkeypatch):
     real = show_sync.show_files.file_video
     calls = []
@@ -392,6 +400,7 @@ def _download_ids(env, show_id):
         return db.query(Download.id).filter(Download.show_id == show_id).all()
 
 
+@pytest.mark.media
 def test_finished_download_rows_are_pruned_at_the_next_sync(env, show, listing, downloads):
     listing["entries"] = [entry("a")]
     asyncio.run(show_sync.run_sync(show))
@@ -409,6 +418,7 @@ def test_downloads_are_indexed_by_show():
     assert any(c.name == "show_id" for i in Download.__table__.indexes for c in i.columns)
 
 
+@pytest.mark.media
 def test_a_failed_video_says_why_and_a_retry_clears_it(env, show, listing, downloads):
     listing["entries"] = [entry("a")]
     downloads.fail.add("a")
@@ -465,6 +475,7 @@ def test_a_passing_failure_stays_failed(env, show, listing, downloads, error):
     assert rows(env, show)["a"].state == ShowVideoState.FAILED
 
 
+@pytest.mark.media
 def test_a_filing_error_is_the_reason(env, show, listing, downloads, monkeypatch):
     def broken(db, s, v, path):
         raise OSError("disk full")
@@ -503,6 +514,7 @@ def video_show(env, tmp_path):
         return s.id
 
 
+@pytest.mark.media
 def test_a_video_source_files_its_one_video_into_the_chosen_season(
     env, video_show, listing, downloads, tmp_path
 ):
@@ -514,6 +526,7 @@ def test_a_video_source_files_its_one_video_into_the_chosen_season(
     assert "Clips - S07E01 - Title a.mp4" in os.listdir(tmp_path / "Clips" / "Season 07")
 
 
+@pytest.mark.media
 def test_a_video_source_holds_for_review_and_syncs_once(env, video_show, listing, downloads):
     with env() as db:
         db.query(ShowSource).update({"hold_for_review": True})

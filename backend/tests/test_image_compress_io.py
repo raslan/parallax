@@ -293,6 +293,7 @@ def test_strip_removes_makernote_and_camera_exif(tmp_path):
         assert not (tags or "").strip()
 
 
+@pytest.mark.media
 def test_plain_jpeg_keeps_camera_fields(tmp_path):
     if not shutil.which("exiftool"):
         pytest.skip("exiftool missing")

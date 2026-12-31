@@ -308,17 +308,22 @@ What actually runs (husky + lint-staged, `lint-staged.config.mjs`):
 | Oxlint `--fix` + Oxfmt | staged `frontend/**/*.{ts,tsx}` | style / lint / type violations |
 | Ruff check + format | staged `backend/**/*.py` | style / lint violations |
 | knip (dead code) | any `frontend/src/**/*.tsx?` staged | unused files, exports, deps |
-| vitest | any `frontend/src/**/*.tsx?` staged | a red test |
+| vitest, fast suite | any `frontend/src/**/*.tsx?` staged | a red test |
 | `tsc -b` + `vite build` | production build | any type or build error |
-| pytest | run manually / CI | a red backend test |
+| pytest, fast suite | any `backend/**/*.py` staged (needs Docker) | a red test |
+| every suite, both sides | CI, on push | a red test; `nightly` is not published |
 | commit-msg hook | every commit | non-Conventional subject; also strips the body |
 
 - **The frontend dead-code gate (knip, `frontend/knip.json`) is not
   optional.** It catches the export nobody imports and the dependency nobody
   uses. There is no backend equivalent at commit time — keep modules tidy by
   hand; `ruff` flags unused imports.
-- **Backend tests are not in the pre-commit hook** (kept fast). Run `pytest`
-  locally before pushing; CI is the backstop, not the discovery point.
+- **The commit hook runs only the fast suites**: every test that needs no fake
+  browser, no other program and no running app. Before handing work back, run
+  everything once: `npm test` in `frontend/` and `scripts/test-backend.sh all`.
+- **A backend test that starts ffmpeg, another program or the app carries a
+  label** (`media` or `heavy`, `backend/pytest.ini`). Without one it fails, so
+  the fast suite stays fast.
 - **Tests live next to the source they cover.** Frontend: `*.test.ts(x)` via
   vitest, non-DOM environment by default, opt into DOM per-file. Backend:
   `backend/tests/test_<area>.py` via pytest. Cover pure logic (formatters,

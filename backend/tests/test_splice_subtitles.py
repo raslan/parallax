@@ -138,6 +138,7 @@ def _merge(tmp_path, names, verdict="copy", **extra):
     return sp.perform_merge([1, 2], paths, settings, lambda f: None, lambda: False)
 
 
+@pytest.mark.media
 def test_a_merge_joins_the_subtitles_with_their_times_shifted(tmp_path):
     _clip(tmp_path / "a.mkv", _srt("first"))
     _clip(tmp_path / "b.mkv", _srt("second"))
@@ -164,6 +165,7 @@ Dialogue: 0,0:00:01.00,0:00:01.50,Default,,0,0,0,,{\\p1}m 0 0 l 100 0 100 100{\\
 """
 
 
+@pytest.mark.media
 def test_styled_subtitles_come_out_as_plain_words_without_drawings(tmp_path):
     _clip(tmp_path / "a.mkv", ASS, "ass")
     _clip(tmp_path / "b.mkv", None)
@@ -181,6 +183,7 @@ def _as_mp4(source):
     source.unlink()
 
 
+@pytest.mark.media
 def test_mp4_output_takes_the_joined_track(tmp_path):
     for name, words in (("a", "first"), ("b", "second")):
         _clip(tmp_path / f"{name}.mkv", _srt(words))
@@ -198,6 +201,7 @@ def test_mp4_output_takes_the_joined_track(tmp_path):
     assert [s["codec_name"] for s in streams if s["codec_type"] == "subtitle"] == ["mov_text"]
 
 
+@pytest.mark.media
 def test_the_switch_off_carries_no_subtitles(tmp_path):
     _clip(tmp_path / "a.mkv", _srt("first"))
     _clip(tmp_path / "b.mkv", _srt("second"))
@@ -210,6 +214,7 @@ def test_lines_that_share_a_moment_become_one_line_each_for_that_time():
     assert subs.one_at_a_time(cues) == [Cue(1.0, 2.0, "sign\nspeech"), Cue(2.0, 3.0, "sign")]
 
 
+@pytest.mark.media
 def test_an_mp4_merge_keeps_both_of_two_lines_that_start_together(tmp_path):
     # A re-encode into mp4 from Matroska, whose two lines are both whole.
     both = _srt("sign") + "\n2\n00:00:00,500 --> 00:00:01,500\nspeech\n"

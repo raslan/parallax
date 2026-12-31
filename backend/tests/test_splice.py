@@ -284,6 +284,7 @@ def test_non_vaapi_cmds_have_no_hardware_device_plumbing():
         assert "[vc]" not in graph and cmd[cmd.index("-map") + 1] == "[v]"
 
 
+@pytest.mark.media
 def test_probe_facts_raises_a_typed_error_for_a_missing_file():
     with pytest.raises(ProbeError, match="missing-clip.mp4"):
         probe_facts("/definitely/not/here/missing-clip.mp4")

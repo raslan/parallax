@@ -7,7 +7,7 @@ from app.services import media_length
 from app.services import toolbox as tb
 from tests.audio_samples import ffmpeg, needs_ffmpeg
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 FPS, SECONDS, SIZE = 10, 12, 64
 FRAMES = FPS * SECONDS

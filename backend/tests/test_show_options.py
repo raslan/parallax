@@ -77,6 +77,7 @@ def _download_options(env):
         return json.loads(db.query(Download).first().options)
 
 
+@pytest.mark.media
 def test_sync_download_rows_carry_show_options(env, show_id):
     asyncio.run(show_sync.run_sync(show_id))
     got = _download_options(env)
@@ -84,6 +85,7 @@ def test_sync_download_rows_carry_show_options(env, show_id):
     assert got["download_subs"] is True and got["sub_langs"] == "fr"
 
 
+@pytest.mark.media
 def test_sync_download_rows_never_audio_only_or_trimmed(env, show_id):
     asyncio.run(show_sync.run_sync(show_id))
     got = _download_options(env)

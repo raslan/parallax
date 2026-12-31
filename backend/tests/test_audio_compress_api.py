@@ -52,6 +52,7 @@ def test_above_target_lists_only_files_the_job_would_compress(client, engine, tm
     assert sorted(r.json()["skip_ids"]) == sorted([ids["small.mp3"], ids["own.opus"]])
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(("codec", "bitrate"), [("flac", 128), ("opus", 8), ("mp3", 9000)])
 def test_start_rejects_a_codec_or_bitrate_outside_the_offer(
     client, engine, tmp_path, codec, bitrate

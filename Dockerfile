@@ -26,7 +26,7 @@ COPY frontend/ ./
 ARG APP_VERSION=dev
 RUN VITE_APP_VERSION=$APP_VERSION npm run build
 
-# Stage 2: runtime base — CPU-only Python, jellyfin-ffmpeg for hw transcode
+# Stage 2: everything the app needs to run — CPU-only Python, jellyfin-ffmpeg for hw transcode
 FROM python:3.12-slim@sha256:df5f432ededef71dda688441d1e57f631b2427541ac6cce5cf65da41745d3f76 AS base
 ARG JELLYFIN_FFMPEG_VERSION
 ARG JELLYFIN_FFMPEG_DEB
@@ -64,6 +64,13 @@ WORKDIR /app
 COPY backend/requirements.txt ./
 RUN python3.12 -m pip install --no-cache-dir -r requirements.txt
 
+# The test tools on top of everything the app runs on; scripts/test-backend.sh mounts the code.
+FROM base AS test
+COPY backend/requirements-dev.txt ./
+RUN python3.12 -m pip install --no-cache-dir -r requirements-dev.txt
+
+# Stage 3: the app itself
+FROM base AS app
 COPY backend/ ./
 
 # Copy built frontend so FastAPI can serve it as static files

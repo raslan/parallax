@@ -65,6 +65,7 @@ def seeded(engine, tmp_path):
     return out
 
 
+@pytest.mark.media
 def test_runner_finishes_on_0_100_scale(seeded, engine, tmp_path, monkeypatch):
     job_id, file_ids = seeded
     monkeypatch.setattr(tb, "SessionLocal", sessionmaker(bind=engine))
@@ -85,6 +86,7 @@ def test_runner_finishes_on_0_100_scale(seeded, engine, tmp_path, monkeypatch):
     db.close()
 
 
+@pytest.mark.heavy
 def test_runner_wires_progress_cb_and_sets_current_file(seeded, engine, monkeypatch):
     job_id, file_ids = seeded
     monkeypatch.setattr(tb, "SessionLocal", sessionmaker(bind=engine))

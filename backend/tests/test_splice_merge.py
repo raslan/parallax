@@ -9,6 +9,8 @@ from app.models.original import Backup
 from app.services.gpu_pool import GPUDevice
 from app.services.splice import SpliceCancelled, perform_merge, probe_facts
 
+pytestmark = pytest.mark.media
+
 
 @pytest.fixture(autouse=True)
 def sessions(tmp_path_factory, monkeypatch):

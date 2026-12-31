@@ -38,6 +38,7 @@ def _ffmpeg(path, *inputs, args=()):
     return str(path)
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_video_compress_keeps_the_original_dates_and_mode(tmp_path, monkeypatch):
     monkeypatch.setattr(c, "_resolve_encoder", lambda codec: "libx264")
@@ -53,6 +54,7 @@ def test_video_compress_keeps_the_original_dates_and_mode(tmp_path, monkeypatch)
     _kept(final)
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_video_toolbox_keeps_the_original_dates_and_mode(tmp_path):
     src = _age(
@@ -67,6 +69,7 @@ def test_video_toolbox_keeps_the_original_dates_and_mode(tmp_path):
     _kept(final)
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_audio_compress_keeps_the_original_dates_and_mode(fs_db, tmp_path):
     src = _age(_ffmpeg(tmp_path / "song.mp3", "sine=d=1", args=["-c:a", "libmp3lame"]))
@@ -75,6 +78,7 @@ def test_audio_compress_keeps_the_original_dates_and_mode(fs_db, tmp_path):
     _kept(src)
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_audio_toolbox_keeps_the_original_dates_and_mode(fs_db, tmp_path):
     src = _age(_ffmpeg(tmp_path / "song.m4a", "sine=d=1", args=["-ac", "2", "-c:a", "aac"]))
@@ -83,7 +87,8 @@ def test_audio_toolbox_keeps_the_original_dates_and_mode(fs_db, tmp_path):
     _kept(src)
 
 
-def test_upscale_replace_keeps_the_original_dates_and_mode(fs_db, tmp_path):
+def test_upscale_replace_keeps_the_original_dates_and_mode(fs_db, tmp_path, monkeypatch):
+    monkeypatch.setattr("app.services.image_replace.SessionLocal", fs_db)
     (tmp_path / "photo.jpg").write_bytes(b"original")
     original = _age(tmp_path / "photo.jpg")
     new = tmp_path / ".compressing-photo.jpg"

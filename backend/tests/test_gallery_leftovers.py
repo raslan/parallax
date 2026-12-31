@@ -112,6 +112,7 @@ LEFTOVERS = [
 ]
 
 
+@pytest.mark.heavy
 def test_failed_run_removes_its_own_unfinished_files(tmp_path, monkeypatch, lib):
     status = _run(tmp_path, monkeypatch, [_video(lib, "Clip-a1", LEFTOVERS)])
 
@@ -119,6 +120,7 @@ def test_failed_run_removes_its_own_unfinished_files(tmp_path, monkeypatch, lib)
     assert _names(lib) == []
 
 
+@pytest.mark.heavy
 def test_single_format_and_audio_partials_are_removed(tmp_path, monkeypatch, lib):
     writes = ["Clip-a1.mp4.part", "Clip-a1.mp4.ytdl", "Clip-a1.mp4.part-Frag1"]
     _run(tmp_path, monkeypatch, [_video(lib, "Clip-a1", writes, format_id="18", ext="mp4")])
@@ -126,6 +128,7 @@ def test_single_format_and_audio_partials_are_removed(tmp_path, monkeypatch, lib
     assert _names(lib) == []
 
 
+@pytest.mark.heavy
 def test_files_that_existed_before_the_run_survive(tmp_path, monkeypatch, lib):
     old = ["Clip-a1.f303.webm", "Clip-a1.f251.webm.part", "Clip-a1.temp.webm"]
     _put(lib, *old)
@@ -136,6 +139,7 @@ def test_files_that_existed_before_the_run_survive(tmp_path, monkeypatch, lib):
     assert all((lib / n).read_text() == "old" for n in old)
 
 
+@pytest.mark.heavy
 def test_files_the_run_cannot_claim_survive(tmp_path, monkeypatch, lib):
     strangers = [
         "x.f1.mp4",
@@ -151,6 +155,7 @@ def test_files_the_run_cannot_claim_survive(tmp_path, monkeypatch, lib):
     assert _names(lib) == sorted(strangers)
 
 
+@pytest.mark.heavy
 def test_pieces_stay_when_the_video_was_merged(tmp_path, monkeypatch, lib):
     writes = ["Clip-a1.f303.webm", "Clip-a1.f251.webm", "Clip-a1.mkv"]
 
@@ -159,6 +164,7 @@ def test_pieces_stay_when_the_video_was_merged(tmp_path, monkeypatch, lib):
     assert _names(lib) == sorted(writes)
 
 
+@pytest.mark.heavy
 def test_a_thumbnail_does_not_count_as_the_merged_video(tmp_path, monkeypatch, lib):
     writes = ["Clip-a1.f303.webm", "Clip-a1.jpg"]
 
@@ -167,6 +173,7 @@ def test_a_thumbnail_does_not_count_as_the_merged_video(tmp_path, monkeypatch, l
     assert _names(lib) == ["Clip-a1.jpg"]
 
 
+@pytest.mark.heavy
 def test_a_dead_video_in_a_run_that_completes_is_swept(tmp_path, monkeypatch, lib):
     videos = [
         _video(lib, "Done-a1", ["Done-a1.webm"]),
@@ -179,6 +186,7 @@ def test_a_dead_video_in_a_run_that_completes_is_swept(tmp_path, monkeypatch, li
     assert _names(lib) == ["Done-a1.webm"]
 
 
+@pytest.mark.heavy
 def test_cancelled_run_is_swept(tmp_path, monkeypatch, lib):
     row_id = _seed(tmp_path, monkeypatch, [_video(lib, "Clip-a1", LEFTOVERS)], hang=60)
     worker = threading.Thread(target=gallery_dl._run_gallery_sync, args=(row_id, ""))
@@ -195,6 +203,7 @@ def test_cancelled_run_is_swept(tmp_path, monkeypatch, lib):
     assert _names(lib) == []
 
 
+@pytest.mark.heavy
 def test_stalled_run_is_swept(tmp_path, monkeypatch, lib):
     monkeypatch.setattr(gallery_dl, "_STALL_TIMEOUT", 1)
 
@@ -204,6 +213,7 @@ def test_stalled_run_is_swept(tmp_path, monkeypatch, lib):
     assert _names(lib) == []
 
 
+@pytest.mark.heavy
 def test_a_video_another_running_download_is_writing_survives(tmp_path, monkeypatch, lib):
     video = _video(lib, "Clip-a1", ["Clip-a1.f251.webm.part"])
 
@@ -214,6 +224,7 @@ def test_a_video_another_running_download_is_writing_survives(tmp_path, monkeypa
         assert _names(lib) == ["Clip-a1.f251.webm.part"]
 
 
+@pytest.mark.heavy
 def test_symlinked_folder_keeps_what_was_there_before(tmp_path, monkeypatch, lib):
     elsewhere = tmp_path / "elsewhere"
     elsewhere.mkdir()
@@ -242,6 +253,7 @@ def test_a_folder_that_could_not_be_listed_beforehand_is_left_alone(tmp_path, li
     assert _names(deeper) == ["Clip-a1.webm.part"]
 
 
+@pytest.mark.heavy
 def test_nothing_outside_the_base_directory_is_touched(tmp_path, monkeypatch, lib):
     outside = tmp_path / "outside"
 
@@ -250,6 +262,7 @@ def test_nothing_outside_the_base_directory_is_touched(tmp_path, monkeypatch, li
     assert _names(outside) == ["Clip-a1.f303.webm"]
 
 
+@pytest.mark.heavy
 def test_a_native_run_removes_what_its_yt_dlp_handoff_left_when_stalled(tmp_path, monkeypatch, lib):
     monkeypatch.setattr(gallery_dl, "_STALL_TIMEOUT", 1)
     videos = [_video(lib, "Clip-a1", LEFTOVERS)]
@@ -260,6 +273,7 @@ def test_a_native_run_removes_what_its_yt_dlp_handoff_left_when_stalled(tmp_path
     assert _names(lib) == []
 
 
+@pytest.mark.heavy
 def test_a_native_run_that_only_fails_keeps_its_unfinished_files(tmp_path, monkeypatch, lib):
     _run(tmp_path, monkeypatch, [_video(lib, "Clip-a1", LEFTOVERS)], prefix="")
 
@@ -397,6 +411,7 @@ def _download(tmp_path, monkeypatch, server, mode, stop=None):
     return _finish(row_id)
 
 
+@pytest.mark.heavy
 @pytest.mark.parametrize(
     ("stop", "ended"),
     [
@@ -416,6 +431,7 @@ def test_a_stopped_download_leaves_nothing_and_the_next_run_fetches_it(
     assert list(_tree(tmp_path / "lib").values()) == [len(_JPG)]
 
 
+@pytest.mark.heavy
 def test_an_older_partial_is_resumed_and_kept(tmp_path, monkeypatch, server):
     assert _download(tmp_path, monkeypatch, server, "drop") == GalleryDownloadStatus.FAILED
     [(name, size)] = _tree(tmp_path / "lib").items()
@@ -427,6 +443,7 @@ def test_an_older_partial_is_resumed_and_kept(tmp_path, monkeypatch, server):
     assert _tree(tmp_path / "lib")[name] > size
 
 
+@pytest.mark.heavy
 def test_a_partial_the_run_did_not_report_survives(tmp_path, monkeypatch, server):
     folder = tmp_path / "lib" / "directlink"
 

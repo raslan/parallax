@@ -86,6 +86,7 @@ def test_sweep_keeps_recent_session(cache):
     assert d.exists()
 
 
+@pytest.mark.heavy
 def test_sweep_stops_stalled_run(cache):
     (cache / "abcd1234").mkdir()
     proc = subprocess.Popen(["sleep", "30"])
@@ -102,6 +103,7 @@ def test_sweep_stops_stalled_run(cache):
         proc.kill()
 
 
+@pytest.mark.heavy
 def test_stopping_a_run_waits_for_ffmpeg_to_exit(cache):
     proc = subprocess.Popen(["sleep", "30"])
     sc._state["run"] = {"proc": proc, "cancelled": False, "finished": False}
@@ -110,6 +112,7 @@ def test_stopping_a_run_waits_for_ffmpeg_to_exit(cache):
     assert proc.poll() is not None
 
 
+@pytest.mark.heavy
 def test_stopping_a_run_kills_one_that_ignores_sigterm(cache, monkeypatch):
     monkeypatch.setattr(sc, "_TERMINATE_GRACE_SECONDS", 0.2)
     proc = subprocess.Popen(["sh", "-c", "trap '' TERM; sleep 30"])
@@ -201,6 +204,7 @@ def _first_video_pts(cache, sid, segment) -> float:
     return float(out.splitlines()[0].split(",")[1])
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_ac3_source_is_planned_and_converted_on_demand(cache, tmp_path_factory):
     src = tmp_path_factory.mktemp("src") / "movie.mkv"
@@ -230,6 +234,7 @@ def test_ac3_source_is_planned_and_converted_on_demand(cache, tmp_path_factory):
         )
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_web_safe_audio_plays_direct(cache, tmp_path_factory):
     src = tmp_path_factory.mktemp("src") / "movie.mp4"
@@ -246,6 +251,7 @@ def test_web_safe_audio_plays_direct(cache, tmp_path_factory):
     assert sc._state["sid"] is None
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_transport_stream_named_mp4_is_converted_not_played_direct(cache, tmp_path_factory):
     src = tmp_path_factory.mktemp("src") / "recorded.mp4"
@@ -263,6 +269,7 @@ def test_transport_stream_named_mp4_is_converted_not_played_direct(cache, tmp_pa
     assert (status["status"], status["mode"]) == ("ready", "hls")
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @pytest.mark.parametrize("ext, fmt", [("mkv", "matroska"), ("webm", "webm"), ("mov", "mov")])
 def test_browser_containers_with_web_safe_audio_play_direct(cache, tmp_path_factory, ext, fmt):
@@ -280,6 +287,7 @@ def test_browser_containers_with_web_safe_audio_play_direct(cache, tmp_path_fact
     assert sc.needs_prepare(str(src))["mode"] == "direct"
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_unreadable_keyframes_report_an_error(cache, monkeypatch, tmp_path_factory):
     src = tmp_path_factory.mktemp("src") / "movie.mkv"

@@ -111,6 +111,7 @@ def test_details_carry_audio_tracks(client, tmp_path, probes):
     assert details[silent]["audio_tracks"] == []
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", ["mp4", "mov", "mkv"])
 def test_details_read_a_real_files_track_title(client, tmp_path, ext):
     path = tmp_path / f"v.{ext}"
@@ -125,6 +126,7 @@ def test_details_read_a_real_files_track_title(client, tmp_path, ext):
     assert [t["title"] for t in r.json()["details"][str(path)]["audio_tracks"]] == ["Commentary"]
 
 
+@pytest.mark.media
 def test_details_name_each_language_one_way(client, tmp_path):
     def video(name, *tags):
         args = ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=64x64:d=1"]

@@ -19,7 +19,7 @@ from tests.test_audio_cover_art import (
     _source,
 )
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 TAGS = {
     "title": "Field notes",

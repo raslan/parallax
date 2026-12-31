@@ -41,6 +41,7 @@ def _apply(client, items):
     return client.post("/api/organize/tags/apply", json={"items": items})
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @needs_exiftool
 def test_plan_route_returns_plans_and_free_bytes(client, tmp_path):
@@ -63,6 +64,7 @@ def test_plan_route_returns_plans_and_free_bytes(client, tmp_path):
     assert body["free_bytes"][str(tmp_path)] > 0
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_plan_route_reports_the_note_for_the_ffmpeg_tier(client, tmp_path):
     flv = tmp_path / "a.flv"
@@ -103,6 +105,7 @@ def test_apply_route_over_20_items_is_rejected(client, tmp_path):
     assert _apply(client, items).status_code == 422
 
 
+@pytest.mark.media
 def test_apply_route_outside_root_is_403_and_hidden_is_400_and_nothing_is_written(client, tmp_path):
     root = tmp_path / "root"
     (root / ".h").mkdir(parents=True)
@@ -137,6 +140,7 @@ def test_apply_route_same_path_twice_is_400(client, tmp_path):
     )
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_route_one_failure_does_not_stop_the_rest(client, tmp_path):
     _root(client, tmp_path)
@@ -167,6 +171,7 @@ def test_apply_route_rejects_unknown_field_names_and_huge_values(client, tmp_pat
     assert _apply(client, [{"path": p, "set": {"title": "x" * 30_000}}]).status_code == 200
 
 
+@pytest.mark.media
 @needs_ffmpeg
 @needs_exiftool
 def test_apply_route_refuses_unsafe_raw_names_per_item(client, tmp_path):
@@ -188,6 +193,7 @@ def test_apply_route_refuses_unsafe_raw_names_per_item(client, tmp_path):
     assert (tmp_path / "a.jpg").exists()
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_route_refreshes_libraries_only_for_written_files(client, tmp_path, monkeypatch):
     from app.services import organize_tag_sync
@@ -201,6 +207,7 @@ def test_apply_route_refreshes_libraries_only_for_written_files(client, tmp_path
     assert seen == [[good]]
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_apply_route_credits_no_stats(client, tmp_path, monkeypatch):
     from app.services import stats

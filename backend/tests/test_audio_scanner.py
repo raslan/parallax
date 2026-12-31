@@ -122,6 +122,7 @@ def test_audio_date_on_the_stream_is_read(tmp_path, audio_probes):
     assert audio_scanner.probe_audio_metadata(p)["file_date"] == _utc(2017, 5, 6, 7, 8, 9)
 
 
+@pytest.mark.media
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg not installed")
 def test_the_real_probe_reads_an_audio_date_tag(tmp_path):
     path = tmp_path / "a.mp3"

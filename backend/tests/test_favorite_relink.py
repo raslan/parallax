@@ -238,6 +238,7 @@ def _video_library(lib):
         return row.id
 
 
+@pytest.mark.media
 def test_watcher_apply_relinks(lib):
     lib.write("a.mp4")
     lib.star("a.mp4")

@@ -49,6 +49,7 @@ def make_audio(path, seconds=2):
     )  # fmt: skip
 
 
+@pytest.mark.media
 def test_extract_audio_makes_raw_float32_at_16khz(tmp_path):
     src, out = tmp_path / "a.mp3", tmp_path / "a.f32"
     make_audio(src, 3)
@@ -56,6 +57,7 @@ def test_extract_audio_makes_raw_float32_at_16khz(tmp_path):
     assert abs(os.path.getsize(out) / 4 / speech.SAMPLE_RATE - 3.0) < 0.2
 
 
+@pytest.mark.media
 def test_a_file_with_no_audio_stream_says_so(tmp_path):
     src = tmp_path / "v.mkv"
     subprocess.run(
@@ -68,6 +70,7 @@ def test_a_file_with_no_audio_stream_says_so(tmp_path):
     assert not (tmp_path / "o.f32").exists() or os.path.getsize(tmp_path / "o.f32") == 0
 
 
+@pytest.mark.media
 def test_cancel_kills_ffmpeg(tmp_path):
     src = tmp_path / "long.mp3"
     make_audio(src, 5)
@@ -77,6 +80,7 @@ def test_cancel_kills_ffmpeg(tmp_path):
     assert time.monotonic() - t < 3
 
 
+@pytest.mark.heavy
 def test_the_worker_transcribes_and_reports_progress(tmp_path, stub_whisper):
     audio = tmp_path / "audio.f32"
     audio.write_bytes(b"\0" * 4 * speech.SAMPLE_RATE * 50)
@@ -94,6 +98,7 @@ def test_the_worker_transcribes_and_reports_progress(tmp_path, stub_whisper):
     assert [p for p in os.listdir(tmp_path) if "state" in p] == []
 
 
+@pytest.mark.heavy
 def test_cancel_stops_the_worker_between_segments_and_cleans_up(tmp_path, stub_whisper):
     audio = tmp_path / "audio.f32"
     audio.write_bytes(b"\0" * 4 * speech.SAMPLE_RATE * 50)
@@ -110,6 +115,7 @@ def test_cancel_stops_the_worker_between_segments_and_cleans_up(tmp_path, stub_w
     assert [p for p in os.listdir(tmp_path) if "state" in p] == []
 
 
+@pytest.mark.heavy
 def test_a_worker_that_will_not_stop_is_terminated(tmp_path, monkeypatch):
     d = tmp_path / "stub"
     d.mkdir()

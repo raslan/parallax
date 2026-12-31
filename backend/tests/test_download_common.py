@@ -54,6 +54,7 @@ def test_resolve_binary_prefers_dest_then_path(tmp_path):
     assert resolve_binary(str(real), "whatever") == str(real)
 
 
+@pytest.mark.heavy
 def test_process_group_cancel_sends_signal_then_escalates():
     pg = ProcessGroup()
     code = (
@@ -238,6 +239,7 @@ def test_build_ytdlp_cmd_view_count_follows_embed_metadata():
     assert "--ppa" not in off
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("ext", "info", "want"),
     [

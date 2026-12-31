@@ -60,6 +60,7 @@ def _video(path):
     )
 
 
+@pytest.mark.media
 def test_video_compress_extension_change_keeps_star(stars):
     src = stars.root / "a.avi"
     _video(src)
@@ -73,6 +74,7 @@ def test_video_compress_extension_change_keeps_star(stars):
     assert stars.starred() == {"a.mkv"}
 
 
+@pytest.mark.media
 def test_toolbox_container_change_keeps_star(stars):
     src = stars.root / "a.webm"
     _video(src)
@@ -206,6 +208,7 @@ def test_failed_show_move_leaves_star(stars, show, monkeypatch):
     assert stars.starred() == before
 
 
+@pytest.mark.media
 def test_audio_compress_keeps_star(stars, monkeypatch):
     monkeypatch.setattr(audio_compressor, "SessionLocal", stars.db)
     src = stars.root / "a.wav"

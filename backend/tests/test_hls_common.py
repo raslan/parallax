@@ -111,6 +111,7 @@ def _trickle_server():
     return sock, closed_by_client
 
 
+@pytest.mark.heavy
 def test_fetch_gives_up_on_a_server_that_never_finishes():
     sock, _closed = _trickle_server()
     started = time.monotonic()
@@ -120,6 +121,7 @@ def test_fetch_gives_up_on_a_server_that_never_finishes():
     sock.close()
 
 
+@pytest.mark.heavy
 def test_a_timed_out_fetch_does_not_leave_its_connection_open():
     sock, closed_by_client = _trickle_server()
     with pytest.raises(FetchError):
@@ -178,6 +180,7 @@ def test_a_body_within_the_cap_is_returned(monkeypatch):
     assert fetch_bytes("https://h.example/x", max_bytes=1000) == b"x" * 900
 
 
+@pytest.mark.heavy
 def test_stop_ends_a_fetch_that_is_still_reading():
     sock, closed_by_client = _trickle_server()
     stop = threading.Event()

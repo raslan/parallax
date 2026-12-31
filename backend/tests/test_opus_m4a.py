@@ -18,7 +18,7 @@ from app.services import observatory_repath, originals_catalogue
 from tests.audio_samples import needs_ffmpeg, stated_length, tone
 from tests.test_audio_cover_art import _attach, _covers
 
-pytestmark = needs_ffmpeg
+pytestmark = [pytest.mark.media, needs_ffmpeg]
 
 CUSTOM = "----:com.apple.iTunes:mood"
 

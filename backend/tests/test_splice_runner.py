@@ -9,6 +9,8 @@ from app.models.file import File
 from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 
+pytestmark = pytest.mark.media
+
 
 def _clip(path, size="320x240"):
     subprocess.run(

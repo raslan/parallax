@@ -206,6 +206,7 @@ def _seed_gallery_row(
         return row.id
 
 
+@pytest.mark.heavy
 def test_run_gallery_sync_counts_and_completes(tmp_path, monkeypatch):
     row_id = _drive_worker(tmp_path, monkeypatch, exit_code=0)
 
@@ -223,6 +224,7 @@ def test_run_gallery_sync_counts_and_completes(tmp_path, monkeypatch):
         s.commit()
 
 
+@pytest.mark.heavy
 def test_run_gallery_sync_nonzero_exit_fails_with_stderr_tail(tmp_path, monkeypatch):
     row_id = _drive_worker(tmp_path, monkeypatch, exit_code=1)
 
@@ -237,6 +239,7 @@ def test_run_gallery_sync_nonzero_exit_fails_with_stderr_tail(tmp_path, monkeypa
         s.commit()
 
 
+@pytest.mark.heavy
 def test_force_cancel_removes_nothing(tmp_path, monkeypatch):
     base = tmp_path / "lib"
     older, done, inflight = base / "a" / "1.jpg", base / "b" / "1.jpg", base / "b" / "2.jpg"
@@ -412,6 +415,7 @@ def _drive_ladder(tmp_path, monkeypatch, *, url="https://example.com/g/1", **beh
 UNSUPPORTED = (64, [], ["[gallery-dl][error] Unsupported URL 'x'"])
 
 
+@pytest.mark.heavy
 def test_ladder_falls_through_native_to_ytdl_and_stops_on_success(tmp_path, monkeypatch):
     calls, row = _drive_ladder(
         tmp_path, monkeypatch, native=UNSUPPORTED, ytdl=(0, ["/out/youtube/Chan/a.mkv"], [])
@@ -423,6 +427,7 @@ def test_ladder_falls_through_native_to_ytdl_and_stops_on_success(tmp_path, monk
     assert "trying ytdl" in row["log_tail"]
 
 
+@pytest.mark.heavy
 def test_ladder_falls_through_to_generic(tmp_path, monkeypatch):
     calls, row = _drive_ladder(
         tmp_path,
@@ -438,6 +443,7 @@ def test_ladder_falls_through_to_generic(tmp_path, monkeypatch):
     assert "trying generic" in row["log_tail"]
 
 
+@pytest.mark.heavy
 def test_ladder_exhausted_fails_with_exit_64(tmp_path, monkeypatch):
     calls, row = _drive_ladder(
         tmp_path, monkeypatch, native=UNSUPPORTED, ytdl=UNSUPPORTED, generic=UNSUPPORTED
@@ -447,18 +453,21 @@ def test_ladder_exhausted_fails_with_exit_64(tmp_path, monkeypatch):
     assert "exited 64" in row["error"]
 
 
+@pytest.mark.heavy
 def test_ladder_does_not_fall_through_on_real_errors(tmp_path, monkeypatch):
     calls, row = _drive_ladder(tmp_path, monkeypatch, native=(4, [], ["[x][error] denied"]))
     assert len(calls) == 1
     assert row["status"] == GalleryDownloadStatus.FAILED
 
 
+@pytest.mark.heavy
 def test_ladder_does_not_fall_through_when_the_run_was_killed(tmp_path, monkeypatch):
     calls, row = _drive_ladder(tmp_path, monkeypatch, native=(-9, [], []))
     assert len(calls) == 1
     assert row["status"] == GalleryDownloadStatus.FAILED
 
 
+@pytest.mark.heavy
 def test_hand_typed_ytdl_prefix_runs_the_ytdl_backend_once(tmp_path, monkeypatch):
     calls, row = _drive_ladder(
         tmp_path,
@@ -474,6 +483,7 @@ def test_hand_typed_ytdl_prefix_runs_the_ytdl_backend_once(tmp_path, monkeypatch
     assert row["status"] == GalleryDownloadStatus.COMPLETED
 
 
+@pytest.mark.heavy
 def test_other_prefixes_run_once_as_given(tmp_path, monkeypatch):
     calls, row = _drive_ladder(
         tmp_path, monkeypatch, url="recursive:https://example.com/v", native=UNSUPPORTED
@@ -483,6 +493,7 @@ def test_other_prefixes_run_once_as_given(tmp_path, monkeypatch):
     assert row["status"] == GalleryDownloadStatus.FAILED
 
 
+@pytest.mark.heavy
 def test_ytdl_run_with_only_errors_is_failed_not_completed(tmp_path, monkeypatch):
     err = ["[ytdl][error] ERROR: [youtube] abc: Sign in to confirm you're not a bot"]
     calls, row = _drive_ladder(tmp_path, monkeypatch, native=UNSUPPORTED, ytdl=(0, [], err))
@@ -492,6 +503,7 @@ def test_ytdl_run_with_only_errors_is_failed_not_completed(tmp_path, monkeypatch
     assert "not a bot" in row["error"]
 
 
+@pytest.mark.heavy
 def test_ytdl_run_with_skips_only_is_completed(tmp_path, monkeypatch):
     calls, row = _drive_ladder(
         tmp_path,

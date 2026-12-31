@@ -720,6 +720,7 @@ def test_a_compress_job_of_a_parent_folder_does_not_block(db, obs, tmp_path):
     assert folder_ops.rename_folder(db, folder, "old", "new") == "new"
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("kind", ["video", "audio"])
 def test_compress_jobs_record_the_folders_they_work_in(lib_env, monkeypatch, kind):
     module, library, model, url, body = {

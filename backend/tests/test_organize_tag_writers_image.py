@@ -40,6 +40,7 @@ def _fields(path):
     return organize_tags.read_tags(path, full=True)["fields"]
 
 
+@pytest.mark.media
 def test_image_description_goes_to_exif_xmp_and_iptc(tmp_path):
     p = _image(tmp_path / "a.jpg")
     _seed(
@@ -53,6 +54,7 @@ def test_image_description_goes_to_exif_xmp_and_iptc(tmp_path):
     assert _fields(p)["description"] == "NEW"
 
 
+@pytest.mark.media
 def test_image_title_artist_copyright_date_keywords_mapping(tmp_path):
     p = _image(tmp_path / "a.jpg")
     writers.write_image(
@@ -76,6 +78,7 @@ def test_image_title_artist_copyright_date_keywords_mapping(tmp_path):
     assert f["title"] == "T" and f["keywords"] == "a, b, c"
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     ("typed", "stored"),
     [
@@ -98,6 +101,7 @@ def test_image_bad_date_is_refused_before_exiftool_runs(tmp_path, monkeypatch):
         writers.write_image(p, {"date": "last summer"})
 
 
+@pytest.mark.media
 def test_image_clear_gps_removes_gps_group(tmp_path):
     p = _image(tmp_path / "a.jpg")
     _seed(
@@ -118,6 +122,7 @@ def test_image_gps_can_only_be_cleared(tmp_path):
         writers.write_image(p, {"gps": "1,2"})
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("name", ["a.jpg", "a.png", "a.webp", "a.gif"])
 def test_image_untouched_tags_and_pixels_survive(tmp_path, name):
     p = _image(tmp_path / name)
@@ -135,12 +140,14 @@ def test_image_untouched_tags_and_pixels_survive(tmp_path, name):
     assert _pixels(p) == pixels
 
 
+@pytest.mark.media
 def test_image_no_original_backup_left(tmp_path):
     p = _image(tmp_path / "a.jpg")
     writers.write_image(p, {"title": "T"})
     assert sorted(os.listdir(tmp_path)) == ["a.jpg"]
 
 
+@pytest.mark.media
 def test_image_clear_of_absent_tag_is_noop(tmp_path):
     p = _image(tmp_path / "a.png")
     pixels = _pixels(p)
@@ -149,6 +156,7 @@ def test_image_clear_of_absent_tag_is_noop(tmp_path):
     assert _fields(p) == {}
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     "nasty",
     [
@@ -170,6 +178,7 @@ def test_image_value_that_looks_like_an_option_is_stored_literally(tmp_path, nas
     assert sorted(os.listdir(tmp_path)) == ["a.jpg"]
 
 
+@pytest.mark.media
 def test_image_iptc_text_is_utf8(tmp_path):
     p = _image(tmp_path / "a.jpg")
     writers.write_image(p, {"artist": "Füße é"})
@@ -179,6 +188,7 @@ def test_image_iptc_text_is_utf8(tmp_path):
     assert out.stdout.strip() == "Füße é"
 
 
+@pytest.mark.media
 def test_image_value_over_an_iptc_limit_clears_the_iptc_copy_not_truncates(tmp_path):
     p = _image(tmp_path / "a.jpg")
     _seed(p, "-IPTC:ObjectName=stale")
@@ -190,6 +200,7 @@ def test_image_value_over_an_iptc_limit_clears_the_iptc_copy_not_truncates(tmp_p
     assert _fields(p)["title"] == long_title
 
 
+@pytest.mark.media
 def test_image_raw_tag_add_and_edit(tmp_path):
     p = _image(tmp_path / "a.jpg")
     _seed(p, "-IFD0:Make=Cam", "-XMP-photoshop:Credit=Keep")
@@ -201,6 +212,7 @@ def test_image_raw_tag_add_and_edit(tmp_path):
     assert "XMP-dc:Source" not in _dump(p)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("name", ["File:FileName", "System:FilePermissions", "Composite:Foo"])
 def test_image_raw_name_in_file_or_system_group_is_never_written(tmp_path, monkeypatch, name):
     p = _image(tmp_path / "a.jpg")
@@ -211,6 +223,7 @@ def test_image_raw_name_in_file_or_system_group_is_never_written(tmp_path, monke
     assert os.listdir(tmp_path) == ["a.jpg"] and os.stat(p).st_mode == mode
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("name", ["XMP-dc:Sou\nrce", "XMP-dc:So=urce"])
 def test_image_raw_name_with_newline_or_equals_is_refused(tmp_path, monkeypatch, name):
     p = _image(tmp_path / "a.jpg")
@@ -225,6 +238,7 @@ def test_image_field_a_picture_cannot_hold_is_refused(tmp_path):
         writers.write_image(p, {"synopsis": "x"})
 
 
+@pytest.mark.media
 def test_image_exiftool_error_is_a_write_error_and_leaves_the_file(tmp_path):
     p = tmp_path / "a.jpg"
     p.write_bytes(b"not an image at all")

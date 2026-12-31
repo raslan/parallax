@@ -7,6 +7,8 @@ import pytest
 import app.services.toolbox as tb
 from app.services import compressor
 
+pytestmark = pytest.mark.media
+
 
 def _ffmpeg(*args):
     subprocess.run(["ffmpeg", "-v", "error", "-y", *map(str, args)], check=True)

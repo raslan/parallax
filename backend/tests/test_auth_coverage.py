@@ -34,6 +34,7 @@ def _concrete(path: str) -> str:
     return _PARAM.sub("1", path)
 
 
+@pytest.mark.heavy
 def test_the_walk_actually_finds_routes():
     assert len(list(_protected_routes())) > 100
 

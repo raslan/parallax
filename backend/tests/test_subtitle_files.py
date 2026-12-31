@@ -301,6 +301,7 @@ def test_routes_refuse_non_video_path(client, tmp_path):
     assert os.path.exists(sub)
 
 
+@pytest.mark.heavy
 def test_scan_directory_subtitles_add_one_walk_per_folder(tmp_path, monkeypatch):
     from app.services.subtitle_service import scan_directory
 

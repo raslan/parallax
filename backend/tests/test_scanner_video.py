@@ -641,12 +641,14 @@ def _make_video(path, container_tag: str, fmt: str = "webm", codec: str = "libvp
     return str(path)
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_the_real_probe_reads_a_downloaders_date_tag(tmp_path):
     p = _make_video(tmp_path / "a.webm", "DATE=20180102")
     assert scanner.probe_metadata(p)["file_date"] == _utc(2018, 1, 2, 12)
 
 
+@pytest.mark.media
 @needs_ffmpeg
 def test_the_real_probe_reads_creation_time_and_ignores_a_file_without_one(tmp_path):
     tagged = _make_video(tmp_path / "a.mp4", "creation_time=2019-03-04T05:06:07Z", "mp4", "libx264")

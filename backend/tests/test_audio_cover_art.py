@@ -188,6 +188,7 @@ def _catalogue(db, *paths: str) -> list[int]:
         return [r.id for r in rows]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext, target", list(zip(FORMATS, cycle(TARGETS), strict=False)))
 def test_compress_keeps_the_cover_art(db, tmp_path, pictures, ext, target):
     src = _source(tmp_path, ext, pictures["front"])
@@ -199,6 +200,7 @@ def test_compress_keeps_the_cover_art(db, tmp_path, pictures, ext, target):
     assert media_length.packet_length(out) == pytest.approx(SECONDS, abs=0.5)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     "ext, fix",
     list(
@@ -220,6 +222,7 @@ def test_toolbox_keeps_the_cover_art(db, tmp_path, pictures, ext, fix):
     assert media_length.packet_length(src) == pytest.approx(expected, abs=0.5)
 
 
+@pytest.mark.media
 @pytest.mark.parametrize(
     "ext, target", list(zip([".mp3", ".m4a", ".flac", ".opus"], cycle(TARGETS), strict=False))
 )
@@ -229,6 +232,7 @@ def test_every_picture_is_kept_not_only_the_first(db, tmp_path, pictures, ext, t
     assert _covers(_compress(src, target)) == [pictures["front"], pictures["back"]]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("ext", [".mp3", ".m4a", ".opus"])
 def test_tags_and_chapters_are_still_there_beside_the_picture(db, tmp_path, pictures, ext):
     plain = _source(tmp_path, ".m4a", name="plain")
@@ -260,6 +264,7 @@ def test_tags_and_chapters_are_still_there_beside_the_picture(db, tmp_path, pict
     assert _covers(out) == [pictures["front"]]
 
 
+@pytest.mark.media
 def test_a_bmp_picture_goes_into_m4a_too(db, tmp_path):
     ffmpeg("-f", "lavfi", "-i", "color=red:s=64x48", "-frames:v", "1", tmp_path / "c.bmp")
     bmp = (tmp_path / "c.bmp").read_bytes()
@@ -283,6 +288,7 @@ def _with_video_track(tmp_path, picture: bytes) -> str:
     return path
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("target", TARGETS)
 def test_compress_does_not_copy_a_real_video_track(db, tmp_path, pictures, target):
     out = _compress(_with_video_track(tmp_path, pictures["front"]), target)
@@ -291,6 +297,7 @@ def test_compress_does_not_copy_a_real_video_track(db, tmp_path, pictures, targe
     assert _covers(out) == [pictures["front"]]
 
 
+@pytest.mark.media
 def test_toolbox_does_not_copy_a_real_video_track(db, tmp_path, pictures):
     src = _with_video_track(tmp_path, pictures["front"])
     _catalogue(db, src)
@@ -310,6 +317,7 @@ def _job(db, kind: str) -> int:
         return job.id
 
 
+@pytest.mark.media
 def test_a_picture_the_new_format_cannot_hold_is_logged_not_an_error(db, tmp_path, pictures):
     src = str(tmp_path / "take.mp3")
     ffmpeg("-f", "lavfi", "-i", f"sine=d={SECONDS}", "-c:a", "libmp3lame", "-b:a", "320k", src)
@@ -329,6 +337,7 @@ def test_a_picture_the_new_format_cannot_hold_is_logged_not_an_error(db, tmp_pat
     assert _covers(str(tmp_path / "take.m4a")) == [pictures["back"]]
 
 
+@pytest.mark.media
 def test_toolbox_job_logs_what_could_not_be_carried_over(db, tmp_path, pictures, monkeypatch):
     src = _source(tmp_path, ".mp3", pictures["front"])
     ids = _catalogue(db, src)
@@ -353,6 +362,7 @@ def test_unreadable_tags_are_reported_not_raised(tmp_path):
     assert "cover art" in notes[0]
 
 
+@pytest.mark.media
 @pytest.mark.parametrize("flow", ["compress", "toolbox"])
 def test_a_failed_picture_write_leaves_the_source_alone(db, tmp_path, pictures, monkeypatch, flow):
     src = _source(tmp_path, ".mp3", pictures["front"])

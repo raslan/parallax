@@ -9,10 +9,11 @@ from app.services import organize_tag_writers as writers
 from app.services import organize_tags
 
 pytestmark = [
+    pytest.mark.media,
     pytest.mark.skipif(
         shutil.which("ffmpeg") is None or shutil.which("mkvpropedit") is None,
         reason="ffmpeg or mkvtoolnix missing",
-    )
+    ),
 ]
 
 

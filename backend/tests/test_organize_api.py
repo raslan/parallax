@@ -470,6 +470,7 @@ def test_scan_walks_again_whether_or_not_forced(client, engine, tmp_path, _scan_
     assert total(b)["files"] == 1
 
 
+@pytest.mark.media
 @pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg missing")
 def test_tags_endpoint_reads_embedded_tags(client, tmp_path):
     import subprocess
