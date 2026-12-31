@@ -116,7 +116,8 @@ export function LibraryBrowse({
         collapse={view && view.files.length > 0 ? { showAll, onShowAll: setShowAll } : undefined}
       />
       {filters && (
-        <StickyRow>
+        // About as much room above the row as the hidden selection row leaves below it.
+        <StickyRow className="mt-6 mb-2 md:mt-7">
           {filters}
           {actions}
         </StickyRow>

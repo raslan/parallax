@@ -135,7 +135,7 @@ export function FolderBrowser({
   const crumbs = folder?.breadcrumbs ?? [];
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 md:space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <nav aria-label="Folder path" className="flex min-w-0 flex-wrap items-center">
           <ol className="flex flex-wrap items-center gap-0.5 text-sm">
