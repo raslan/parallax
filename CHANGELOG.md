@@ -3,6 +3,98 @@
 All notable changes to this project will be documented in this file.
 Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) spec.
 
+## [5.3.0](https://github.com/raslan/parallax/compare/v5.2.0...v5.3.0) (2026-12-31)
+
+
+### Features
+
+* **api:** list every folder below a path ([5aa0869](https://github.com/raslan/parallax/commit/5aa0869606f0f523d6ff72909868a687671ad106))
+* **audio-compress:** action row, options drawer and state on the files ([6a625a8](https://github.com/raslan/parallax/commit/6a625a843ce253a4466fdd9bc4ef467217615623))
+* **audio-compress:** select all files not in the target codec ([2c26d7c](https://github.com/raslan/parallax/commit/2c26d7c615b87338d7f6ec0d9152f961f5c208c3))
+* **audio-duplicates:** move criteria to Options and actions to the row ([e63dc00](https://github.com/raslan/parallax/commit/e63dc00ac1bb54c35b72bd87fab590232a9d9ea8))
+* **audio-toolbox:** action row, select mode and fixes in a drawer ([ee787f0](https://github.com/raslan/parallax/commit/ee787f0e7bd6d0f5922225685a493e3c000c8a97))
+* **browse:** fold long folder lists in list view ([356a409](https://github.com/raslan/parallax/commit/356a4092a886c3d8039fa150b158c1beeb7584b4))
+* **browse:** keep your folder, filters and sort between pages ([358f23d](https://github.com/raslan/parallax/commit/358f23dfe6b778389ffbe43ef46c09a6e194da09))
+* **browse:** put View & Filter first on every page ([3378324](https://github.com/raslan/parallax/commit/3378324662f424a62348bff5e3723871e96ce828))
+* **browse:** show active filters and folder covers ([7f2ab40](https://github.com/raslan/parallax/commit/7f2ab401d6ce92812d1dfd22512a5f2e5e4d6b56))
+* **compress:** action row, select mode and a settings drawer ([a68e619](https://github.com/raslan/parallax/commit/a68e6198d7b9937d7d54a4790fe74768518beb5a))
+* **compress:** bring back None and underline the selection links ([6b02fbb](https://github.com/raslan/parallax/commit/6b02fbb09deda40b136facf0cf5a0f20cdfa5bd8))
+* **compress:** bring the phone's selection row in line ([db924ec](https://github.com/raslan/parallax/commit/db924ece7304cc1a6f2a39480fd169dd588d213d))
+* **compress:** copy the video and change only the audio ([eda1301](https://github.com/raslan/parallax/commit/eda13018f8727feb48d142a3bcf3aaa989f6c46e))
+* **compress:** give selecting a row of its own ([6dab7ce](https://github.com/raslan/parallax/commit/6dab7ceb440f204bfd8f495b75464be703d70421))
+* **compress:** one row for finding, picking and compressing ([b62d899](https://github.com/raslan/parallax/commit/b62d899276831bc77fe5d762ec0c80bdd6cbafe7))
+* **compress:** shorten the selection row with icons and Skip ([1d77056](https://github.com/raslan/parallax/commit/1d77056de2357ea3cca9a7fc777a34d2cc2c10a6))
+* **compress:** show progress, results and undo on each file ([588d03a](https://github.com/raslan/parallax/commit/588d03ae08d29a1bed38eefd8c7b6376fdfe8d80))
+* **duplicates:** keep the Observatory favorite among equal copies ([4aeb81a](https://github.com/raslan/parallax/commit/4aeb81ad1c53f663cbd52b1192b985c85fcd7bbe))
+* **duplicates:** move criteria to Options and actions to the row ([d24f38c](https://github.com/raslan/parallax/commit/d24f38c83f3b3e2623e1923b474e9b434cf63026))
+* **files:** action row and select mode ([ac49040](https://github.com/raslan/parallax/commit/ac49040d626391bb1379709cdaee59e10f54850e))
+* **files:** close the shared parts' gaps for the other pages ([39e189c](https://github.com/raslan/parallax/commit/39e189c20745ef03ba651356596ac8158af62ee9))
+* **files:** let a page turn its videos' pictures ([4982dab](https://github.com/raslan/parallax/commit/4982dab5a135cdd94482249b95862427fa75709e))
+* **files:** pick a merge destination from a searchable tree ([f77b2df](https://github.com/raslan/parallax/commit/f77b2df4147e538c11670cd38ff51623052856d9))
+* **image-compress:** action row, options drawer and state on the files ([736a60d](https://github.com/raslan/parallax/commit/736a60d5d47dd00ac3937eb24903bb8c03ebb762))
+* **jobs:** refuse a file that is already in a job ([fb4b802](https://github.com/raslan/parallax/commit/fb4b802f07e6a2271242c07867c4a0d89a95fbb5))
+* **jobs:** report progress and results for each file ([123a13a](https://github.com/raslan/parallax/commit/123a13aabee92c3f1ede9e8072d589553acc3026))
+* **jobs:** say how many files failed when a job finishes ([3795743](https://github.com/raslan/parallax/commit/3795743831c85c8911650d1c6bfd776425443577))
+* **jobs:** say what is running in the header ([a30b9a9](https://github.com/raslan/parallax/commit/a30b9a96f686dcb9fca784c5446b5b570ad159dc))
+* **library:** choose 4:3 or 16:9 pictures in View & Filter ([c24e3fb](https://github.com/raslan/parallax/commit/c24e3fb4bdae4f9a7b8287c6de0f95c1d7111af9))
+* **nav:** collapse the desktop sidebar to icons ([4119e88](https://github.com/raslan/parallax/commit/4119e883f80ea25b7f6cc91990097879cd0e2850))
+* **observatory:** keep the name box beside View & Filter ([332915f](https://github.com/raslan/parallax/commit/332915fed64763d34abca2c163c5476b225798a2))
+* **observatory:** put View & Filter first, as in Parallax ([f62708d](https://github.com/raslan/parallax/commit/f62708daccbced2b080d68e299f7884abb6f6bd9))
+* **organize:** move files with the searchable folder tree ([87b8ed0](https://github.com/raslan/parallax/commit/87b8ed0262056b06cc0a475b058935819fd04ea8))
+* **splice:** add Invert and Smart, keep the draft across pages ([f7f1602](https://github.com/raslan/parallax/commit/f7f16020644a7d6602c07768b7e0223e1cf7be5d))
+* **splice:** merge in three steps ([9d7d5ef](https://github.com/raslan/parallax/commit/9d7d5eff7fa854752277e8adb98f4c157e09f2c1))
+* **toolbox:** action row, select mode and fixes in a drawer ([0dd2244](https://github.com/raslan/parallax/commit/0dd22447f82293a81e5099af5f1b441e7823cbd8))
+* **toolbox:** group the fixes to add and preview the rotation ([a25cefe](https://github.com/raslan/parallax/commit/a25cefe49e6070ccab521dd800fe0aee1f3b8cd4))
+* **tools:** repair damaged audio in compress and toolbox ([aa7d7ea](https://github.com/raslan/parallax/commit/aa7d7ea3e76054950c0304c545a17e9ff3f2769c))
+* **ui:** add a searchable folder tree ([c73d7ae](https://github.com/raslan/parallax/commit/c73d7aec11defb0f5588c33641cc3f838e5e6208))
+* **ui:** clearer file progress, step trail and a sidebar that opens ([7ecbf8e](https://github.com/raslan/parallax/commit/7ecbf8e8f19bf5d7bd789e3afb086ed88ea13d69))
+* **ui:** put the sidebar's button in its own top row ([d5b1d92](https://github.com/raslan/parallax/commit/d5b1d92a8d7598f26bd47928f462fe06b417c7c3))
+* **ui:** use the folder tree for every folder choice ([cb810d3](https://github.com/raslan/parallax/commit/cb810d3abcfdaad9a2b059c1edc77681a7f905f0))
+* **upscale:** action row, options drawer and state on the files ([f44e275](https://github.com/raslan/parallax/commit/f44e275a92a575f88320c42d3bf7c9ddf3119460))
+* **viewer:** show every detail of a file ([3ad8010](https://github.com/raslan/parallax/commit/3ad80108087ab66e8a0261fd1921162a92962f62))
+
+
+### Bug Fixes
+
+* **api:** answer 404 for an id too large to exist ([2d69bb0](https://github.com/raslan/parallax/commit/2d69bb0dc4f7754dfa65239fa66c7f2d5bc59800))
+* **audio-toolbox:** record whether the original is kept, for Undo ([8dae278](https://github.com/raslan/parallax/commit/8dae27856ae1e31a0ef1eb0df4aeb379c5ceeab2))
+* **browse:** leave on-demand fields out of Smart select ([845337f](https://github.com/raslan/parallax/commit/845337f5a599ad32df3a5f83ec8ce256f45b7e7e))
+* **compress:** keep the action row inside narrow windows ([fd3e10d](https://github.com/raslan/parallax/commit/fd3e10d964b77570362637d9e966880e779e052a))
+* **compress:** offer Skip when every pick has the codec already ([4f73ad4](https://github.com/raslan/parallax/commit/4f73ad4518f431d034f53e46f7cff0a8af2a662e))
+* **duplicates:** keep a held copy unticked after None or a delete ([bc03d4e](https://github.com/raslan/parallax/commit/bc03d4ead6ef34c7395a2cdb8a6f409c4d695d0a))
+* **duplicates:** tick and delete only by the criteria shown ([1c02d45](https://github.com/raslan/parallax/commit/1c02d45d8cd2dab554df871bf7ab4c50ec83c19d))
+* **files:** keep an audio list's columns in line beside a result ([51507a5](https://github.com/raslan/parallax/commit/51507a57827000c59d4f99f4169f5b75e51d0b8c))
+* **files:** keep the page still for a lasting selection row, name merges ([02296c7](https://github.com/raslan/parallax/commit/02296c76e719586e1ef5141df666177e411d4235))
+* **files:** offer no Undo for a copy beside its original ([ddd88d9](https://github.com/raslan/parallax/commit/ddd88d920fb25f5d664d37907996b7105c05e903))
+* **identify:** keep backups on a renamed folder ([794f8ea](https://github.com/raslan/parallax/commit/794f8ea92615c40ec85f80fa7e6e8374ab4003b8))
+* **identify:** never rename one file over another ([11cd7ad](https://github.com/raslan/parallax/commit/11cd7adbb788f68d6d2769549bfbc606756ddd1e))
+* **identify:** refuse to rename any library's own folder ([96c0bd8](https://github.com/raslan/parallax/commit/96c0bd88e1053adace59cc9b9772a65785b97747))
+* **identify:** spare a link's file and number same-language subtitles ([777ab17](https://github.com/raslan/parallax/commit/777ab17043decf6d257b57e58c694bf80fd33c00))
+* **image-compress:** keep the Live Photo dialog true to the selection ([b1c9b56](https://github.com/raslan/parallax/commit/b1c9b56b5d14d9119131bd7b7901f175837a7927))
+* **images:** never move Live Photo clips without saying so ([8b3edd8](https://github.com/raslan/parallax/commit/8b3edd85539f04cba19bf5fe7205cf24d82e7abf))
+* **jobs:** free each file as soon as its job is done with it ([879d778](https://github.com/raslan/parallax/commit/879d778f7d093f07420e454b6af8ad2e9cd5b833))
+* **library:** show the tick on a picked card in the black theme ([c772994](https://github.com/raslan/parallax/commit/c772994ccee816080b7f00e879f5e490e9a4bf1a))
+* **organize:** change and clear tags a MOV or 3GP already has ([74bf3b7](https://github.com/raslan/parallax/commit/74bf3b7259228d19a6fc892c14be4a087f7ad7a9))
+* **organize:** never show the last root's folders when moving files ([8306d5d](https://github.com/raslan/parallax/commit/8306d5d9e31ac76d1a45039c375c0ece796c2f81))
+* **originals:** keep a file whose old backup is gone from disk ([23a6666](https://github.com/raslan/parallax/commit/23a666619ef79a68bb526f4a650f633060a18daa))
+* **originals:** refuse to restore a file that is in a job ([b9b03ef](https://github.com/raslan/parallax/commit/b9b03effcf9b61915579473568db9b4656a20315))
+* **splice:** keep a stored draft from losing or mixing up files ([d68d81a](https://github.com/raslan/parallax/commit/d68d81af4bb2ef1efd1dceff81a261d6522e0bc5))
+* **toolbox:** never replace a file with a cut-off or outdated one ([191ba61](https://github.com/raslan/parallax/commit/191ba617cd699c14cb03405d942576b2521477d4))
+* **toolbox:** say on a tap why Fix is off, and make trims readable ([9b6d032](https://github.com/raslan/parallax/commit/9b6d032649b10a28fea969a81af7c6765e4ac2b9))
+* **ui:** bring back the tooltip on a setting's remove button ([4ce32f8](https://github.com/raslan/parallax/commit/4ce32f8f0e1945963910d6864f260c8e037d48a8))
+* **ui:** keep folder choices exact with odd names, links and rescans ([f83b5c3](https://github.com/raslan/parallax/commit/f83b5c3678f8de7f2a6a32037c65d1545d2ec498))
+* **ui:** open Merge at its folder and always show why one is locked ([862aac8](https://github.com/raslan/parallax/commit/862aac89a7777120dac250cda73553e52591184f))
+* **ui:** return to the chosen folder and tell screen readers its place ([d8cc959](https://github.com/raslan/parallax/commit/d8cc959fd3a78fce19a957dcc69f3064d5a8dc89))
+* **ui:** show a not found page for unknown addresses ([91ba08b](https://github.com/raslan/parallax/commit/91ba08bd6b00503ca15ed26c30ce4c13407de221))
+* **upscale:** stop saying the original is never touched ([5850b16](https://github.com/raslan/parallax/commit/5850b16341022c5c8c0ec4f4c5818618341de426))
+* **viewer:** fit file details beside every picture and restore scroll ([90f9e92](https://github.com/raslan/parallax/commit/90f9e92457219c539a9c90d226cc562473d670a1))
+
+
+### Refactor
+
+* **browse:** drop the page settings slot nothing uses ([6972fd7](https://github.com/raslan/parallax/commit/6972fd730193db5857e76f3c4aeb4ef79e3aeb7f))
+* **ui:** remove the old settings bar ([1e650b5](https://github.com/raslan/parallax/commit/1e650b50ceaf74386f3eaadfff0a48ef239022fc))
+
 ## [5.2.0](https://github.com/raslan/parallax/compare/v5.1.0...v5.2.0) (2026-12-26)
 
 
