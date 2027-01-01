@@ -3,6 +3,19 @@
 All notable changes to this project will be documented in this file.
 Commits follow the [Conventional Commits](https://www.conventionalcommits.org/) spec.
 
+## [5.4.0](https://github.com/raslan/parallax/compare/v5.3.0...v5.4.0) (2027-01-01)
+
+
+### Features
+
+* **subtitles:** pick the language when generating from audio ([f2e026d](https://github.com/raslan/parallax/commit/f2e026d87488ee2e5017ba81aec18788b378587d))
+
+
+### Bug Fixes
+
+* **libraries:** keep a file change during startup from hanging the app ([c0c64e2](https://github.com/raslan/parallax/commit/c0c64e2cb9ea60accb91372fdbd51c46dfee55a9))
+* **libraries:** keep live updates when one type leaves a shared folder ([187d0e5](https://github.com/raslan/parallax/commit/187d0e5ca93ad505c3681e80076c0f91a86a05be))
+
 ## [5.3.0](https://github.com/raslan/parallax/compare/v5.2.0...v5.3.0) (2026-12-31)
 
 
