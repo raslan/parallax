@@ -17,7 +17,7 @@ import threading
 import time
 from collections.abc import Iterator
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from app.services import favorite_relink, folder_journal
 from app.services.audio_scanner import AUDIO_EXTENSIONS
@@ -43,7 +43,7 @@ Kind = Literal["video", "image", "audio"]
 _Key = tuple[Kind, int]
 
 _observer = None
-_handles: dict[_Key, object] = {}
+_handles: dict[_Key, tuple["_Handler", Any]] = {}  # each library's handler and watch
 # Guards `_handles`. The observer runs `_Handler.dispatch` holding its own lock, so never call the
 # observer under `_lock`, which dispatch takes: each would wait for the other and hang startup.
 _handles_lock = threading.Lock()
@@ -668,18 +668,23 @@ def watch_library(library_id: int, path: str, kind: Kind = "video") -> None:
         if key in _handles:
             return
         handler = _Handler(library_id, kind, path)
-        handle = _observer.schedule(handler, path, recursive=True)
-        _handles[key] = handle
+        _handles[key] = (handler, _observer.schedule(handler, path, recursive=True))
     logger.info("Watching %s library %d → %s", kind, library_id, path)
 
 
 def unwatch_library(library_id: int, kind: Kind = "video") -> None:
     key: _Key = (kind, library_id)
     with _handles_lock:
-        handle = _handles.pop(key, None)
-        if handle and _observer:
+        entry = _handles.pop(key, None)
+        if entry and _observer:
+            handler, watch = entry
+            # Libraries of other kinds over the same folder share one watch.
+            shared = any(other == watch for _, other in _handles.values())
             try:
-                _observer.unschedule(handle)
+                if shared:
+                    _observer.remove_handler_for_watch(handler, watch)
+                else:
+                    _observer.unschedule(watch)
             except Exception:
                 pass
     with _lock:

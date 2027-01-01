@@ -51,6 +51,34 @@ def test_watch_is_idempotent_per_key(monkeypatch):
     assert len(obs.scheduled) == 1
 
 
+def test_removing_one_kind_keeps_the_others_of_that_folder_live(monkeypatch):
+    from watchdog.events import FileCreatedEvent
+    from watchdog.observers import Observer
+
+    _reset(monkeypatch)
+    observer = Observer()  # never started: the event is handed to it below
+    monkeypatch.setattr(fs_watcher, "_observer", observer)
+    heard = []
+    monkeypatch.setattr(
+        fs_watcher._Handler, "dispatch", lambda self, event: heard.append(self.kind)
+    )
+    for kind in ("video", "image"):
+        fs_watcher.watch_library(1, "/media/mixed", kind=kind)
+    (emitter,) = observer.emitters
+    watch = emitter.watch
+
+    def change():
+        heard.clear()
+        observer.event_queue.put((FileCreatedEvent("/media/mixed/a.jpg"), watch))
+        observer.dispatch_events(observer.event_queue)
+        return heard
+
+    fs_watcher.unwatch_library(1, kind="video")
+    assert change() == ["image"]
+    fs_watcher.unwatch_library(1, kind="image")
+    assert change() == [] and not observer.emitters
+
+
 def test_the_observer_is_never_called_under_the_lock_events_need(monkeypatch):
     """Holding it there deadlocks with a file change arriving at the same moment."""
 
