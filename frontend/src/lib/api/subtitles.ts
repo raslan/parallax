@@ -54,15 +54,17 @@ export const subtitlesApi = {
       body: JSON.stringify({ file_paths, language, source, ...opts }),
     }),
 
-  /** Uses the speech model chosen in Settings → Subtitles unless `model` (small | medium) is given. */
+  /** Uses the speech model chosen in Settings → Subtitles unless `model` (small | medium) is given.
+   * `language` is the one spoken, or `auto` to detect it. */
   generate: (
     file_paths: string[],
+    language: string,
     model?: string,
     opts?: { keep_existing?: boolean; path?: string },
   ) =>
     req<{ job_id: number }>("/subtitles/generate", {
       method: "POST",
-      body: JSON.stringify({ file_paths, model, ...opts }),
+      body: JSON.stringify({ file_paths, language, model, ...opts }),
     }),
 
   groups: (path: string) =>

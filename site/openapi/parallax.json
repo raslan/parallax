@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "5.2.0"
+    "version": "5.3.0"
   },
   "paths": {
     "/api/health": {
@@ -5998,8 +5998,8 @@
     "/api/subtitles/generate": {
       "post": {
         "tags": ["subtitles"],
-        "summary": "Generate an English subtitle from the audio",
-        "description": "Queue a job that transcribes each video's English speech with an installed Whisper model:\n`model` (`small` or `medium`) when given, else the one chosen in Settings \u2192 Subtitles. The\nresult is a machine-made `<name>.en.generated.srt` next to the video (`generated-2`, ... with\n`keep_existing`), also when a real English subtitle exists; a real subtitle is never replaced.\nTranslating it is a separate request (`POST /subtitles/translate`).",
+        "summary": "Generate a subtitle from the audio",
+        "description": "Queue a job that transcribes each video's speech with an installed Whisper model:\n`model` (`small` or `medium`) when given, else the one chosen in Settings \u2192 Subtitles.\n`language` is the language spoken, as a code such as `ar`, or `auto` to detect it in each\nvideo; `en` (the default) on a video in another language gives a rough English translation.\nThe result is a machine-made `<name>.<lang>.generated.srt` next to the video (`generated-2`,\n... with `keep_existing`), also when a real subtitle in that language exists; a real subtitle\nis never replaced. Translating it is a separate request (`POST /subtitles/translate`).",
         "operationId": "generate_subtitles_api_subtitles_generate_post",
         "requestBody": {
           "content": {
@@ -12937,6 +12937,11 @@
               }
             ],
             "title": "Model"
+          },
+          "language": {
+            "type": "string",
+            "title": "Language",
+            "default": "en"
           },
           "keep_existing": {
             "type": "boolean",

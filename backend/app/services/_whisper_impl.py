@@ -45,6 +45,7 @@ def transcribe(
     segments, info = model.transcribe(
         audio,
         language=language,
+        language_detection_segments=4,  # without a language: up to 2 minutes of speech decide
         beam_size=5,
         vad_filter=True,
         condition_on_previous_text=False,  # one bad segment must not poison the rest

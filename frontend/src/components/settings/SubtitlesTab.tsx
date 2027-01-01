@@ -175,11 +175,11 @@ export function SubtitlesTab() {
           <div>
             <p className="text-sm font-medium">Speech-to-text models</p>
             <p className="text-xs text-muted-foreground mt-0.5">
-              For a video that has no subtitle yet: Parallax listens to the English speech and
-              writes a rough subtitle, on this computer, as a stopgap until a real one appears.
-              Small is the one to start with; medium is slower and gets names right more often.
-              Install the ones you want, then click <strong>Use</strong> on the one to generate
-              with. It applies everywhere.
+              For a video that has no subtitle yet: Parallax listens to the speech and writes a
+              rough subtitle, on this computer, as a stopgap until a real one appears. Small is the
+              one to start with; medium is slower and gets names right more often. Install the ones
+              you want, then click <strong>Use</strong> on the one to generate with. It applies
+              everywhere.
             </p>
           </div>
           {speechLoading ? (
@@ -196,7 +196,7 @@ export function SubtitlesTab() {
                   onChange={reloadSpeech}
                   actions={speechModelsApi}
                   noun="speech model"
-                  blurb="Turns English speech into a subtitle."
+                  blurb="Turns speech into a subtitle, in English and many other languages."
                 />
               ))}
             </div>

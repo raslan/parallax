@@ -12,6 +12,7 @@ import {
 } from "@/components/ui/select";
 import { RadioToggle } from "@/components/RadioToggle";
 import { SectionHeader } from "@/components/SectionHeader";
+import { COMMON_LANGS } from "@/lib/subtitle-langs";
 import { SETTINGS_LINK } from "@/lib/subtitleCoverage";
 import type { ScanFile, TranslateSource } from "@/types/subtitle";
 import type { SubtitlePack } from "@/types/subtitlePack";
@@ -66,7 +67,7 @@ export function MachineSection({
   translating: boolean;
   generating: boolean;
   onTranslate: (req: { language: string; files: string[]; source: string | undefined }) => void;
-  onGenerate: (req: { files: string[]; model: string | undefined }) => void;
+  onGenerate: (req: { files: string[]; language: string; model: string | undefined }) => void;
 }) {
   const installed = (packs ?? []).filter((p) => p.installed);
   const speech = (models ?? []).filter((m) => m.installed);
@@ -75,6 +76,7 @@ export function MachineSection({
   const [mode, setMode] = useState<"main" | "choose">("main");
   const [source, setSource] = useState<string | null>(null);
   const [model, setModel] = useState<string | null>(null);
+  const [spoken, setSpoken] = useState("en");
 
   const language = target ?? installed[0]?.lang ?? null;
   const single = files.length === 1;
@@ -211,8 +213,28 @@ export function MachineSection({
       <div className="space-y-2 border-t border-border/60 pt-3">
         <p className="flex items-center gap-1.5 text-sm font-medium">
           <Mic className="h-4 w-4" />
-          Generate English from the audio
+          Generate from the audio
         </p>
+        <div className="space-y-1">
+          <p className="text-3xs text-muted-foreground">Language</p>
+          <Select value={spoken} onValueChange={setSpoken}>
+            <SelectTrigger aria-label="Subtitle language" className="h-8 w-56 text-xs">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="auto">Detect from the audio</SelectItem>
+              {COMMON_LANGS.map((l) => (
+                <SelectItem key={l.code} value={l.code}>
+                  {l.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-3xs text-muted-foreground">
+            Pick the language being spoken to get its own words. English on a video in another
+            language gives a rough English translation.
+          </p>
+        </div>
         {speech.length > 1 && (
           <Select value={pickedModel ?? ""} onValueChange={setModel}>
             <SelectTrigger aria-label="Speech model" className="h-8 w-56 text-xs">
@@ -239,6 +261,7 @@ export function MachineSection({
             onClick={() =>
               onGenerate({
                 files: files.map((f) => f.path),
+                language: spoken,
                 model:
                   pickedModel && pickedModel !== activeModel
                     ? pickedModel.replace(/^whisper-/, "")

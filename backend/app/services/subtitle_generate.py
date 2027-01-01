@@ -1,10 +1,9 @@
-"""Generate an English subtitle from a video's audio with Whisper, offline (RAS-125).
+"""Generate a subtitle from a video's audio with Whisper, offline (RAS-125).
 
 A stopgap for a release that has no subtitle yet. The result is a machine-made
-`<name>.en.generated.srt` (see `subtitle_names`), so the scan still wants a real subtitle and
+`<name>.<lang>.generated.srt` (see `subtitle_names`), so the scan still wants a real subtitle and
 replaces this one when it appears. `generate_one` does one file (no DB, cancel-aware);
-`run_generate_job` is the queue job: progress, cancel with "N/M done before cancel", and an
-optional chain that translates the result into other installed languages.
+`run_generate_job` is the queue job: progress and cancel with "N/M done before cancel".
 """
 
 import logging
@@ -27,8 +26,20 @@ from app.services import (
 
 logger = logging.getLogger(__name__)
 
-LANGUAGE = "en"  # English audio only, for now
+DEFAULT_LANGUAGE = "en"
+AUTO = "auto"  # the language Whisper hears in the audio
 LINE_WIDTH = 42
+
+# Whisper's own codes for these two differ from the ones subtitle files use.
+_WHISPER_CODE = {"nb": "no", "jv": "jw"}
+_FILE_CODE = {whisper: file for file, whisper in _WHISPER_CODE.items()}
+_WHISPER_LANGUAGES = (
+    "af am ar as az ba be bg bn bo br bs ca cs cy da de el en es et eu fa fi fo fr gl gu ha haw "
+    "he hi hr ht hu hy id is it ja jw ka kk km kn ko la lb ln lo lt lv mg mi mk ml mn mr ms mt "
+    "my ne nl nn no oc pa pl ps pt ro ru sa sd si sk sl sn so sq sr su sv sw ta te tg th tk tl "
+    "tr tt uk ur uz vi yi yo zh"
+)
+LANGUAGES = frozenset(_FILE_CODE.get(c, c) for c in _WHISPER_LANGUAGES.split())
 
 
 def _cues(segments: list[tuple[float, float, str]]) -> list[srt_io.Cue]:
@@ -42,32 +53,30 @@ def _cues(segments: list[tuple[float, float, str]]) -> list[srt_io.Cue]:
 def generate_one(
     video_path: str,
     model: dict,
-    language: str | None,
+    language: str,
     is_cancelled: Callable[[], bool],
     on_progress: Callable[[float], None] | None = None,
     device: str = "cpu",
     device_index: int = 0,
     keep_existing: bool = False,
 ) -> str:
+    """`language` is one of `LANGUAGES`, or `AUTO`."""
     if not translate_packs.is_installed(model):
         raise subtitle_translate.TranslateError(f"The {model['name']} model is not installed.")
     work_root = SCRATCH_DIR if os.path.isdir(SCRATCH_DIR) else DATA_DIR
     work = tempfile.mkdtemp(prefix="parallax-stt-", dir=work_root)
-    final = subtitle_names.variant_path(
-        video_path, LANGUAGE, subtitle_names.GENERATED, keep=keep_existing
-    )
     tmp = os.path.join(
-        os.path.dirname(final), f".generating-{os.getpid()}-{threading.get_ident()}.srt"
+        os.path.dirname(video_path), f".generating-{os.getpid()}-{threading.get_ident()}.srt"
     )
     try:
         audio = os.path.join(work, "audio.f32")
         speech.extract_audio(video_path, audio, is_cancelled)
         duration = os.path.getsize(audio) / 4 / speech.SAMPLE_RATE
-        segments, _lang = speech.transcribe(
+        segments, heard = speech.transcribe(
             model,
             audio,
             duration,
-            language,
+            None if language == AUTO else _WHISPER_CODE.get(language, language),
             is_cancelled,
             on_progress=on_progress,
             device=device,
@@ -78,6 +87,12 @@ def generate_one(
             raise subtitle_translate.TranslateError("No speech was found in the audio.")
         with open(tmp, "w", encoding="utf-8", newline="\n") as f:
             f.write(srt_io.write_srt(cues))
+        final = subtitle_names.variant_path(
+            video_path,
+            _FILE_CODE.get(heard, heard) if language == AUTO else language,
+            subtitle_names.GENERATED,
+            keep=keep_existing,
+        )
         os.replace(tmp, final)
     finally:
         shutil.rmtree(work, ignore_errors=True)
@@ -87,9 +102,9 @@ def generate_one(
 
 
 def run_generate_job(job_id: int, items: list[dict]) -> None:
-    """items: [{"video_path": str, "model": "whisper-small"}, ...]. Only transcribes: translating
-    the result is a separate, deliberate action. On the processor the files run one after
-    another; with the NVIDIA package each runs on its own card."""
+    """items: [{"video_path": str, "model": "whisper-small", "language": "en"}, ...].
+    Only transcribes: translating the result is a separate, deliberate action. On the processor
+    the files run one after another; with the NVIDIA package each runs on its own card."""
     from app.database import SessionLocal
     from app.models.job import Job, JobStatus
     from app.services import item_runner
@@ -124,7 +139,7 @@ def run_generate_job(job_id: int, items: list[dict]) -> None:
                 out = generate_one(
                     video,
                     model,
-                    LANGUAGE,
+                    item.get("language", DEFAULT_LANGUAGE),
                     cancel,
                     ctx.progress,
                     device=ctx.device,

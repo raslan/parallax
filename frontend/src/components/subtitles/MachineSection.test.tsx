@@ -94,7 +94,24 @@ describe("MachineSection", () => {
     expect(button(/^Generate/).disabled).toBe(false);
     expect(screen.queryByText(GENERATE_REASON)).toBeNull();
     fireEvent.click(button(/^Generate/));
-    expect(p.onGenerate).toHaveBeenCalledWith({ files: ["/films/Movie.mkv"], model: undefined });
+    expect(p.onGenerate).toHaveBeenCalledWith({
+      files: ["/films/Movie.mkv"],
+      language: "en",
+      model: undefined,
+    });
+  });
+
+  it("generates in the picked language", () => {
+    const p = renderSection(
+      [video(null)],
+      blockedReasons({ speechModelReady: true, packsInstalled: 2 }),
+    );
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Subtitle language" }), {
+      key: "ArrowDown",
+    });
+    fireEvent.keyDown(screen.getByRole("option", { name: "Arabic" }), { key: "Enter" });
+    fireEvent.click(button(/^Generate/));
+    expect(p.onGenerate).toHaveBeenCalledWith(expect.objectContaining({ language: "ar" }));
   });
 
   it("offers every installed pack as a target, even a language with a real subtitle", () => {

@@ -179,21 +179,26 @@ async def translate_subtitles(body: TranslateRequest, db: Session = Depends(get_
 class GenerateRequest(BaseModel):
     file_paths: list[str]
     model: str | None = None
+    language: str = "en"
     keep_existing: bool = False
     path: str | None = None
 
 
-@router.post("/generate", summary="Generate an English subtitle from the audio")
+@router.post("/generate", summary="Generate a subtitle from the audio")
 async def generate_subtitles(body: GenerateRequest, db: Session = Depends(get_db)):
-    """Queue a job that transcribes each video's English speech with an installed Whisper model:
-    `model` (`small` or `medium`) when given, else the one chosen in Settings → Subtitles. The
-    result is a machine-made `<name>.en.generated.srt` next to the video (`generated-2`, ... with
-    `keep_existing`), also when a real English subtitle exists; a real subtitle is never replaced.
-    Translating it is a separate request (`POST /subtitles/translate`)."""
+    """Queue a job that transcribes each video's speech with an installed Whisper model:
+    `model` (`small` or `medium`) when given, else the one chosen in Settings → Subtitles.
+    `language` is the language spoken, as a code such as `ar`, or `auto` to detect it in each
+    video; `en` (the default) on a video in another language gives a rough English translation.
+    The result is a machine-made `<name>.<lang>.generated.srt` next to the video (`generated-2`,
+    ... with `keep_existing`), also when a real subtitle in that language exists; a real subtitle
+    is never replaced. Translating it is a separate request (`POST /subtitles/translate`)."""
     from app.services import subtitle_generate, translate_packs
 
     if not body.file_paths:
         raise HTTPException(422, "No files selected")
+    if body.language != subtitle_generate.AUTO and body.language not in subtitle_generate.LANGUAGES:
+        raise HTTPException(422, f"Speech-to-text does not know the language '{body.language}'")
     for path in body.file_paths:
         _require_video(path)  # a transcript is written beside the file: only beside a video
     _refuse_while_nvidia_installs(db)
@@ -215,7 +220,12 @@ async def generate_subtitles(body: GenerateRequest, db: Session = Depends(get_db
         if not os.path.isfile(path):
             raise HTTPException(400, f"File not found: {os.path.basename(path)}")
     items = [
-        {"video_path": p, "model": model["lang"], "keep_existing": body.keep_existing}
+        {
+            "video_path": p,
+            "model": model["lang"],
+            "language": body.language,
+            "keep_existing": body.keep_existing,
+        }
         for p in paths
     ]
     job = Job(

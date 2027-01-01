@@ -347,8 +347,13 @@ export function useSubtitleWorkflow({
     },
   });
   const generate = useMutation({
-    mutationFn: (r: { files: string[]; model: string | undefined; keepExisting: boolean }) =>
-      subtitlesApi.generate(r.files, r.model, {
+    mutationFn: (r: {
+      files: string[];
+      language: string;
+      model: string | undefined;
+      keepExisting: boolean;
+    }) =>
+      subtitlesApi.generate(r.files, r.language, r.model, {
         keep_existing: r.keepExisting,
         ...(folder ? { path: folder } : {}),
       }),

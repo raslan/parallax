@@ -156,7 +156,7 @@ def test_generate_allowed_when_real_english_exists(
     r = client.post("/api/subtitles/generate", json={"file_paths": [str(v)], "keep_existing": True})
     assert r.status_code == 200
     assert enqueued[-1][2][1] == [
-        {"video_path": str(v), "model": "whisper-small", "keep_existing": True}
+        {"video_path": str(v), "model": "whisper-small", "language": "en", "keep_existing": True}
     ]
     assert real.read_text() == SRT
 
@@ -204,11 +204,13 @@ def test_generate_needs_the_model_and_an_audio_file(
         client.post("/api/subtitles/generate", json={**body, "file_paths": []}).status_code == 422
     )
     (tmp_path / "M.en.generated.srt").write_text(SRT)
-    r = client.post("/api/subtitles/generate", json=body)
+    bad = client.post("/api/subtitles/generate", json={**body, "language": "../x"})
+    assert bad.status_code == 422
+    r = client.post("/api/subtitles/generate", json={**body, "language": "ar"})
     assert r.status_code == 200
     assert enqueued[-1][1] == "run_generate_job"
     assert enqueued[-1][2][1] == [
-        {"video_path": str(v), "model": "whisper-small", "keep_existing": False}
+        {"video_path": str(v), "model": "whisper-small", "language": "ar", "keep_existing": False}
     ]
     assert len(enqueued[-1][2]) == 2
 
@@ -309,7 +311,7 @@ def test_the_speech_model_is_a_global_setting_chosen_like_nudenet(
     v.write_bytes(b"v")
     assert client.post("/api/subtitles/generate", json={"file_paths": [str(v)]}).status_code == 200
     assert enqueued[-1][2][1] == [
-        {"video_path": str(v), "model": "whisper-medium", "keep_existing": False}
+        {"video_path": str(v), "model": "whisper-medium", "language": "en", "keep_existing": False}
     ]
     client.post("/api/subtitles/generate", json={"file_paths": [str(v)], "model": "small"})
     assert enqueued[-1][2][1][0]["model"] == "whisper-small"

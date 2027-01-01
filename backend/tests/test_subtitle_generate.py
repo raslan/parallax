@@ -84,6 +84,31 @@ def test_generate_overwrites_generated_by_default_keeps_with_flag(env):
     assert real.read_text() == "real"
 
 
+@pytest.mark.parametrize(
+    "picked, asked, heard, named",
+    [
+        ("ar", "ar", "ar", "ar"),
+        ("auto", None, "ar", "ar"),
+        ("nb", "no", "no", "nb"),
+        ("auto", None, "no", "nb"),
+    ],
+)
+def test_the_picked_or_heard_language_names_the_file(env, monkeypatch, picked, asked, heard, named):
+    video, fs_db = env
+    seen = []
+
+    def transcribe(model, audio_path, duration, language, *a, **k):
+        seen.append(language)
+        return [(0.0, 1.0, "text")], heard
+
+    monkeypatch.setattr(speech, "transcribe", transcribe)
+    jid = _job(fs_db)
+    item = {"video_path": str(video), "model": "whisper-small", "language": picked}
+    sg.run_generate_job(jid, [item])
+    assert seen == [asked]
+    assert (video.parent / f"Movie (2020).{named}.generated.srt").exists()
+
+
 def test_cancel_leaves_no_file_and_no_temp_audio(env, monkeypatch):
     video, _ = env
 
