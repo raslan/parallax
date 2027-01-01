@@ -181,16 +181,19 @@ A machine translation is good enough to follow the story but it is not perfect. 
 
 ### Generating a subtitle from the audio
 
-A brand-new release often has no subtitle anywhere yet. Parallax can listen to the English speech and write a rough subtitle, on your own computer, to use until a real one appears. Nothing is sent anywhere.
+A brand-new release often has no subtitle anywhere yet. Parallax can listen to the speech and write a rough subtitle, on your own computer, to use until a real one appears. Nothing is sent anywhere.
 
 1. Open **Settings → Subtitles** and, under **Speech-to-text models**, click **Install** next to **Whisper small** (about 460 MB, a one-time download). **Whisper medium** is bigger and slower but gets names right more often. If you install both, click **Use** next to the one you want, and the row you picked reads **In use**.
-2. In **Generate English from the audio**, pick the speech model (it starts on the one in use) and click Generate. Generate is available whenever a speech model is installed, even if the video already has an English subtitle.
+2. In **Generate from the audio**, pick the **Language** being spoken. It starts on English. **Detect from the audio** works the language out for each video, which also covers languages that are not in the list.
+3. Pick the speech model (it starts on the one in use) and click Generate. Generate is available whenever a speech model is installed, even if the video already has a subtitle.
+
+Leaving the language on English for a film in another language gives you a rough English translation instead of the film's own words. The speech model does this by itself, without a language pack. To get the film's own words, pick its language or **Detect from the audio**.
 
 The job shows on the Jobs page and can be cancelled. A cancelled or failed run leaves nothing behind. On a normal processor, Whisper small works through an hour of audio in about six minutes.
 
-The result is saved as `Movie.en.generated.srt`. Generating only writes the English file. To get another language, translate it and choose it as the source.
+The result is named for its language, for example `Movie.en.generated.srt` or `Movie.ar.generated.srt`, so generating one language never replaces another. An English one can then be [translated](#translating-a-subtitle): choose it as the source.
 
-Expect mistakes. Whisper small hears words well but often writes names wrongly (for example "I would start" for "Howard Stark"). It only understands English speech for now.
+Expect mistakes. Whisper small hears words well but often writes names wrongly (for example "I would start" for "Howard Stark"). Results vary by language, and **Whisper medium** is the better choice for anything other than English.
 
 ## Manage
 
