@@ -51,6 +51,26 @@ def test_watch_is_idempotent_per_key(monkeypatch):
     assert len(obs.scheduled) == 1
 
 
+def test_the_observer_is_never_called_under_the_lock_events_need(monkeypatch):
+    """Holding it there deadlocks with a file change arriving at the same moment."""
+
+    class Observer(_StubObserver):
+        def schedule(self, handler, path, recursive):
+            held.append(fs_watcher._lock.locked())
+            return super().schedule(handler, path, recursive)
+
+        def unschedule(self, handle):
+            held.append(fs_watcher._lock.locked())
+            super().unschedule(handle)
+
+    held = []
+    _reset(monkeypatch)
+    monkeypatch.setattr(fs_watcher, "_observer", Observer())
+    fs_watcher.watch_library(1, "/media/vid", kind="video")
+    fs_watcher.unwatch_library(1, kind="video")
+    assert held == [False, False]
+
+
 def _evt(name, src="/media/vid/a.mp4", dest=None):
     ns = {"is_directory": False, "src_path": src}
     if dest is not None:

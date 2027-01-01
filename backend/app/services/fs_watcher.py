@@ -44,7 +44,10 @@ _Key = tuple[Kind, int]
 
 _observer = None
 _handles: dict[_Key, object] = {}
-_lock = threading.Lock()
+# Guards `_handles`. The observer runs `_Handler.dispatch` holding its own lock, so never call the
+# observer under `_lock`, which dispatch takes: each would wait for the other and hang startup.
+_handles_lock = threading.Lock()
+_lock = threading.Lock()  # guards `_pending`
 
 
 @dataclass
@@ -661,7 +664,7 @@ def watch_library(library_id: int, path: str, kind: Kind = "video") -> None:
     if _observer is None:
         return
     key: _Key = (kind, library_id)
-    with _lock:
+    with _handles_lock:
         if key in _handles:
             return
         handler = _Handler(library_id, kind, path)
@@ -672,16 +675,17 @@ def watch_library(library_id: int, path: str, kind: Kind = "video") -> None:
 
 def unwatch_library(library_id: int, kind: Kind = "video") -> None:
     key: _Key = (kind, library_id)
-    with _lock:
+    with _handles_lock:
         handle = _handles.pop(key, None)
+        if handle and _observer:
+            try:
+                _observer.unschedule(handle)
+            except Exception:
+                pass
+    with _lock:
         p = _pending.pop(key, None)
         if p and p.timer:
             p.timer.cancel()
-    if handle and _observer:
-        try:
-            _observer.unschedule(handle)
-        except Exception:
-            pass
     logger.info("Unwatched %s library %d", kind, library_id)
 
 
