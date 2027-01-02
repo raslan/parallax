@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { Loader2 } from "lucide-react";
 import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
@@ -41,11 +41,13 @@ export function NewShowDialog({
   const problem = settled ? preview?.problem : null;
   const errors = form.formState.errors;
 
+  // The page closes the dialog itself once the show is made.
+  useEffect(() => {
+    if (!open) form.reset();
+  }, [open, form]);
+
   const close = (next: boolean) => {
-    if (!next) {
-      form.reset();
-      setPicking(false);
-    }
+    if (!next) setPicking(false);
     onOpenChange(next);
   };
 

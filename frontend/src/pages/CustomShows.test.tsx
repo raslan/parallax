@@ -178,6 +178,20 @@ describe("Custom Shows page", () => {
     expect(screen.getByRole("button", { name: "Create show" }).hasAttribute("disabled")).toBe(true);
   });
 
+  it("starts empty again after a show was made", async () => {
+    await openNew("Alpha");
+    fireEvent.click(screen.getByRole("button", { name: "Choose a base folder" }));
+    fireEvent.click(await screen.findByRole("button", { name: "pick /media/picked" }));
+    await screen.findByText("/media/picked/Alpha (server)");
+    fireEvent.click(screen.getByRole("button", { name: "Create show" }));
+    await waitFor(() => expect(screen.queryByLabelText("Name")).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "New show" }));
+    const name = await screen.findByLabelText<HTMLInputElement>("Name");
+    expect(name.value).toBe("");
+    fireEvent.change(name, { target: { value: "Beta" } });
+    expect(await screen.findByText("/shows/Beta (server)")).toBeDefined();
+  });
+
   it("refuses an empty name without calling the server", async () => {
     vi.mocked(api.listShows).mockResolvedValue([]);
     renderPage();
