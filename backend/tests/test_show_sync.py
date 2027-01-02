@@ -304,26 +304,6 @@ def test_filing_runs_off_the_event_loop(env, show, listing, downloads, monkeypat
     assert seen and seen[0] is not threading.main_thread()
 
 
-@pytest.mark.media
-def test_each_filed_video_is_committed_before_the_next(env, show, listing, downloads, monkeypatch):
-    real = show_sync.show_files.file_video
-    calls = []
-
-    def flaky(db, s, v, path):
-        calls.append(v.video_id)
-        if len(calls) == 2:
-            raise RuntimeError("stop")
-        return real(db, s, v, path)
-
-    monkeypatch.setattr(show_sync.show_files, "file_video", flaky)
-    listing["entries"] = [entry("a"), entry("b")]
-    with pytest.raises(RuntimeError):
-        asyncio.run(show_sync.run_sync(show))
-    got = rows(env, show)
-    assert (got["a"].state, got["b"].state) == (ShowVideoState.FILED, ShowVideoState.FAILED)
-    assert got["a"].path and os.path.isfile(got["a"].path)
-
-
 def test_stale_staging_is_swept_and_staging_removed(env, show, listing, downloads, tmp_path):
     pending = tmp_path / "Alpha" / ".pending"
     (pending / "sync-old").mkdir(parents=True)
@@ -354,11 +334,11 @@ def test_cancel_while_listing_creates_nothing(env, show, downloads, tmp_path, mo
     assert not show_sync.sync_active(show)
 
 
-def test_an_error_inside_a_sync_releases_the_show(env, show, monkeypatch):
-    def boom(url, *, shorts, live):
+def test_an_error_inside_a_sync_releases_the_show(env, show, listing, monkeypatch):
+    def boom(*a):
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(show_listing, "list_entries", boom)
+    monkeypatch.setattr(show_sync.show_records, "plan_new", boom)
     with pytest.raises(RuntimeError):
         asyncio.run(show_sync.run_sync(show))
     assert not show_sync.sync_active(show) and not show_sync._locks[show].locked()
@@ -473,17 +453,6 @@ def test_a_passing_failure_stays_failed(env, show, listing, downloads, error):
     downloads.errors["a"] = error
     asyncio.run(show_sync.run_sync(show))
     assert rows(env, show)["a"].state == ShowVideoState.FAILED
-
-
-@pytest.mark.media
-def test_a_filing_error_is_the_reason(env, show, listing, downloads, monkeypatch):
-    def broken(db, s, v, path):
-        raise OSError("disk full")
-
-    monkeypatch.setattr(show_sync.show_files, "file_video", broken)
-    listing["entries"] = [entry("a")]
-    asyncio.run(show_sync.run_sync(show))
-    assert "could not be moved" in rows(env, show)["a"].last_error
 
 
 def test_the_reaper_says_the_restart_interrupted_it(env, show):

@@ -119,19 +119,26 @@ def _channels_oldest_first(
     return out
 
 
+def unnumbered(show: Show, batch: list[ShowVideo]) -> list[ShowVideo]:
+    """The videos of a batch that still need a number, in the order they take them."""
+    todo = [v for v in batch if v.episode is None]
+    if show.episode_order == "upload_date":
+        return sorted(todo, key=lambda v: (v.upload_date is None, v.upload_date or ""))
+    return _channels_oldest_first(todo, {s.id: s for s in show.sources})
+
+
+def number(db: Session, show: Show, video: ShowVideo) -> None:
+    source = next((s for s in show.sources if s.id == video.source_id), None)
+    if source is None and not show.sources:
+        raise ValueError("its source was removed, so its season is not known")
+    source = source or show.sources[0]
+    season = show_seasons.season_for(db, show, source, video, video.section or "videos")
+    video.season = season
+    video.episode = next_episode(db, show.id, season)
+    db.flush()
+
+
 def assign(db: Session, show: Show, batch: list[ShowVideo]) -> None:
     """Gives each video without a number its season and episode; numbers already given stay."""
-    todo = [v for v in batch if v.episode is None]
-    sources = {s.id: s for s in show.sources}
-    if show.episode_order == "upload_date":
-        todo.sort(key=lambda v: (v.upload_date is None, v.upload_date or ""))
-    else:
-        todo = _channels_oldest_first(todo, sources)
-    for v in todo:
-        source = sources.get(v.source_id) if v.source_id is not None else None
-        if source is None:
-            source = show.sources[0]
-        season = show_seasons.season_for(db, show, source, v, v.section or "videos")
-        v.season = season
-        v.episode = next_episode(db, show.id, season)
-        db.flush()
+    for v in unnumbered(show, batch):
+        number(db, show, v)

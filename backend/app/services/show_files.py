@@ -2,6 +2,7 @@
 
 import os
 import shutil
+from collections.abc import Callable
 
 from sqlalchemy.orm import Session
 
@@ -62,14 +63,6 @@ def sidecars(
     ]
 
 
-def _move_sidecars(src_path: str, dest_path: str) -> None:
-    src_stem = os.path.splitext(os.path.basename(src_path))[0]
-    dest_stem = os.path.splitext(dest_path)[0]
-    folder = os.path.dirname(src_path)
-    for name in sidecars(folder, os.path.basename(src_path)):
-        shutil.move(os.path.join(folder, name), dest_stem + name[len(src_stem) :])
-
-
 def _fit(text: str, room: int) -> str:
     return text.encode()[: max(room, 0)].decode(errors="ignore").rstrip()
 
@@ -117,6 +110,25 @@ class Journal:
         self.made_dirs: list[str] = []
         self.made_files: list[str] = []
         self.overwritten: dict[str, str] = {}
+
+    def move(self, src: str, dest: str) -> None:
+        there = os.path.lexists(dest)
+        try:
+            shutil.move(src, dest)
+        except OSError:
+            # A move to another drive is a copy, which can stop half way.
+            if not there and os.path.lexists(src):
+                _best_effort(lambda: os.remove(dest))
+            raise
+        self.moved.append((src, dest))
+
+    def write(self, path: str, text: str) -> None:
+        if os.path.exists(path):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                self.overwritten[path] = f.read()
+        else:
+            self.made_files.append(path)
+        _write(path, text)
 
     def follow(self) -> None:
         """Move stars along once the records are committed, one move at a time, in disk order."""
@@ -241,22 +253,60 @@ def stash(video: ShowVideo, folder: str, journal: Journal) -> str:
     return os.path.join(folder, src_name)
 
 
-def file_video(db: Session, show: Show, video: ShowVideo, src_path: str) -> str:
-    """Moves the downloaded file into its season folder, names it SxxExx and writes the NFOs."""
+def file_video(
+    db: Session,
+    show: Show,
+    video: ShowVideo,
+    src_path: str,
+    placing: Callable[[str], None] | None = None,
+) -> str:
+    """Moves the downloaded file into its season folder, names it SxxExx and writes the NFOs.
+    A failure puts the file back. `placing` is told where the file goes before it moves."""
+    journal = Journal()
+    try:
+        return _file_video(db, show, video, src_path, placing, journal)
+    except BaseException:
+        journal.undo()
+        raise
+
+
+def _file_video(
+    db: Session,
+    show: Show,
+    video: ShowVideo,
+    src_path: str,
+    placing: Callable[[str], None] | None,
+    journal: Journal,
+) -> str:
     season, episode = video.season or 1, video.episode or 1
     folder = season_dir(show.folder, season)
     was_new = not os.path.isdir(folder)
     os.makedirs(folder, exist_ok=True)
+    season_nfo = os.path.join(folder, "season.nfo")
+    if was_new:
+        journal.made_dirs.append(folder)
+    if not os.path.exists(season_nfo):
+        journal.made_files.append(season_nfo)
     _write_season_nfo(db, show, season, folder, was_new)
 
     name = _episode_file_name(
         show.name, season, episode, _title(video, episode), os.path.splitext(src_path)[1]
     )
-    final = _free_path(folder, name)
-    shutil.move(src_path, final)
-    _move_sidecars(src_path, final)
+    src_dir, src_name = os.path.split(src_path)
+    placed = src_path == video.path and src_dir == folder
+    if placed and src_name.startswith(os.path.splitext(name)[0]):
+        final = src_path
+    else:
+        final = _free_path(folder, name)
+        if placing:
+            placing(final)
+        src_stem, final_stem = os.path.splitext(src_name)[0], os.path.splitext(final)[0]
+        # The video goes last, so a stop on the way never leaves its subtitles behind.
+        for own in sidecars(src_dir, src_name):
+            journal.move(os.path.join(src_dir, own), final_stem + own[len(src_stem) :])
+        journal.move(src_path, final)
 
-    _write(os.path.splitext(final)[0] + ".nfo", _episode_nfo(show, video, season, episode))
+    journal.write(os.path.splitext(final)[0] + ".nfo", _episode_nfo(show, video, season, episode))
     if show.write_metadata:
         _write_show_metadata(show, video, final, season)
     video.path = final

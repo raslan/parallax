@@ -497,18 +497,25 @@ def cancel_sync(show_id: int, db: Session = Depends(get_db)) -> ShowSyncStarted:
 
 @router.get("/{show_id}/stream", summary="Live progress of a show's sync")
 async def sync_stream(show_id: int) -> StreamingResponse:
+    """`queue` lists every video of the run with its state. It comes with the first message and
+    whenever it changed; null means it is the same as before."""
     with SessionLocal() as db:
         _get(db, show_id)
 
     async def gen():
-        last = None
+        last = queue = None
         idle = 0
         while True:
             snap = await asyncio.to_thread(show_sync.snapshot, show_id)
-            payload = json.dumps(snap)
-            if payload != last:
+            # The whole list again on every progress tick would be heavy for a big channel.
+            same_queue = snap["queue"] == queue
+            queue = snap["queue"]
+            snap["queue"] = None
+            rest = json.dumps(snap)
+            if rest != last or not same_queue:
+                payload = rest if same_queue else json.dumps(snap | {"queue": queue})
                 yield f"data: {payload}\n\n"
-                last = payload
+                last = rest
                 idle = 0
             else:
                 idle += 1

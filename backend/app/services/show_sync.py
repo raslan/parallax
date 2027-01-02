@@ -4,8 +4,8 @@ import asyncio
 import json
 import logging
 import os
-import shutil
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from sqlalchemy.orm import Session
@@ -22,6 +22,8 @@ from app.services import (
     show_options,
     show_pool,
     show_records,
+    show_staging,
+    show_sync_report,
 )
 from app.services.common import now
 from app.services.downloader import cancel_download, run_download
@@ -33,11 +35,11 @@ logger = logging.getLogger(__name__)
 class Run:
     video_ids: list[int] = field(default_factory=list)
     phase: str | None = None
-    error: str | None = None
+    errors: list[str] = field(default_factory=list)
     cancelled: bool = False
     waiting: int = 0
     tasks: list[asyncio.Task] = field(default_factory=list)
-    working: set[asyncio.Task | None] = field(default_factory=set)
+    working: dict[asyncio.Task | None, int] = field(default_factory=dict)
 
 
 _active: set[int] = set()
@@ -76,7 +78,7 @@ def _prepare_folder(db: Session, show: Show) -> str | None:
     return "The show's folder is missing. Check that its drive is connected, then sync again."
 
 
-async def _list_sources(sources: list[ShowSource], run: Run) -> tuple[dict, set[int]]:
+async def _list_sources(sources: list[ShowSource], run: Run) -> dict[int, list]:
     listings: dict[int, list] = {}
     for s in sources:
         try:
@@ -84,116 +86,161 @@ async def _list_sources(sources: list[ShowSource], run: Run) -> tuple[dict, set[
                 show_listing.list_entries, s.url, shorts=s.include_shorts, live=s.include_live
             )
         except show_listing.ListingError as e:
-            run.error = f"{s.title or s.url}: {e}"
-    return listings, set(listings)
+            run.errors.append(f"{s.title or s.url}: {e}")
+        except Exception:
+            logger.exception("show source %s: could not be listed", s.id)
+            run.errors.append(f"{s.title or s.url}: it could not be listed. The log says why.")
+    return listings
+
+
+def _describe(row: ShowVideo, p: show_records.Planned) -> None:
+    e = p.entry
+    row.source_id, row.title, row.uploader = p.source_id, e.title or "", e.uploader
+    row.duration, row.thumbnail_url, row.section = e.duration, e.thumbnail, e.section
+
+
+def _queue_download(
+    db: Session, show: Show, row: ShowVideo, p: show_records.Planned, staging: str, options: str
+) -> None:
+    e = p.entry
+    download = Download(
+        url=e.url,
+        title=e.title,
+        uploader=e.uploader,
+        thumbnail_url=e.thumbnail,
+        duration=e.duration,
+        status=DownloadStatus.PENDING,
+        output_dir=staging,
+        source_url=next(s.url for s in show.sources if s.id == p.source_id),
+        options=options,
+        show_id=show.id,
+    )
+    db.add(download)
+    db.flush()
+    row.download_id, row.path = download.id, None
 
 
 def _create_rows(db: Session, show: Show, planned, skipped, staging: str) -> list[ShowVideo]:
+    """The batch of this sync in listing order, with the finished downloads an earlier one
+    left. Those are not downloaded again."""
     existing = {v.video_id: v for v in db.query(ShowVideo).filter_by(show_id=show.id)}
-    sources = {s.id: s for s in show.sources}
+    finished = show_staging.unfiled(db, show.id)
+    left = {v.id: v for v in existing.values() if v.id in finished}
     options = json.dumps(show_options.download_options(show))
-    created: list[ShowVideo] = []
-    for p, state in [(p, ShowVideoState.SKIPPED) for p in skipped] + [
-        (p, ShowVideoState.DOWNLOADING) for p in planned
-    ]:
-        e = p.entry
-        row = existing.get(e.video_id)
-        if row is None:
-            row = ShowVideo(show_id=show.id, video_id=e.video_id)
+    for p in skipped:
+        row = existing.get(p.entry.video_id) or ShowVideo(
+            show_id=show.id, video_id=p.entry.video_id
+        )
+        if row.id not in left:
             db.add(row)
-        row.source_id, row.title, row.uploader = p.source_id, e.title or "", e.uploader
-        row.duration, row.thumbnail_url, row.section = e.duration, e.thumbnail, e.section
-        row.state = state
-        if state == ShowVideoState.DOWNLOADING:
-            download = Download(
-                url=e.url,
-                title=e.title,
-                uploader=e.uploader,
-                thumbnail_url=e.thumbnail,
-                duration=e.duration,
-                status=DownloadStatus.PENDING,
-                output_dir=staging,
-                source_url=sources[p.source_id].url,
-                options=options,
-                show_id=show.id,
-            )
-            db.add(download)
-            db.flush()
-            row.download_id = download.id
-            created.append(row)
+            _describe(row, p)
+            row.state = ShowVideoState.SKIPPED
+    batch: list[ShowVideo] = []
+    for p in planned:
+        row = existing.get(p.entry.video_id) or ShowVideo(
+            show_id=show.id, video_id=p.entry.video_id
+        )
+        db.add(row)
+        _describe(row, p)
+        if left.pop(row.id, None) is None:
+            _queue_download(db, show, row, p, staging, options)
+        batch.append(row)
+    # No longer listed, so older than what is: a channel lists newest first, a playlist last.
+    channels = {s.id for s in show.sources if s.kind == "channel"}
+    older = [left[i] for i in sorted(left)]
+    batch = [v for v in older if v.source_id not in channels] + batch
+    batch += [v for v in older if v.source_id in channels]
+    for row in batch:
+        row.state, row.last_error = ShowVideoState.DOWNLOADING, None
     db.flush()
-    return created
+    return batch
 
 
-_GONE_FOR_GOOD = (
-    (("private video", "this video is private"), "The video is private."),
-    (("members-only", "members only", "join this channel"), "The video is for members only."),
-    (
-        ("account associated with this video has been terminated", "account has been terminated"),
-        "The channel's account was terminated.",
-    ),
-    (("has been removed", "removed by the uploader"), "The video was removed."),
-    (("video unavailable", "no longer available"), "The video is unavailable."),
-)
+def _settle(db: Session, v: ShowVideo) -> None:
+    """Records a download that gave no file as failed with its reason, or as skipped for good
+    when the video can no longer be had. One with a file stays, to be filed with the rest."""
+    if v.state != ShowVideoState.DOWNLOADING or show_staging.finished_file(db, v):
+        return
+    d = db.get(Download, v.download_id) if v.download_id else None
+    if d and d.status == DownloadStatus.PENDING:
+        d.status = DownloadStatus.CANCELLED
+    if reason := show_sync_report.permanent_reason(d.error if d else None):
+        v.state, v.last_error = ShowVideoState.SKIPPED, reason
+        v.season = v.episode = None
+        return
+    v.state = ShowVideoState.FAILED
+    if d and d.status == DownloadStatus.CANCELLED:
+        v.last_error = show_sync_report.STOPPED
+    elif d and d.status == DownloadStatus.COMPLETED:
+        v.last_error = "The download finished, but its file is gone."
+    else:
+        v.last_error = show_sync_report.failure_reason(d.error if d else None)
 
 
-# Geo-blocks read "Video unavailable" too, yet clear after a region or VPN change.
-_MAY_CLEAR = ("country", "region", "location", "geo")
-
-
-def permanent_reason(error: str | None) -> str | None:
-    """Why a download error means the video can never be had, or None for a passing failure.
-    Only yt-dlp's ERROR lines count, as its warnings say nothing about the video."""
-    lines = (ln.lower() for ln in (error or "").splitlines() if ln.lstrip().startswith("ERROR"))
-    text = " ".join(lines)
-    if any(w in text for w in _MAY_CLEAR):
-        return None
-    for patterns, reason in _GONE_FOR_GOOD:
-        if any(p in text for p in patterns):
-            return reason
-    return None
-
-
-def _collect(db: Session, videos: list[ShowVideo]) -> list[tuple[ShowVideo, str]]:
-    """The videos whose download finished with a file; the rest become failed, or skipped
-    for good when the video can no longer be had."""
-    done = []
-    for v in videos:
-        d = db.get(Download, v.download_id) if v.download_id else None
-        if (
-            d
-            and d.status == DownloadStatus.COMPLETED
-            and d.output_path
-            and os.path.isfile(d.output_path)
-        ):
-            done.append((v, d.output_path))
-        elif reason := permanent_reason(d.error if d else None):
-            v.state, v.last_error = ShowVideoState.SKIPPED, reason
-            v.season = v.episode = None
-        else:
-            v.state, v.last_error = ShowVideoState.FAILED, "The download did not finish."
-    return done
-
-
-def _file_all(db: Session, show: Show, done: list[tuple[ShowVideo, str]]) -> None:
-    for v, path in done:
-        v.upload_date = nfo.probe_date_and_plot(path)[0] or v.upload_date
-    show_records.assign(db, show, [v for v, _ in done])
-    db.commit()
-    holding = {s.id for s in show.sources if s.hold_for_review}
-    for v, path in done:
-        if v.source_id in holding:
-            v.path, v.state = path, ShowVideoState.HELD
+def _settle_one(video_id: int) -> None:
+    with SessionLocal() as db:
+        if v := db.get(ShowVideo, video_id):
+            _settle(db, v)
             db.commit()
-            continue
-        try:
-            show_files.file_video(db, show, v, path)
-            v.state, v.last_error = ShowVideoState.FILED, None
-        except OSError:
-            logger.exception("show %s: could not file %s", show.id, v.video_id)
+
+
+def _settle_unfinished(reason: str, show_id: int | None = None) -> None:
+    """Nothing is downloading any more: what has a file is kept for the next sync."""
+    with SessionLocal() as db:
+        rows = db.query(ShowVideo).filter(ShowVideo.state == ShowVideoState.DOWNLOADING)
+        if show_id is not None:
+            rows = rows.filter(ShowVideo.show_id == show_id)
+        for v in rows.all():
+            kept = show_staging.finished_file(db, v) is not None
             v.state = ShowVideoState.FAILED
-            v.last_error = "The file could not be moved into the show folder."
+            v.last_error = f"{reason} {show_sync_report.KEPT}" if kept else reason
         db.commit()
+
+
+def _alone(db: Session, video_id: int, act: Callable[[ShowVideo], None]) -> bool:
+    """Does one step for one video. A failure is that video's alone, and its file is kept."""
+    try:
+        video = db.get(ShowVideo, video_id)
+        if video is None:
+            return False
+        act(video)
+        db.commit()
+        return True
+    except Exception as e:
+        logger.exception("show video %s: could not be filed", video_id)
+        db.rollback()
+        if video := db.get(ShowVideo, video_id):
+            video.state, video.last_error = ShowVideoState.FAILED, show_sync_report.filing_reason(e)
+            if video.path and not os.path.isfile(video.path):
+                video.path = None
+            db.commit()
+        return False
+
+
+def _file_all(db: Session, show: Show, files: dict[int, str]) -> None:
+    def date(v: ShowVideo) -> None:
+        v.upload_date = nfo.probe_date_and_plot(files[v.id])[0] or v.upload_date
+
+    def note_target(v: ShowVideo, final: str) -> None:
+        v.path = final
+        db.commit()
+
+    def place(v: ShowVideo) -> None:
+        path = files[v.id]
+        if v.source_id in holding and path != v.path:
+            v.path, v.state = path, ShowVideoState.HELD
+            return
+        show_files.file_video(db, show, v, path, placing=lambda final: note_target(v, final))
+        v.state, v.last_error = ShowVideoState.FILED, None
+
+    holding = {s.id for s in show.sources if s.hold_for_review}
+    ids = [i for i in files if _alone(db, i, date)]
+    batch = [v for i in ids if (v := db.get(ShowVideo, i)) is not None]
+    order = [v.id for v in show_records.unnumbered(show, batch)]
+    lost = {i for i in order if not _alone(db, i, lambda v: show_records.number(db, show, v))}
+    for i in ids:
+        if i not in lost:
+            _alone(db, i, place)
 
 
 def _finish(show_id: int, video_ids: list[int]) -> None:
@@ -202,41 +249,17 @@ def _finish(show_id: int, video_ids: list[int]) -> None:
         show = db.get(Show, show_id)
         if show is None:
             return
-        videos = [db.get(ShowVideo, i) for i in video_ids]
-        done = _collect(db, [v for v in videos if v is not None])
+        files: dict[int, str] = {}
+        for v in (db.get(ShowVideo, i) for i in video_ids):
+            if v is None or v.state != ShowVideoState.DOWNLOADING:
+                continue
+            _settle(db, v)
+            if path := show_staging.finished_file(db, v):
+                files[v.id] = path
         db.commit()
-        _file_all(db, show, done)
+        _file_all(db, show, files)
         show.last_synced_at = now()
         db.commit()
-
-
-def _sweep_staging(show_folder: str, held_paths: list[str]) -> None:
-    """Removes staging folders an earlier sync left behind, except ones holding a held video."""
-    pending = os.path.join(show_folder, ".pending")
-    if not os.path.isdir(pending):
-        return
-    held = [os.path.realpath(p) for p in held_paths]
-    for name in os.listdir(pending):
-        folder = os.path.join(pending, name)
-        if not (name.startswith("sync-") and os.path.isdir(folder)):
-            continue
-        root = os.path.realpath(folder) + os.sep
-        if not any(p.startswith(root) for p in held):
-            shutil.rmtree(folder, ignore_errors=True)
-
-
-def _prune_downloads(db: Session, show_id: int) -> None:
-    """Drops the hidden download rows of videos that are no longer in flight."""
-    finished = db.query(ShowVideo).filter(
-        ShowVideo.show_id == show_id,
-        ShowVideo.download_id.is_not(None),
-        ShowVideo.state.not_in([ShowVideoState.DOWNLOADING, ShowVideoState.HELD]),
-    )
-    ids = [v.download_id for v in finished]
-    for v in finished:
-        v.download_id = None
-    db.query(Download).filter(Download.id.in_(ids)).delete(synchronize_session=False)
-    db.commit()
 
 
 def _refresh_missing(show_id: int) -> None:
@@ -246,44 +269,61 @@ def _refresh_missing(show_id: int) -> None:
             show_health.refresh_missing(db, show)
 
 
-async def _paced_download(run: Run, pacing, download_id: int, max_concurrent: int) -> None:
+async def _paced_download(run: Run, pacing, video_id: int, download_id: int, limit: int) -> None:
     task = asyncio.current_task()
 
     def waiting(n: int) -> None:
         run.waiting += n
 
+    def started() -> None:
+        run.working[task] = download_id
+
+    def finished() -> None:
+        run.working.pop(task, None)
+
+    async def download() -> None:
+        try:
+            await run_download(download_id, limit)
+        finally:
+            finished()
+        await asyncio.to_thread(_settle_one, video_id)
+
     await show_pool.run_paced(
         pacing,
-        lambda: run_download(download_id, max_concurrent),
+        download,
         cancelled=lambda: run.cancelled,
         waiting=waiting,
-        started=lambda: run.working.add(task),
-        finished=lambda: run.working.discard(task),
+        started=started,
+        finished=finished,
     )
 
 
-async def _sync(show_id: int, run: Run) -> None:
+@dataclass
+class _Plan:
+    sources: list[ShowSource]
+    known: set[str]
+    limit: int
+    pacing: show_pool.Pacing
+
+
+def _tidy_up(show_id: int) -> str | None:
+    """Clears what an earlier sync left. Returns why this one cannot go on, if it cannot."""
     with SessionLocal() as db:
         show = db.get(Show, show_id)
         if show is None:
-            return
-        problem = _prepare_folder(db, show)
-        if problem:
-            run.error = problem
-            return
-        held = db.query(ShowVideo.path).filter(
-            ShowVideo.show_id == show_id,
-            ShowVideo.state == ShowVideoState.HELD,
-            ShowVideo.path.is_not(None),
-        )
-        _sweep_staging(show.folder, [p for (p,) in held])
-        _prune_downloads(db, show_id)
-        db.expunge_all()
-    await asyncio.to_thread(_refresh_missing, show_id)
+            return None
+        if problem := _prepare_folder(db, show):
+            return problem
+        show_staging.sweep(db, show_id, show.folder)
+        show_staging.prune_downloads(db, show_id)
+    return None
+
+
+def _plan(show_id: int) -> _Plan | None:
     with SessionLocal() as db:
         show = db.get(Show, show_id)
         if show is None:
-            return
+            return None
         sources = list(show.sources)
         known = {
             vid
@@ -291,34 +331,70 @@ async def _sync(show_id: int, run: Run) -> None:
                 ShowVideo.show_id == show_id, ShowVideo.state != ShowVideoState.FAILED
             )
         }
-        max_concurrent = int(get_setting(db, "max_concurrent_downloads", "2"))
-        pacing = show_pool.read_pacing(db)
+        plan = _Plan(
+            sources,
+            known,
+            int(get_setting(db, "max_concurrent_downloads", "2")),
+            show_pool.read_pacing(db),
+        )
         db.expunge_all()
-    run.phase = "listing"
-    listings, listed = await _list_sources(sources, run)
-    if run.cancelled:
-        return
+        return plan
+
+
+def _start_batch(
+    show_id: int, run: Run, listings: dict, known: set[str]
+) -> tuple[str, list[tuple[int, int]]] | None:
+    """Writes the batch's records. Returns its staging folder and the downloads to run."""
     with SessionLocal() as db:
         show = db.get(Show, show_id)
         if show is None:
-            return
-        listed_sources = [s for s in show.sources if s.id in listed]
-        planned = show_records.plan_new(listed_sources, listings, known, True)
-        skipped = show_records.plan_skipped(listed_sources, listings, known, True)
+            return None
+        listed = [s for s in show.sources if s.id in listings]
+        planned = show_records.plan_new(listed, listings, known, True)
+        skipped = show_records.plan_skipped(listed, listings, known, True)
         staging = tempfile.mkdtemp(prefix="sync-", dir=show_files.pending_dir(show.folder))
         videos = _create_rows(db, show, planned, skipped, staging)
-        for s in listed_sources:
+        for s in listed:
             if s.first_synced_at is None:
                 s.first_synced_at = now()
+        show_sync_report.open_summary(show, [v.id for v in videos])
         db.commit()
         run.video_ids = [v.id for v in videos]
-        download_ids = [v.download_id for v in videos if v.download_id]
+        todo = db.query(ShowVideo.id, Download.id).join(
+            Download, Download.id == ShowVideo.download_id
+        )
+        pending = {
+            v: d
+            for v, d in todo.filter(
+                ShowVideo.show_id == show_id, Download.status == DownloadStatus.PENDING
+            )
+        }
+        return staging, [(i, pending[i]) for i in run.video_ids if i in pending]
+
+
+async def _sync(show_id: int, run: Run) -> None:
+    _settle_unfinished("An earlier sync stopped unexpectedly.", show_id)
+    if problem := _tidy_up(show_id):
+        run.errors.append(problem)
+        return
+    await asyncio.to_thread(_refresh_missing, show_id)
+    plan = _plan(show_id)
+    if plan is None:
+        return
+    run.phase = "listing"
+    listings = await _list_sources(plan.sources, run)
+    if run.cancelled:
+        return
+    started = _start_batch(show_id, run, listings, plan.known)
+    if started is None:
+        return
+    staging, todo = started
     try:
         run.phase = "downloading"
-        show_pool.pool.set_limit(pacing.slots)
+        show_pool.pool.set_limit(plan.pacing.slots)
         run.tasks = [
-            asyncio.ensure_future(_paced_download(run, pacing, i, max_concurrent))
-            for i in download_ids
+            asyncio.ensure_future(_paced_download(run, plan.pacing, v, d, plan.limit))
+            for v, d in todo
         ]
         results = await asyncio.gather(*run.tasks, return_exceptions=True)
         for r in results:
@@ -343,20 +419,23 @@ async def run_sync(show_id: int) -> None:
             await _sync(show_id, run)
             finished = True
         finally:
-            if not finished:
-                logger.error("show %s: sync stopped unexpectedly", show_id)
-                run.error = run.error or "The sync stopped because of an unexpected error."
-                _fail_unfinished(show_id)
-            run.phase = None
-            _active.discard(show_id)
+            try:
+                if not finished:
+                    logger.error("show %s: sync stopped unexpectedly", show_id)
+                    run.errors.append("The sync stopped because of an unexpected error.")
+                    _settle_unfinished("The sync stopped unexpectedly.", show_id)
+                _close_summary(show_id, run)
+            finally:
+                run.phase = None
+                _active.discard(show_id)
 
 
-def _fail_unfinished(show_id: int) -> None:
+def _close_summary(show_id: int, run: Run) -> None:
     with SessionLocal() as db:
-        db.query(ShowVideo).filter(
-            ShowVideo.show_id == show_id, ShowVideo.state == ShowVideoState.DOWNLOADING
-        ).update({"state": ShowVideoState.FAILED, "last_error": "The sync stopped unexpectedly."})
-        db.commit()
+        show = db.get(Show, show_id)
+        if show is not None:
+            show_sync_report.close_summary(db, show, run.video_ids, run.errors, run.cancelled)
+            db.commit()
 
 
 def cancel_sync(show_id: int) -> None:
@@ -364,59 +443,48 @@ def cancel_sync(show_id: int) -> None:
     if run is None or show_id not in _active:
         return
     run.cancelled = True
+    working = dict(run.working)
     for task in run.tasks:
-        if task not in run.working:
+        if task not in working:
             task.cancel()
-    with SessionLocal() as db:
-        ids = [
-            i
-            for (i,) in db.query(ShowVideo.download_id).filter(
-                ShowVideo.id.in_(run.video_ids), ShowVideo.state == ShowVideoState.DOWNLOADING
-            )
-            if i
-        ]
-    for i in ids:
-        cancel_download(i)
+    # Only what is running: a mark on any other id would stop a later download that reuses it.
+    for download_id in working.values():
+        cancel_download(download_id)
 
 
 def reap_orphans() -> None:
+    reason = "Parallax restarted during the sync."
     with SessionLocal() as db:
-        db.query(ShowVideo).filter(ShowVideo.state == ShowVideoState.DOWNLOADING).update(
-            {"state": ShowVideoState.FAILED, "last_error": "The app restarted during the download."}
-        )
+        cut_short = [
+            (show.id, ids)
+            for show in db.query(Show)
+            if (ids := show_sync_report.interrupted(show)) is not None
+        ]
+    _settle_unfinished(reason)
+    with SessionLocal() as db:
+        for show_id, ids in cut_short:
+            if show := db.get(Show, show_id):
+                show_sync_report.close_summary(db, show, ids, [reason])
         db.commit()
 
 
 def snapshot(show_id: int) -> dict:
     """What the show page's progress strip shows."""
     run = _runs.get(show_id) or Run()
-    videos = []
-    done = 0
-    finished = (DownloadStatus.COMPLETED, DownloadStatus.FAILED, DownloadStatus.CANCELLED)
     with SessionLocal() as db:
-        for v in db.query(ShowVideo).filter(ShowVideo.id.in_(run.video_ids)).all():
-            d = db.get(Download, v.download_id) if v.download_id else None
-            if d is not None and d.status in finished:
-                done += 1
-            elif d is None and v.state != ShowVideoState.DOWNLOADING:
-                done += 1
-            elif d is not None and d.status == DownloadStatus.RUNNING:
-                videos.append(
-                    {
-                        "id": v.id,
-                        "title": v.title,
-                        "progress": d.progress or 0.0,
-                        "speed": d.speed,
-                        "eta": d.eta,
-                    }
-                )
+        queue, videos = show_sync_report.queue(db, run.video_ids)
+        summary = show_sync_report.summary(db, show_id)
+    queued = sum(1 for v in queue if v["state"] == "waiting")
     return {
         "active": show_id in _active,
         "phase": run.phase,
-        "error": run.error,
+        "error": "\n".join(run.errors) or None,
+        "errors": run.errors,
         "total": len(run.video_ids),
-        "done": done,
+        "done": len(run.video_ids) - queued - len(videos),
         "waiting": run.waiting,
-        "queued": max(len(run.video_ids) - done - len(videos), 0),
+        "queued": queued,
         "videos": videos,
+        "queue": queue,
+        "summary": summary,
     }
