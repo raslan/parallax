@@ -5,8 +5,10 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthGate } from "./AuthGate";
 import { authApi, type AuthStatus } from "@/lib/api/auth";
 import { qk } from "@/lib/api/queryKeys";
+import { reloadPage } from "@/lib/reloadPage";
 
 vi.mock("@/lib/api/auth", () => ({ authApi: { status: vi.fn() } }));
+vi.mock("@/lib/reloadPage", () => ({ reloadPage: vi.fn() }));
 vi.mock("./AuthPage", () => ({
   AuthPage: ({ mode }: { mode: string }) => <div>auth page: {mode}</div>,
 }));
@@ -16,8 +18,9 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function renderGate() {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+function renderGate(qc = client()) {
   return render(
     <QueryClientProvider client={qc}>
       <AuthGate>
@@ -87,6 +90,45 @@ describe("AuthGate", () => {
     });
     await screen.findByText("the app");
     expect(container.querySelector("[aria-hidden]")).toBe(backdrop);
+  });
+
+  it("loads the page fresh, once, when a signed-in visitor is signed out", async () => {
+    vi.mocked(authApi.status).mockResolvedValue(status({ authenticated: true }));
+    const qc = client();
+    renderGate(qc);
+    await screen.findByText("the app");
+    expect(reloadPage).not.toHaveBeenCalled();
+
+    vi.mocked(authApi.status).mockResolvedValue(status({}));
+    await act(() => qc.invalidateQueries({ queryKey: qk.auth() }));
+    await waitFor(() => expect(reloadPage).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("the app")).toBeNull();
+    expect(screen.queryByText(/auth page/)).toBeNull();
+
+    await act(() => qc.invalidateQueries({ queryKey: qk.auth() }));
+    expect(reloadPage).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not reload on a first visit to the login page, nor on signing in", async () => {
+    vi.mocked(authApi.status).mockResolvedValue(status({}));
+    const qc = client();
+    renderGate(qc);
+    await screen.findByText("auth page: login");
+    act(() => void qc.setQueryData(qk.auth(), status({ authenticated: true })));
+    await screen.findByText("the app");
+    expect(reloadPage).not.toHaveBeenCalled();
+  });
+
+  it("keeps the app, without a reload, while the server does not answer", async () => {
+    vi.mocked(authApi.status).mockResolvedValue(status({ authenticated: true }));
+    const qc = client();
+    renderGate(qc);
+    await screen.findByText("the app");
+    vi.mocked(authApi.status).mockRejectedValue(new Error("502: Bad gateway"));
+    await act(() => qc.invalidateQueries({ queryKey: qk.auth() }));
+    expect(authApi.status).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("the app")).toBeTruthy();
+    expect(reloadPage).not.toHaveBeenCalled();
   });
 
   it("offers a retry, and never the app, when the status cannot be read", async () => {
