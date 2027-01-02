@@ -235,7 +235,7 @@ export function ReorderBoard({
       {stale && (
         <p
           role="alert"
-          className="rounded-md border border-warning/50 px-3 py-2 text-sm text-warning"
+          className="rounded-md border border-amber-500/50 px-3 py-2 text-sm text-amber-500"
         >
           The show changed while you were reordering. Discard to reload.
         </p>

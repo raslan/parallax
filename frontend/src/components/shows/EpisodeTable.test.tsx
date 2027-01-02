@@ -56,7 +56,7 @@ describe("EpisodeTable", () => {
         button: 0,
         ctrlKey: false,
       });
-    expect(screen.getByText("Missing").className).toContain("text-warning");
+    expect(screen.getByText("Missing").className).toContain("text-amber-500");
 
     open("Gone");
     expect(screen.queryByText("Delete")).toBeNull();

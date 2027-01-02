@@ -59,8 +59,8 @@ function FoundFacts({ change: c }: { change: ShowFolderChange }) {
         </p>
       )}
       {gone > 0 && (
-        <div role="alert" className="space-y-2 rounded border border-warning/50 p-3">
-          <p className="font-medium text-warning">
+        <div role="alert" className="space-y-2 rounded border border-amber-500/50 p-3">
+          <p className="font-medium text-amber-500">
             {c.found === 0
               ? `None of the ${plural(c.episodes, "episode")} was found there.`
               : `Only ${c.found} of ${plural(c.episodes, "episode")} were found there.`}

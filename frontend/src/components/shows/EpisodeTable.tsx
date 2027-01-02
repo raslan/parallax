@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import type { EpisodeState, ShowEpisode } from "@/types/shows";
 
 const BADGES: Partial<Record<EpisodeState, { label: string; className: string }>> = {
-  missing: { label: "Missing", className: "border-warning/50 text-warning" },
+  missing: { label: "Missing", className: "border-amber-500/50 text-amber-500" },
   deleted: { label: "Deleted", className: "text-muted-foreground" },
   failed: { label: "Failed", className: "border-destructive/50 text-destructive" },
   downloading: { label: "Downloading", className: "text-primary" },
