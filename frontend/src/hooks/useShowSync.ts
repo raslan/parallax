@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { useEventSource } from "@/hooks/useEventSource";
 import { api, qk } from "@/lib/api";
 import type { Show, SyncSnapshot } from "@/types/shows";
@@ -11,6 +12,7 @@ export function useShowSync(id: number, show: Show | undefined) {
   const [started, setStarted] = useState(false);
   const wasActive = useRef(false);
   const lastMove = useRef<string | null>(null);
+  const moveCancelled = useRef(false);
   const failures = useRef(0);
   const staleError = useRef<string | null>(null);
 
@@ -22,6 +24,10 @@ export function useShowSync(id: number, show: Show | undefined) {
     const moved = snap.move && !snap.move.active ? `${snap.move.new} ${snap.move.error}` : null;
     if (moved && moved !== lastMove.current) void qc.invalidateQueries({ queryKey: qk.shows() });
     lastMove.current = moved;
+    if (moveCancelled.current && !snap.move?.active) {
+      if (!snap.move) toast.success("Move cancelled. The show is still in its old folder.");
+      moveCancelled.current = false;
+    }
     if (snap.queue) {
       const failed = snap.queue.filter((v) => v.state === "failed").length;
       if (failed > failures.current) {
@@ -46,6 +52,16 @@ export function useShowSync(id: number, show: Show | undefined) {
     },
   });
   const cancel = useMutation({ mutationFn: () => api.cancelShowSync(id) });
+  const cancelMove = useMutation({
+    mutationFn: () => api.cancelShowFolderMove(id),
+    // Before the answer: the stream may say it is done first.
+    onMutate: () => {
+      moveCancelled.current = true;
+    },
+    onError: () => {
+      moveCancelled.current = false;
+    },
+  });
   const syncing = started || (snapshot?.active ?? show?.syncing ?? false);
 
   return {
@@ -56,5 +72,6 @@ export function useShowSync(id: number, show: Show | undefined) {
     disabled: syncing || start.isPending || (snapshot?.move?.active ?? false),
     start: () => start.mutate(),
     cancel: () => cancel.mutate(),
+    cancelMove: () => cancelMove.mutate(),
   };
 }

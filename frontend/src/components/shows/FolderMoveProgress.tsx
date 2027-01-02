@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SyncErrors } from "@/components/shows/SyncErrors";
@@ -10,20 +11,39 @@ const PHASES: Record<ShowFolderMove["phase"], string> = {
 };
 
 /** A running move of the show's folder, or what the user must know about the last one. */
-export function FolderMoveProgress({ move }: { move: ShowFolderMove | null | undefined }) {
+export function FolderMoveProgress({
+  move,
+  onCancel,
+}: {
+  move: ShowFolderMove | null | undefined;
+  onCancel: () => void;
+}) {
   if (!move) return null;
   if (move.active) {
+    const copying = move.phase === "copying" && !move.cancelling;
     const pct = move.size > 0 ? (move.size_done / move.size) * 100 : null;
     return (
       <Card className="animate-fade-in space-y-2 bg-px-surface p-3">
         <p aria-live="polite" className="text-sm font-medium">
-          {PHASES[move.phase]}
+          {move.cancelling ? "Cancelling and removing what was copied" : PHASES[move.phase]}
         </p>
-        <ProgressBar value={move.phase === "copying" ? pct : null} label="Move progress" />
+        <ProgressBar value={copying ? pct : null} label="Move progress" />
         <p className="text-xs text-muted-foreground tabular-nums">
-          {move.phase === "copying" && `${move.files_done} of ${move.files} files. `}
+          {copying && `${move.files_done} of ${move.files} files. `}
           To <span className="break-all font-mono">{move.new}</span>
         </p>
+        {copying && (
+          <div className="flex justify-end">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="shrink-0 pointer-coarse:h-11"
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+          </div>
+        )}
       </Card>
     );
   }

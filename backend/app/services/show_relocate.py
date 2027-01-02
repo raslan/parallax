@@ -33,12 +33,17 @@ MoveError = show_health.MoveError
 _SYNCING = "This show is syncing. Stop the sync first."
 
 
+class _Cancelled(Exception):
+    pass
+
+
 @dataclass
 class Progress:
     old: str
     new: str
     active: bool = True
     phase: str = "moving"
+    cancelling: bool = False
     files: int = 0
     files_done: int = 0
     size: int = 0
@@ -48,6 +53,7 @@ class Progress:
 
 
 _progress: dict[int, Progress] = {}
+_phase_gate = threading.Lock()  # a cancel is either seen by the copy or refused
 
 
 def status(show_id: int) -> dict | None:
@@ -62,6 +68,17 @@ def status(show_id: int) -> dict | None:
 def forget(show_id: int) -> None:
     """For a new show: the id of a deleted one is given out again."""
     _progress.pop(show_id, None)
+
+
+def cancel_move(show_id: int) -> None:
+    """Stops a copy to another drive: the copied part is removed and the show stays where it is."""
+    with _phase_gate:
+        found = _progress.get(show_id)
+        if found is None or not found.active:
+            raise MoveError("No move is running for this show.")
+        if found.phase != "copying":
+            raise MoveError("This move is finishing, so it can no longer be cancelled.")
+        found.cancelling = True
 
 
 @dataclass
@@ -107,13 +124,18 @@ def _move_disk(note: _Note, tree: Tree, journal: show_files.Journal, progress: P
     if note.kind == "copy":
 
         def tick(size: int, files: int) -> None:
+            if progress.cancelling:
+                raise _Cancelled
             progress.size_done += size
             progress.files_done += files
 
         progress.phase, progress.size = "copying", tree.size * 2
         journal.made_trees.append(note.temp)
         show_folder_copy.copy_tree(note.old, note.temp, tree, tick)
-        progress.phase = "finishing"
+        with _phase_gate:
+            if progress.cancelling:
+                raise _Cancelled
+            progress.phase = "finishing"
         journal.rename(note.temp, note.new)
         # The originals are removed next, so the new name has to be on the drive first.
         show_folder_copy.sync_folder(os.path.dirname(note.new))
@@ -216,6 +238,8 @@ def _run(show_id: int, base: str, progress: Progress) -> None:
 def _work(show_id: int, base: str, progress: Progress) -> None:
     try:
         _run(show_id, base, progress)
+    except _Cancelled:
+        forget(show_id)  # everything is as it was before the move
     except MoveError as e:
         progress.error = str(e)
     except Exception as e:

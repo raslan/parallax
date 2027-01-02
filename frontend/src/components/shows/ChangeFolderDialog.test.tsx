@@ -135,21 +135,41 @@ describe("FolderMoveProgress", () => {
     error: null,
     left: [],
     left_files: 0,
+    cancelling: false,
   };
+  const onCancel = vi.fn();
 
   it("shows how far a copy is", () => {
-    render(<FolderMoveProgress move={move} />);
+    render(<FolderMoveProgress onCancel={onCancel} move={move} />);
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("25");
     expect(screen.getByText(/4 of 10 files/)).toBeTruthy();
   });
 
+  it("can be cancelled while it copies, once", () => {
+    const at = (change: Partial<ShowFolderMove>) => (
+      <FolderMoveProgress onCancel={onCancel} move={{ ...move, ...change }} />
+    );
+    const { rerender } = render(at({}));
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(onCancel).toHaveBeenCalledOnce();
+    rerender(at({ cancelling: true }));
+    expect(screen.getByText("Cancelling and removing what was copied")).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+    rerender(at({ phase: "finishing" }));
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
   it("says why a move failed and names files that stayed, and is silent otherwise", () => {
     const done = { ...move, active: false };
-    const { container, rerender } = render(<FolderMoveProgress move={done} />);
+    const { container, rerender } = render(<FolderMoveProgress onCancel={onCancel} move={done} />);
     expect(container.textContent).toBe("");
-    rerender(<FolderMoveProgress move={{ ...done, error: "The move failed." }} />);
+    rerender(
+      <FolderMoveProgress onCancel={onCancel} move={{ ...done, error: "The move failed." }} />,
+    );
     expect(screen.getByRole("alert").textContent).toBe("The move failed.");
-    rerender(<FolderMoveProgress move={{ ...done, left: ["a.txt"], left_files: 2 }} />);
+    rerender(
+      <FolderMoveProgress onCancel={onCancel} move={{ ...done, left: ["a.txt"], left_files: 2 }} />,
+    );
     expect(screen.getByRole("status").textContent).toContain("2 files stayed");
     expect(screen.getByText("a.txt")).toBeTruthy();
     expect(screen.getByText("and 1 more")).toBeTruthy();

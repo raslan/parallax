@@ -51,6 +51,17 @@ def change_folder(
         raise HTTPException(e.status, str(e)) from None
 
 
+@router.post("/{show_id}/folder/cancel", summary="Cancel a move to another drive", status_code=204)
+def cancel_folder_move(show_id: int, db: Session = Depends(get_db)) -> None:
+    """Works while the files are being copied. The copied part is removed and the show stays in
+    its old folder; its live stream's `move` is null once that is done."""
+    find_show(db, show_id)
+    try:
+        show_relocate.cancel_move(show_id)
+    except show_health.HealthError as e:
+        raise HTTPException(e.status, str(e)) from None
+
+
 def _move_out(plan: show_folder_plan.MovePlan, started: bool) -> ShowFolderOut:
     return ShowFolderOut(
         old_folder=plan.old,

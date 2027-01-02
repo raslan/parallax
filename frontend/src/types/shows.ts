@@ -172,6 +172,8 @@ export interface ShowFolderMove {
   new: string;
   active: boolean;
   phase: "moving" | "copying" | "finishing";
+  /** What was copied is being removed; then the move is gone from the stream. */
+  cancelling: boolean;
   files: number;
   files_done: number;
   /** In bytes, 0 when the move copies nothing. */

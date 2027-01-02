@@ -640,3 +640,41 @@ def test_a_folder_a_show_is_being_copied_into_is_busy(db, show, other_drive, mon
     move(db, show, other_drive)
     assert seen and all(seen)
     assert not folder_busy.is_busy(db, [other_drive], Job.id < 0)
+
+
+@pytest.mark.parametrize("step", ["_copy_file", "_digest", "scan"])
+def test_a_cancelled_copy_leaves_the_show_where_it_was(db, show, other_drive, monkeypatch, step):
+    old, before, where = show.folder, tree(show.folder), paths(db, show)
+    real, seen = getattr(show_folder_copy, step), []
+
+    def cancel_on_the_way(*a):
+        if len(seen) == (0 if step == "scan" else 2):
+            show_relocate.cancel_move(show.id)
+            assert show_relocate.status(show.id)["cancelling"]
+        seen.append(a)
+        return real(*a)
+
+    monkeypatch.setattr(show_folder_copy, step, cancel_on_the_way)
+    _, status = move(db, show, other_drive)
+    assert status is None
+    assert (show.folder, show.pending_move) == (old, None)
+    assert tree(old) == before and paths(db, show) == where
+    assert os.listdir(other_drive) == [] and not show_health.locked(show.id)
+    if step != "scan":
+        assert len(seen) == 3
+    monkeypatch.undo()
+
+
+def test_a_move_past_the_copy_can_no_longer_be_cancelled(db, show, other_drive, monkeypatch):
+    real = show_relocate._record
+
+    def late(*a):
+        with pytest.raises(show_relocate.MoveError, match="finishing"):
+            show_relocate.cancel_move(show.id)
+        real(*a)
+
+    monkeypatch.setattr(show_relocate, "_record", late)
+    _, status = move(db, show, other_drive)
+    assert status["error"] is None and show.folder == f"{other_drive}/Alpha"
+    with pytest.raises(show_relocate.MoveError, match="No move"):
+        show_relocate.cancel_move(show.id)

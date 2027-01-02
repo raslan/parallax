@@ -36,6 +36,7 @@ export const showsApi = {
       method: "POST",
       body: JSON.stringify({ base_dir: baseDir, move, dry_run: dryRun }),
     }),
+  cancelShowFolderMove: (id: number) => req<void>(`/shows/${id}/folder/cancel`, { method: "POST" }),
   moveShowVideos: (showId: number, videoIds: number[], season: number | null, dryRun = false) =>
     req<ShowMoveResult>(`/shows/${showId}/videos/move`, {
       method: "POST",

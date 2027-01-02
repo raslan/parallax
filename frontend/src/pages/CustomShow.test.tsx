@@ -24,6 +24,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       listShowEpisodes: vi.fn(),
       syncShow: vi.fn(),
       cancelShowSync: vi.fn(),
+      cancelShowFolderMove: vi.fn(),
       deleteShowVideo: vi.fn(),
       redownloadShowVideo: vi.fn(),
       forgetShowVideo: vi.fn(),
@@ -277,6 +278,22 @@ describe("CustomShow sync and episodes", () => {
     );
     await waitFor(() => expect(vi.mocked(api.getShow).mock.calls.length).toBeGreaterThan(before));
     expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
+  it("cancels a move and says where the show is", async () => {
+    const snap = { active: false, phase: null, error: null, errors: [], videos: [], queue: [] };
+    const move = { old: "/a", new: "/b/Alpha", active: true, phase: "copying", files: 1 };
+    stream.snapshot = { ...snap, move };
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    vi.mocked(api.cancelShowFolderMove).mockResolvedValue(undefined);
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(api.cancelShowFolderMove).toHaveBeenCalledWith(4));
+    act(() => stream.send({ ...snap, move: null }));
+    expect(toastSpy.success).toHaveBeenCalledWith(
+      "Move cancelled. The show is still in its old folder.",
+    );
+    expect(screen.queryByText(/copied/)).toBeNull();
   });
 
   it("groups episodes by season and a search hides rows without folding seasons", async () => {

@@ -134,7 +134,7 @@ export function CustomShow() {
         )}
       </div>
 
-      <FolderMoveProgress move={sync.snapshot?.move} />
+      <FolderMoveProgress move={sync.snapshot?.move} onCancel={sync.cancelMove} />
       <SyncProgress
         snapshot={sync.snapshot}
         retryDisabled={sync.disabled}

@@ -126,3 +126,11 @@ def test_a_new_show_does_not_get_the_move_of_a_deleted_one(client, show, tmp_pat
     client.delete(f"/api/shows/{show}")
     made = client.post("/api/shows", json={"name": "Beta", "folder": str(tmp_path / "Beta")}).json()
     assert made["id"] == show and show_relocate.status(show) is None
+
+
+def test_cancelling_a_move(client, show):
+    url = f"/api/shows/{show}/folder/cancel"
+    assert client.post(url).status_code == 409
+    running = show_relocate._progress[show] = show_relocate.Progress("/a", "/b", phase="copying")
+    assert client.post(url).status_code == 204 and running.cancelling
+    assert client.post("/api/shows/99999/folder/cancel").status_code == 404
