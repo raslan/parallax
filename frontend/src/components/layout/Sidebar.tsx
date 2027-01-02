@@ -47,8 +47,10 @@ export function Sidebar({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "relative z-30 h-full shrink-0 transition-[width] duration-200 ease-out",
+        // z-index is animated too, so the page's own bars (z-30) stay under it until it has closed.
+        "relative h-full shrink-0 transition-[width,z-index] duration-200 ease-out",
         collapsed ? "w-14" : "w-56",
+        wide && collapsed ? "z-40" : "z-30",
         className,
       )}
     >
