@@ -514,6 +514,33 @@ describe("Splice, arranging", () => {
     expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
   });
 
+  const arrangeThree = async () => {
+    renderPage();
+    await pickTwo();
+    fireEvent.click(screen.getByRole("radio", { name: "Recurse" }));
+    await pick("charlie.mp4");
+    fireEvent.click(button("Next: Arrange"));
+    await screen.findByRole("button", { name: "Reverse" });
+  };
+
+  it("moves a file to the place typed in front of it, and the rest shift", async () => {
+    await arrangeThree();
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4", "charlie.mp4"]);
+    const place = (name: string) =>
+      screen.getByRole<HTMLInputElement>("spinbutton", { name: `Place of ${name} in the merge` });
+    const type = (name: string, value: string) => {
+      fireEvent.change(place(name), { target: { value } });
+      fireEvent.blur(place(name));
+    };
+    type("bravo.mp4", "3");
+    expect(order()).toEqual(["alpha.mp4", "charlie.mp4", "bravo.mp4"]);
+    expect(place("alpha.mp4").value).toBe("1");
+    type("bravo.mp4", "1");
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4", "charlie.mp4"]);
+    type("alpha.mp4", "99");
+    expect(order()).toEqual(["bravo.mp4", "charlie.mp4", "alpha.mp4"]);
+  });
+
   const sortBy = (name: string) => {
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort order" }), { key: "ArrowDown" });
     fireEvent.click(screen.getByRole("option", { name }));

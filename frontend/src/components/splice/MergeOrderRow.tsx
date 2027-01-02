@@ -3,6 +3,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronUp, Star, X } from "lucide-react";
 import { DragHandle } from "@/components/DragHandle";
 import { FavoriteMark } from "@/components/FavoriteMark";
+import { OrderNumberInput } from "@/components/OrderNumberInput";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflightFile } from "@/types/splice";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import { MergeAudioPick } from "./MergeAudioPick";
 export function MergeOrderRow({
   file,
   position,
+  count,
   info,
   isReference,
   showReferencePick,
@@ -24,11 +26,12 @@ export function MergeOrderRow({
   onPickAudio,
   onRemove,
   onPickReference,
-  onUp,
-  onDown,
+  onMoveTo,
 }: {
   file: VideoFile;
   position: number;
+  /** How many files the merge has. */
+  count: number;
   info: SplicePreflightFile | undefined;
   isReference: boolean;
   showReferencePick: boolean;
@@ -36,9 +39,7 @@ export function MergeOrderRow({
   onPickAudio: (ordinal: number) => void;
   onRemove: () => void;
   onPickReference: () => void;
-  /** Left out at the end the file is already at. */
-  onUp?: () => void;
-  onDown?: () => void;
+  onMoveTo: (place: number) => void;
 }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: file.id,
@@ -54,9 +55,12 @@ export function MergeOrderRow({
       )}
     >
       <DragHandle {...attributes} {...listeners} aria-label="Drag to reorder" />
-      <span className="w-5 shrink-0 text-center text-xs tabular-nums text-muted-foreground">
-        {position}
-      </span>
+      <OrderNumberInput
+        label={`Place of ${file.filename} in the merge`}
+        value={position}
+        max={count}
+        onCommit={onMoveTo}
+      />
       <div className="relative h-9 w-16 shrink-0">
         <VideoThumbnail
           fileId={file.id}
@@ -103,18 +107,18 @@ export function MergeOrderRow({
       <div className="ml-auto flex shrink-0 items-center gap-2 max-md:w-full max-md:justify-end">
         {(
           [
-            { label: "Move up", icon: ChevronUp, move: onUp },
-            { label: "Move down", icon: ChevronDown, move: onDown },
+            { label: "Move up", icon: ChevronUp, place: position - 1 },
+            { label: "Move down", icon: ChevronDown, place: position + 1 },
           ] as const
-        ).map(({ label, icon: Icon, move }) => (
+        ).map(({ label, icon: Icon, place }) => (
           <Tip key={label} label={label}>
             <Button
               type="button"
               variant="ghost"
               size="icon"
               className="h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:size-11"
-              onClick={move}
-              disabled={!move}
+              onClick={() => onMoveTo(place)}
+              disabled={place < 1 || place > count}
               aria-label={label}
             >
               <Icon className="h-3.5 w-3.5" />

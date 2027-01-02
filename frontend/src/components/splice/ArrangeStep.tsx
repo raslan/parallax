@@ -46,7 +46,7 @@ export function ArrangeStep({
   onSort: (key: FileSort) => void;
   onSortDir: () => void;
   onReverse: () => void;
-  onReorder: (from: number, to: number) => void;
+  onReorder: (id: number, toId: number) => void;
   onRemove: (id: number) => void;
   outputDir: string | null;
   onOutputDirChange: (path: string | null) => void;
@@ -61,7 +61,7 @@ export function ArrangeStep({
       <div>
         <h2 className="text-lg font-semibold">Merge {files.length} files</h2>
         <p className="text-sm text-muted-foreground">
-          Drag to set the order. Originals are always kept in{" "}
+          Drag a file, or type its place, to set the order. Originals are always kept in{" "}
           <code className="font-mono text-xs">_originals/</code>.
         </p>
       </div>

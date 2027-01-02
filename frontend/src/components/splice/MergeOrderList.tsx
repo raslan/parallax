@@ -22,7 +22,8 @@ export function MergeOrderList({
   showReferencePick: boolean;
   audioPicks: Record<number, number>;
   onPickAudio: (id: number, ordinal: number) => void;
-  onReorder: (from: number, to: number) => void;
+  /** Moves one file to where another is, by their ids. */
+  onReorder: (id: number, toId: number) => void;
   onRemove: (id: number) => void;
   onPickReference: (id: number) => void;
 }) {
@@ -30,10 +31,7 @@ export function MergeOrderList({
 
   function handleDragEnd(e: DragEndEvent) {
     const { active, over } = e;
-    if (!over || active.id === over.id) return;
-    const from = files.findIndex((f) => f.id === active.id);
-    const to = files.findIndex((f) => f.id === over.id);
-    if (from >= 0 && to >= 0) onReorder(from, to);
+    if (over && active.id !== over.id) onReorder(Number(active.id), Number(over.id));
   }
 
   return (
@@ -45,6 +43,7 @@ export function MergeOrderList({
               key={f.id}
               file={f}
               position={i + 1}
+              count={files.length}
               info={info.get(f.id)}
               isReference={f.id === referenceId}
               showReferencePick={showReferencePick}
@@ -52,8 +51,10 @@ export function MergeOrderList({
               onPickAudio={(ordinal) => onPickAudio(f.id, ordinal)}
               onRemove={() => onRemove(f.id)}
               onPickReference={() => onPickReference(f.id)}
-              onUp={i > 0 ? () => onReorder(i, i - 1) : undefined}
-              onDown={i < files.length - 1 ? () => onReorder(i, i + 1) : undefined}
+              onMoveTo={(place) => {
+                const there = files[place - 1];
+                if (there) onReorder(f.id, there.id);
+              }}
             />
           ))}
         </SortableContext>

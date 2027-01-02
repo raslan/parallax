@@ -40,6 +40,8 @@ describe("the favorite mark", () => {
       <MergeOrderRow
         file={file}
         position={1}
+        count={1}
+        onMoveTo={none}
         info={undefined}
         isReference={false}
         showReferencePick={false}

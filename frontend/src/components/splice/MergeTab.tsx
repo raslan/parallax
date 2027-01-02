@@ -430,12 +430,9 @@ export function MergeTab() {
                   if (sortMode) sortMerge(sortMode, draft.sortDir === "asc" ? "desc" : "asc");
                 }}
                 onReverse={() => patch((d) => ({ order: [...d.order].reverse() }))}
-                onReorder={(from, to) => {
-                  const fromId = ids[from];
-                  const toId = ids[to];
-                  if (fromId === undefined || toId === undefined) return;
-                  patch((d) => ({ sortMode: null, order: moveById(d.order, fromId, toId) }));
-                }}
+                onReorder={(id, toId) =>
+                  patch((d) => ({ sortMode: null, order: moveById(d.order, id, toId) }))
+                }
                 onRemove={(id) => setSelected((prev) => new Set([...prev].filter((i) => i !== id)))}
                 outputDir={outputDir}
                 onOutputDirChange={(path) => patch({ outputDir: path })}
