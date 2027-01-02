@@ -134,10 +134,47 @@ export interface ShowEpisode {
   favorite?: boolean;
 }
 
+export type SyncVideoState =
+  | "waiting"
+  | "downloading"
+  | "downloaded"
+  | "filed"
+  | "held"
+  | "failed"
+  | "unavailable";
+
+export interface SyncVideo {
+  id: number;
+  title: string;
+  state: SyncVideoState;
+  reason: string | null;
+}
+
+interface SyncFailure {
+  id: number;
+  title: string;
+  reason: string | null;
+}
+
+/** What the last finished sync did. The server keeps it until the next one. */
+export interface SyncSummary {
+  finished_at: string;
+  added: number;
+  held: number;
+  failed: SyncFailure[];
+  unavailable: SyncFailure[];
+  errors: string[];
+  stopped: boolean;
+}
+
 export interface SyncSnapshot {
   active: boolean;
   phase: "listing" | "downloading" | "filing" | null;
   error: string | null;
+  errors: string[];
+  /** Every video of the run. Null in a message means the list did not change. */
+  queue: SyncVideo[] | null;
+  summary: SyncSummary | null;
   total: number;
   done: number;
   waiting: number;

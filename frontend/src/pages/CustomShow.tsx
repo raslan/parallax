@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { QueryError } from "@/components/QueryError";
 import { useStarredEpisodes } from "@/hooks/useStarredEpisodes";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -13,7 +13,7 @@ import { SourceList } from "@/components/shows/SourceList";
 import { ShowSettingsSheet } from "@/components/shows/ShowSettingsSheet";
 import { StatStrip } from "@/components/shows/StatStrip";
 import { SyncProgress } from "@/components/shows/SyncProgress";
-import { useEventSource } from "@/hooks/useEventSource";
+import { useShowSync } from "@/hooks/useShowSync";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useShowSourceEdit } from "@/hooks/useShowSourceEdit";
 import { useShowSourceRemoval } from "@/hooks/useShowSourceRemoval";
@@ -29,7 +29,6 @@ import { ShowEpisodes } from "@/components/shows/ShowEpisodes";
 import { useAddShowSources } from "@/hooks/useAddShowSources";
 import { useShowEpisodeSelection } from "@/hooks/useShowEpisodeSelection";
 import { EpisodeSelectionBar } from "@/components/shows/EpisodeSelectionBar";
-import type { SyncSnapshot } from "@/types/shows";
 
 export function CustomShow() {
   const id = Number(useParams().id);
@@ -57,37 +56,14 @@ export function CustomShow() {
     void qc.invalidateQueries({ queryKey: qk.shows() });
   };
 
-  const [snapshot, setSnapshot] = useState<SyncSnapshot | null>(null);
   const [query, setQuery] = useState("");
-  const [started, setStarted] = useState(false);
-  const wasActive = useRef(false);
-  const staleError = useRef<string | null>(null);
-  useEventSource<SyncSnapshot>(Number.isInteger(id) ? api.showSyncStreamUrl(id) : null, (snap) => {
-    setSnapshot(snap);
-    if (snap.active || (snap.error && snap.error !== staleError.current)) setStarted(false);
-    if (wasActive.current && !snap.active) refresh();
-    wasActive.current = snap.active;
-  });
-  useEffect(() => {
-    if (!started) return;
-    const timer = setTimeout(() => setStarted(false), 5000);
-    return () => clearTimeout(timer);
-  }, [started]);
+  const sync = useShowSync(id, show.data);
+  const { syncing } = sync;
   const episodes = useQuery({
     queryKey: qk.showEpisodes(id),
     queryFn: () => api.listShowEpisodes(id),
     enabled: Number.isInteger(id),
   });
-  const sync = useMutation({
-    mutationFn: () => api.syncShow(id),
-    onSuccess: () => {
-      staleError.current = snapshot?.error ?? null;
-      setStarted(true);
-      void qc.invalidateQueries({ queryKey: qk.show(id) });
-    },
-  });
-  const cancel = useMutation({ mutationFn: () => api.cancelShowSync(id) });
-  const syncing = started || (snapshot?.active ?? show.data?.syncing ?? false);
   const starred = useStarredEpisodes(episodes.data);
   const listed = starred.all.filter(
     (e) => e.state !== "held" && e.state !== "rejected" && e.state !== "skipped",
@@ -146,8 +122,8 @@ export function CustomShow() {
           <ShowHeader
             show={data}
             syncing={syncing}
-            syncDisabled={syncing || sync.isPending}
-            onSync={() => sync.mutate()}
+            syncDisabled={sync.disabled}
+            onSync={sync.start}
             onSettings={() => setSettingsOpen(true)}
           />
         ) : (
@@ -155,7 +131,12 @@ export function CustomShow() {
         )}
       </div>
 
-      <SyncProgress snapshot={snapshot} onCancel={() => cancel.mutate()} />
+      <SyncProgress
+        snapshot={sync.snapshot}
+        retryDisabled={sync.disabled}
+        onCancel={sync.cancel}
+        onRetry={sync.start}
+      />
 
       <ReviewAlert showId={id} show={data} />
 

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router";
 
@@ -30,13 +30,20 @@ vi.mock("@/lib/api", async (importOriginal) => {
     },
   };
 });
-const stream = vi.hoisted(() => ({ snapshot: null as unknown }));
+const stream = vi.hoisted(() => ({
+  snapshot: null as unknown,
+  sent: null as unknown,
+  send: (_d: unknown) => {},
+}));
 vi.mock("@/hooks/useEventSource", async () => {
   const { useEffect } = await import("react");
   return {
     useEventSource: (_url: string, cb: (d: unknown) => void) => {
       useEffect(() => {
-        if (stream.snapshot) cb(stream.snapshot);
+        stream.send = cb;
+        if (!stream.snapshot || stream.sent === stream.snapshot) return;
+        stream.sent = stream.snapshot;
+        cb(stream.snapshot);
       }, [cb]);
     },
   };
@@ -197,6 +204,7 @@ describe("CustomShow sync and episodes", () => {
       active: false,
       phase: null,
       error: "Old problem",
+      errors: ["Old problem"],
       total: 0,
       done: 0,
       videos: [],
@@ -209,11 +217,38 @@ describe("CustomShow sync and episodes", () => {
     expect(busy.hasAttribute("disabled")).toBe(true);
   });
 
+  it("reloads the episodes when a video fails while others still download", async () => {
+    const video = { id: 1, title: "Broken", state: "waiting", reason: null as string | null };
+    const snap = {
+      active: true,
+      phase: "downloading",
+      error: null,
+      errors: [],
+      total: 2,
+      done: 0,
+      videos: [],
+      queue: [video],
+    };
+    stream.snapshot = snap;
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    renderPage();
+    await screen.findByText("No episodes yet.");
+    expect(api.listShowEpisodes).toHaveBeenCalledTimes(1);
+    act(() =>
+      stream.send({ ...snap, queue: [{ ...video, state: "failed", reason: "HTTP Error 503" }] }),
+    );
+    await waitFor(() => expect(api.listShowEpisodes).toHaveBeenCalledTimes(2));
+    // A message that leaves the queue out keeps the list as it was.
+    act(() => stream.send({ ...snap, done: 1, queue: null }));
+    expect(screen.getByText("HTTP Error 503")).toBeTruthy();
+  });
+
   it("disables Sync and shows per-video progress while the stream says active", async () => {
     stream.snapshot = {
       active: true,
       phase: "downloading",
       error: null,
+      errors: [],
       total: 3,
       done: 1,
       videos: [{ id: 1, title: "Being fetched", progress: 40, speed: "2 MiB/s", eta: null }],
