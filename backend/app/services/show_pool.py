@@ -102,7 +102,8 @@ async def run_paced(
     the wait chosen now, which only the next video sits through, whichever show it is from."""
     ready_at = await pool.acquire()
     try:
-        left = ready_at - clock()
+        # Never longer than the settings ask for now, so lowering the wait works at once.
+        left = min(ready_at - clock(), pacing.delay + pacing.jitter)
         if left > 0:
             waiting(1)
             try:

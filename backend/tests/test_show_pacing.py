@@ -17,7 +17,7 @@ def env(fs_db, monkeypatch):
     monkeypatch.setattr(artwork, "generate_show_artwork", lambda *a, **k: [])
     show_sync._active.clear()
     show_sync._runs.clear()
-    show_pool.pool = show_pool.Pool()
+    monkeypatch.setattr(show_pool, "pool", show_pool.Pool())
     return fs_db
 
 
@@ -278,6 +278,18 @@ def test_an_unused_slot_is_taken_before_one_that_is_resting(waits, clock):
         assert waits == []
         await _paced()
         assert [w for w, _ in waits] == [30]
+
+    asyncio.run(go())
+
+
+def test_a_wait_lowered_in_the_settings_counts_at_once(waits, clock):
+    async def go():
+        show_pool.pool.set_limit(1)
+        await _paced(3600)
+        await _paced(5)
+        assert [w for w, _ in waits] == [5]
+        await _paced(0)
+        assert len(waits) == 1
 
     asyncio.run(go())
 
