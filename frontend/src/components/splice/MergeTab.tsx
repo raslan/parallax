@@ -29,9 +29,15 @@ import { useUndoJobFile } from "@/hooks/useUndoJobFile";
 import { api, compressApi, observatoryApi, qk, spliceApi } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { searchByName, sortByValue } from "@/lib/fileRows";
-import { defaultSortDir, VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
+import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
 import { sumSizeOf } from "@/lib/format";
-import { defaultOutputName, moveFile, sortOrder, type MoveTo } from "@/lib/spliceOrder";
+import {
+  defaultOutputName,
+  firstSortDir,
+  moveFile,
+  sortOrder,
+  type MoveTo,
+} from "@/lib/spliceOrder";
 import { videoFields } from "@/lib/videoFields";
 import { catalogueToVideoFile } from "@/lib/videoFile";
 import { videoSortValue } from "@/lib/videoRows";
@@ -190,7 +196,7 @@ export function MergeTab() {
   const crf = draft.crf ?? codecInfo?.default_crf ?? 23;
 
   const effectiveName = draft.name ?? defaultOutputName(orderedFiles);
-  // Each preflight ffprobes every selected file, so don't fire one per keystroke.
+  // Each preflight looks at every selected file on disk, so don't fire one per keystroke.
   const settledName = useDebouncedValue(effectiveName.trim(), 400);
   const nameSettling = settledName !== effectiveName.trim();
 
@@ -447,7 +453,7 @@ export function MergeTab() {
                 referenceId={activeReferenceId}
                 sortMode={sortMode}
                 sortDir={draft.sortDir}
-                onSort={(key) => sortMerge(key, defaultSortDir(key))}
+                onSort={(key) => sortMerge(key, firstSortDir(key))}
                 onSortDir={() => {
                   if (sortMode) sortMerge(sortMode, draft.sortDir === "asc" ? "desc" : "asc");
                 }}

@@ -1,8 +1,14 @@
 import type { SortDir } from "@/components/FileSelectGrid";
 import { sortByValue } from "@/lib/fileRows";
-import type { FileSort } from "@/lib/fileSort";
+import { defaultSortDir, type FileSort } from "@/lib/fileSort";
 import { videoSortValue } from "@/lib/videoRows";
 import type { VideoFile } from "@/types/file";
+
+const DATES: ReadonlySet<FileSort> = new Set(["date", "added", "modified"]);
+
+/** As on the library pages, but dates start oldest first: a merge plays in the order things happened. */
+export const firstSortDir = (key: FileSort): SortDir =>
+  DATES.has(key) ? "asc" : defaultSortDir(key);
 
 export function sortOrder(
   ids: number[],

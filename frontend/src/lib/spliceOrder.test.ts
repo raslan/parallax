@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { VIDEO_SORTS } from "@/lib/fileSort";
 import type { VideoFile } from "@/types/file";
-import { defaultOutputName, moveFile, sortOrder, syncOrder } from "./spliceOrder";
+import { defaultOutputName, firstSortDir, moveFile, sortOrder, syncOrder } from "./spliceOrder";
 
 const f = (id: number, filename: string, duration = 10, file_date: number | null = null) =>
   ({ id, filename, duration, file_date }) as VideoFile;
@@ -21,6 +22,13 @@ describe("sortOrder", () => {
   });
   it("loses no id whose file is not known yet", () => {
     expect(sortOrder([9, 1, 2], m, "name", "asc")).toEqual([2, 1, 9]);
+  });
+});
+
+describe("firstSortDir", () => {
+  it("starts the dates oldest first and the rest as the library pages do", () => {
+    const up = VIDEO_SORTS.filter((s) => firstSortDir(s.value) === "asc").map((s) => s.value);
+    expect(up).toEqual(["name", "extension", "codec", "date", "added", "modified"]);
   });
 });
 

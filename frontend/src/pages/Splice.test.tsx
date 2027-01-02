@@ -590,13 +590,16 @@ describe("Splice, arranging", () => {
     fireEvent.click(screen.getByRole("option", { name }));
   };
 
-  it("sorts as the library pages do: text A to Z, the rest largest first", async () => {
+  it("sorts text A to Z, dates oldest first and the rest largest first", async () => {
     calls.catalogue.mockResolvedValue([
-      { ...rows[0]!, size: 5 },
-      { ...rows[1]!, size: 50 },
+      { ...rows[0]!, size: 5, taken_at: 200 },
+      { ...rows[1]!, size: 50, taken_at: 100 },
     ]);
     renderPage();
     await arrange();
+    sortBy("Content date");
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+    expect(button(/^Ascending/)).toBeTruthy();
     sortBy("Name");
     expect(order()).toEqual(["alpha.mp4", "bravo.mp4"]);
     fireEvent.click(button(/^Ascending/));
