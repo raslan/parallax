@@ -57,11 +57,20 @@ def downloads(monkeypatch):
 
 
 @pytest.fixture
-def waits(monkeypatch):
+def clock(monkeypatch):
+    """A clock that moves only when something sleeps, or when a test moves it."""
+    time = {"now": 1000.0}
+    monkeypatch.setattr(show_pool, "clock", lambda: time["now"])
+    return time
+
+
+@pytest.fixture
+def waits(monkeypatch, clock):
     seen = []
 
     async def fake_sleep(seconds):
         seen.append((seconds, show_pool.pool.busy))
+        clock["now"] += seconds
 
     monkeypatch.setattr(show_pool, "sleep", fake_sleep)
     return seen
@@ -221,8 +230,96 @@ def test_jitter_adds_a_random_part(env, tmp_path, listing, downloads, waits, mon
     sid = make_show(env, tmp_path, "Alpha")
     listing["https://x.example/Alpha"] = entries("a", 2)
     run_all(sid)
-    assert asked == [5]
+    assert set(asked) == {5}
     assert [w for w, _ in waits] == [14]
+
+
+@pytest.mark.media
+def test_a_video_queued_soon_after_waits_out_the_rest(
+    env, tmp_path, listing, downloads, waits, clock
+):
+    put(env, max_concurrent_downloads=1, shows_delay_seconds=30)
+    a = make_show(env, tmp_path, "Alpha")
+    b = make_show(env, tmp_path, "Beta")
+    listing["https://x.example/Alpha"] = entries("a", 1)
+    listing["https://x.example/Beta"] = entries("b", 1)
+    run_all(a)
+    assert waits == []
+    clock["now"] += 12
+    run_all(b)
+    assert waits == [(18, 1)]
+    clock["now"] += 31
+    listing["https://x.example/Beta"] = entries("b", 2)
+    run_all(b)
+    assert len(waits) == 1
+
+
+def _paced(seconds=30):
+    """Runs one do-nothing download through the pool."""
+
+    async def download():
+        pass
+
+    return show_pool.run_paced(
+        show_pool.Pacing(slots=1, delay=seconds, jitter=0),
+        download,
+        cancelled=lambda: False,
+        waiting=lambda n: None,
+        started=lambda: None,
+        finished=lambda: None,
+    )
+
+
+def test_an_unused_slot_is_taken_before_one_that_is_resting(waits, clock):
+    async def go():
+        show_pool.pool.set_limit(2)
+        await _paced()
+        await _paced()
+        assert waits == []
+        await _paced()
+        assert [w for w, _ in waits] == [30]
+
+    asyncio.run(go())
+
+
+def test_fewer_slots_keep_the_longest_rest(waits, clock):
+    async def go():
+        show_pool.pool.set_limit(2)
+        await _paced(30)
+        clock["now"] += 10
+        await _paced(30)
+        show_pool.pool.set_limit(1)
+        await _paced()
+        assert [w for w, _ in waits] == [30]
+
+    asyncio.run(go())
+
+
+def test_a_wait_that_is_cancelled_leaves_the_rest_of_it(monkeypatch, clock):
+    async def never(_seconds):
+        await asyncio.Event().wait()
+
+    waited = []
+
+    async def noted(seconds):
+        waited.append(seconds)
+
+    async def go():
+        show_pool.pool.set_limit(1)
+        await _paced()
+        monkeypatch.setattr(show_pool, "sleep", never)
+        task = asyncio.create_task(_paced())
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+        clock["now"] += 20
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        monkeypatch.setattr(show_pool, "sleep", noted)
+        await _paced()
+        assert waited == [10]
+        assert show_pool.pool.busy == 0
+
+    asyncio.run(go())
 
 
 @pytest.mark.media

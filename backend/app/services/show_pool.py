@@ -1,10 +1,12 @@
 """One pool for the downloads of every show sync, with a wait between videos.
 
-A slot stays taken while it waits, so the spacing holds across shows that sync at once.
+Each slot remembers how long it has to rest, so the spacing holds across shows, and a sync can end
+without sitting through a wait nobody needs.
 """
 
 import asyncio
 import secrets
+import time
 from collections import deque
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
@@ -18,42 +20,52 @@ DELAY_KEY = "shows_delay_seconds"
 JITTER_KEY = "shows_delay_jitter_seconds"
 
 sleep = asyncio.sleep
+clock = time.monotonic
 
 
 class Pool:
     def __init__(self) -> None:
         self.limit = 1
         self.busy = 0
-        self.queue: deque[asyncio.Future[None]] = deque()
+        self.queue: deque[asyncio.Future[float]] = deque()
+        # When each free slot that is still resting may start its next video.
+        self.resting: list[float] = []
+
+    def _take_slot(self) -> float:
+        """The time a free slot is ready at: one that has rested, else the first to be ready."""
+        free = self.limit - self.busy
+        # With fewer slots than before, the ones that rest longest are the ones that stay.
+        self.resting = sorted(t for t in self.resting if t > clock())[-free:]
+        return self.resting.pop(0) if len(self.resting) == free else clock()
 
     def _grant(self) -> None:
         while self.queue and self.busy < self.limit:
             fut = self.queue.popleft()
             if not fut.done():
+                ready_at = self._take_slot()
                 self.busy += 1
-                fut.set_result(None)
+                fut.set_result(ready_at)
 
     def set_limit(self, limit: int) -> None:
         self.limit = limit
         self._grant()
 
-    async def acquire(self) -> None:
-        fut: asyncio.Future[None] = asyncio.get_running_loop().create_future()
+    async def acquire(self) -> float:
+        """Takes a slot and returns when it may start, which can be later than now."""
+        fut: asyncio.Future[float] = asyncio.get_running_loop().create_future()
         self.queue.append(fut)
         self._grant()
         try:
-            await fut
+            return await fut
         except asyncio.CancelledError:
             if fut.done() and not fut.cancelled():
-                self.release()
+                self.release(fut.result())
             raise
 
-    def release(self) -> None:
+    def release(self, ready_at: float) -> None:
         self.busy -= 1
+        self.resting.append(ready_at)
         self._grant()
-
-    def has_waiting(self) -> bool:
-        return any(not f.done() for f in self.queue)
 
 
 pool = Pool()
@@ -86,10 +98,17 @@ async def run_paced(
     started: Callable[[], None],
     finished: Callable[[], None],
 ) -> None:
-    """Takes a slot, downloads one video, then keeps the slot through the wait when more
-    videos are queued. Cancelling the task ends the wait."""
-    await pool.acquire()
+    """Takes a slot, waits until it is ready, then downloads one video. The slot then rests for
+    the wait chosen now, which only the next video sits through, whichever show it is from."""
+    ready_at = await pool.acquire()
     try:
+        left = ready_at - clock()
+        if left > 0:
+            waiting(1)
+            try:
+                await sleep(left)
+            finally:
+                waiting(-1)
         if cancelled():
             return
         started()
@@ -97,12 +116,7 @@ async def run_paced(
             await download()
         finally:
             finished()
-        if (pacing.delay or pacing.jitter) and pool.has_waiting():
-            wait = pacing.delay + secrets.randbelow(pacing.jitter + 1)
-            waiting(1)
-            try:
-                await sleep(wait)
-            finally:
-                waiting(-1)
+            rest = pacing.delay + (secrets.randbelow(pacing.jitter + 1) if pacing.jitter else 0)
+            ready_at = clock() + rest
     finally:
-        pool.release()
+        pool.release(ready_at)
