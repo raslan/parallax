@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render as renderBare, screen } from "@testing-libra
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ArrangeStep } from "./ArrangeStep";
+import { VIDEO_SORTS } from "@/lib/fileSort";
 import type { VideoFile } from "@/types/file";
 import type { SplicePreflight } from "@/types/splice";
 
@@ -71,8 +72,9 @@ const base = {
   referenceId: null,
   onReferenceChange: vi.fn(),
   sortMode: null,
-  reverse: false,
+  sortDir: "asc" as const,
   onSort: vi.fn(),
+  onSortDir: vi.fn(),
   onReverse: vi.fn(),
   onReorder: vi.fn(),
   onRemove: vi.fn(),
@@ -177,20 +179,27 @@ describe("ArrangeStep order", () => {
   const openSort = () =>
     fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort order" }), { key: "ArrowDown" });
 
-  it("holds every sort choice in a dropdown, with Reverse beside it", () => {
+  it("offers the library pages' sorts in a dropdown", () => {
+    render(<ArrangeStep {...base} preflight={pre({})} />);
+    openSort();
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(
+      VIDEO_SORTS.map((s) => s.label),
+    );
+  });
+
+  it("reverses an order made by hand, and turns a sorted one with the direction button", () => {
     const onReverse = vi.fn();
-    render(<ArrangeStep {...base} onReverse={onReverse} preflight={pre({})} />);
-    expect(screen.queryByRole("radio")).toBeNull();
+    const onSortDir = vi.fn();
+    const props = { ...base, onReverse, onSortDir, preflight: pre({}) };
+    const { rerender } = render(<ArrangeStep {...props} />);
+    expect(screen.queryByRole("button", { name: /Ascending|Descending/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Reverse" }));
     expect(onReverse).toHaveBeenCalledOnce();
-    openSort();
-    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
-      "Name",
-      "Duration",
-      "Content date",
-      "Added to library",
-      "Date modified",
-    ]);
+
+    rerender(<ArrangeStep {...props} sortMode="size" sortDir="desc" />);
+    expect(screen.queryByRole("button", { name: "Reverse" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Descending/ }));
+    expect(onSortDir).toHaveBeenCalledOnce();
   });
 
   it("reports the order picked and shows the one in force", () => {

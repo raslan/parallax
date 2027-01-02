@@ -3,7 +3,7 @@ import { keepPreviousData, skipToken, useQuery } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, Loader2, Merge } from "lucide-react";
 import { ActionRow } from "@/components/ActionRow";
 import { StickyRow } from "@/components/browse/StickyRow";
-import { ColHeader, FileListHeader } from "@/components/FileSelectGrid";
+import { ColHeader, FileListHeader, type SortDir } from "@/components/FileSelectGrid";
 import { PageJobNotes } from "@/components/jobs/PageJobNotes";
 import { SmartSelectDialog } from "@/components/SmartSelectDialog";
 import { StepBar } from "@/components/StepBar";
@@ -28,7 +28,7 @@ import { useUndoJobFile } from "@/hooks/useUndoJobFile";
 import { api, compressApi, observatoryApi, qk, spliceApi } from "@/lib/api";
 import { getErrorMessage } from "@/lib/api/client";
 import { searchByName, sortByValue } from "@/lib/fileRows";
-import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
+import { defaultSortDir, VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
 import { sumSizeOf } from "@/lib/format";
 import { defaultOutputName, moveById, sortOrder } from "@/lib/spliceOrder";
 import { videoFields } from "@/lib/videoFields";
@@ -63,7 +63,7 @@ export function MergeTab() {
 
   const { draft, patch, selection, clearUsed } = useMergeDraft(libraryId, byId);
   const { selected, setSelected, selectNone } = selection;
-  const { sortMode, reverse, chapters, codec, speed, forceCpu, keepSubtitles } = draft;
+  const { sortMode, chapters, codec, speed, forceCpu, keepSubtitles } = draft;
   const { outputDir, audioPicks, referenceId } = draft;
 
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
@@ -147,6 +147,8 @@ export function MergeTab() {
     [draft.order, byId],
   );
   const ids = orderedFiles.map((f) => f.id);
+  const sortMerge = (key: FileSort, dir: SortDir) =>
+    patch((d) => ({ sortMode: key, sortDir: dir, order: sortOrder(d.order, byId, key, dir) }));
   if (ready && draft.step > 0 && ids.length < 2) patch({ step: 0 });
   const step = ready ? draft.step : 0;
   useScrollTopOnChange(step > 0 ? scroller : null, String(step));
@@ -422,16 +424,12 @@ export function MergeTab() {
                 referenceId={activeReferenceId}
                 onReferenceChange={(id) => patch({ referenceId: id })}
                 sortMode={sortMode}
-                reverse={reverse}
-                onSort={(mode) =>
-                  patch((d) => ({
-                    sortMode: mode,
-                    order: sortOrder(d.order, byId, mode, d.reverse),
-                  }))
-                }
-                onReverse={() =>
-                  patch((d) => ({ reverse: !d.reverse, order: [...d.order].reverse() }))
-                }
+                sortDir={draft.sortDir}
+                onSort={(key) => sortMerge(key, defaultSortDir(key))}
+                onSortDir={() => {
+                  if (sortMode) sortMerge(sortMode, draft.sortDir === "asc" ? "desc" : "asc");
+                }}
+                onReverse={() => patch((d) => ({ order: [...d.order].reverse() }))}
                 onReorder={(from, to) => {
                   const fromId = ids[from];
                   const toId = ids[to];

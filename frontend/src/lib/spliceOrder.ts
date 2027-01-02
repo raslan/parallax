@@ -1,28 +1,20 @@
-import { createdAtSeconds } from "@/lib/fileFieldFactories";
-import { naturalCompare } from "@/lib/naturalSort";
+import type { SortDir } from "@/components/FileSelectGrid";
+import { sortByValue } from "@/lib/fileRows";
+import type { FileSort } from "@/lib/fileSort";
+import { videoSortValue } from "@/lib/videoRows";
 import type { VideoFile } from "@/types/file";
-
-/** `date` is the content date, `added` when the scanner first saw the file, `modified` the mtime. */
-export type SortMode = "name" | "duration" | "date" | "added" | "modified";
 
 export function sortOrder(
   ids: number[],
   byId: Map<number, VideoFile>,
-  mode: SortMode,
-  reverse: boolean,
+  key: FileSort,
+  dir: SortDir,
 ): number[] {
-  const get = (id: number) => byId.get(id);
-  const sorted = [...ids].sort((a, b) => {
-    const fa = get(a);
-    const fb = get(b);
-    if (!fa || !fb) return 0;
-    if (mode === "name") return naturalCompare(fa.filename, fb.filename);
-    if (mode === "duration") return (fa.duration ?? 0) - (fb.duration ?? 0);
-    if (mode === "added") return createdAtSeconds(fa) - createdAtSeconds(fb);
-    if (mode === "modified") return (fa.file_mtime ?? 0) - (fb.file_mtime ?? 0);
-    return (fa.file_date ?? 0) - (fb.file_date ?? 0);
-  });
-  return reverse ? sorted.reverse() : sorted;
+  const files = ids.map((id) => byId.get(id)).filter((f): f is VideoFile => !!f);
+  return [
+    ...sortByValue(files, (f) => videoSortValue(f, key), dir).map((f) => f.id),
+    ...ids.filter((id) => !byId.has(id)),
+  ];
 }
 
 export function syncOrder(
@@ -36,7 +28,7 @@ export function syncOrder(
     [...selected].filter((id) => !known.has(id)),
     byId,
     "name",
-    false,
+    "asc",
   );
   return [...kept, ...added];
 }

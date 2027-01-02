@@ -459,6 +459,30 @@ describe("Splice, a stored draft", () => {
     expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
   });
 
+  it.each([
+    [true, /^Descending/],
+    [false, /^Ascending/],
+  ])(
+    "from before sorts had a direction loads with its order (reverse: %s)",
+    async (reverse, dir) => {
+      sessionStorage.setItem(
+        "parallax-splice",
+        JSON.stringify({
+          library: 10,
+          step: 1,
+          order: [2, 1],
+          paths: { 1: "/media/movies/alpha.mp4", 2: "/media/movies/bravo.mp4" },
+          sortMode: "duration",
+          reverse,
+        }),
+      );
+      renderPage();
+      expect(await screen.findByRole("button", { name: dir })).toBeTruthy();
+      expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+      expect(screen.getByRole("combobox", { name: "Sort order" }).textContent).toBe("Duration");
+    },
+  );
+
   it("drops a pick whose id now belongs to another file, with its choices", async () => {
     renderPage();
     await pickTwo();
@@ -488,6 +512,49 @@ describe("Splice, arranging", () => {
     expect(order()).toEqual(["alpha.mp4", "bravo.mp4"]);
     act(() => calls.dragEnd?.({ active: { id: 1 }, over: { id: 2 } }));
     expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+  });
+
+  const sortBy = (name: string) => {
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Sort order" }), { key: "ArrowDown" });
+    fireEvent.click(screen.getByRole("option", { name }));
+  };
+
+  it("sorts as the library pages do: text A to Z, the rest largest first", async () => {
+    calls.catalogue.mockResolvedValue([
+      { ...rows[0]!, size: 5 },
+      { ...rows[1]!, size: 50 },
+    ]);
+    renderPage();
+    await arrange();
+    sortBy("Name");
+    expect(order()).toEqual(["alpha.mp4", "bravo.mp4"]);
+    fireEvent.click(button(/^Ascending/));
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+    fireEvent.click(button(/^Descending/));
+    sortBy("Size");
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+    expect(button(/^Descending/)).toBeTruthy();
+  });
+
+  it("reverses an order made by hand", async () => {
+    renderPage();
+    await arrange();
+    sortBy("Name");
+    fireEvent.click(screen.getAllByRole("button", { name: "Move down" })[0]!);
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4"]);
+    fireEvent.click(button("Reverse"));
+    expect(order()).toEqual(["alpha.mp4", "bravo.mp4"]);
+  });
+
+  it("no longer calls the order sorted once a file is added to it", async () => {
+    renderPage();
+    await arrange();
+    sortBy("Name");
+    fireEvent.click(button("Back"));
+    fireEvent.click(screen.getByRole("radio", { name: "Recurse" }));
+    await pick("charlie.mp4");
+    fireEvent.click(button("Next: Arrange"));
+    expect(await screen.findByRole("button", { name: "Reverse" })).toBeTruthy();
   });
 
   it("goes back to Pick when removing leaves one file, unpicking the removed one", async () => {

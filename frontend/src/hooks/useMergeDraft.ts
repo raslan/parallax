@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSelection } from "@/hooks/useSelection";
-import { syncOrder, type SortMode } from "@/lib/spliceOrder";
+import type { SortDir } from "@/components/FileSelectGrid";
+import { VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
+import { syncOrder } from "@/lib/spliceOrder";
 import type { VideoFile } from "@/types/file";
 
 const KEY = "parallax-splice";
@@ -12,8 +14,9 @@ export interface MergeDraft {
   order: number[];
   /** Each picked file's path: a removed library's ids are given out again to other files. */
   paths: Record<number, string>;
-  sortMode: SortMode | null;
-  reverse: boolean;
+  /** Null: the order was made by hand. */
+  sortMode: FileSort | null;
+  sortDir: SortDir;
   /** Null: the name is guessed from the files. */
   name: string | null;
   outputDir: string | null;
@@ -33,7 +36,7 @@ const NEW_DRAFT: MergeDraft = {
   order: [],
   paths: {},
   sortMode: null,
-  reverse: false,
+  sortDir: "asc",
   name: null,
   outputDir: null,
   chapters: true,
@@ -46,12 +49,11 @@ const NEW_DRAFT: MergeDraft = {
   keepSubtitles: false,
 };
 
-const SORT_MODES: readonly SortMode[] = ["name", "duration", "date", "added", "modified"];
-
 const isNumber = (v: unknown): v is number => Number.isFinite(v);
 const isText = (v: unknown): v is string => typeof v === "string";
 const isFlag = (v: unknown): v is boolean => typeof v === "boolean";
-const isSortMode = (v: unknown): v is SortMode => SORT_MODES.includes(v as SortMode);
+const isSort = (v: unknown): v is FileSort => VIDEO_SORTS.some((s) => s.value === v);
+const isDir = (v: unknown): v is SortDir => v === "asc" || v === "desc";
 const isObject = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -80,8 +82,9 @@ function read(): MergeDraft {
     step: stored.step === 1 || stored.step === 2 ? stored.step : 0,
     order: order.filter((id): id is number => isNumber(id) && paths[id] !== undefined),
     paths,
-    sortMode: or(stored.sortMode, isSortMode, null),
-    reverse: or(stored.reverse, isFlag, NEW_DRAFT.reverse),
+    sortMode: or(stored.sortMode, isSort, null),
+    // An older draft says `reverse` instead.
+    sortDir: or(stored.sortDir, isDir, stored.reverse === true ? "desc" : "asc"),
     name: or(stored.name, isText, null),
     outputDir: or(stored.outputDir, isText, null),
     chapters: or(stored.chapters, isFlag, NEW_DRAFT.chapters),
@@ -148,8 +151,15 @@ export function useMergeDraft(libraryId: number | null, byId: Map<number, VideoF
     const moved = order.some((id, i) => id !== draft.order[i]);
     if (moved || order.length !== draft.order.length || unnoted.length > 0) {
       const gone = draft.referenceId !== null && !selected.has(draft.referenceId);
-      const paths = { ...draft.paths, ...Object.fromEntries(unnoted) };
-      patch(gone ? { order, paths, referenceId: null } : { order, paths });
+      const before = new Set(draft.order);
+      const grew = order.some((id) => !before.has(id));
+      patch({
+        order,
+        paths: { ...draft.paths, ...Object.fromEntries(unnoted) },
+        ...(gone && { referenceId: null }),
+        // New files go to the end, so the list is no longer in the order of its sort.
+        ...(grew && { sortMode: null }),
+      });
     }
   }
 
