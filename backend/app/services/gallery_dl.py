@@ -39,6 +39,7 @@ from app.services.download_common import (
     format_selector,
     format_sort,
     is_channel_dump,
+    subtitle_args,
 )
 from app.services.gallery_archive import seed_ytdlp_archive, ytdlp_archive_path
 from app.services.gallery_dl_install import GALLERY_DL_PKG_DIR
@@ -269,12 +270,7 @@ def ytdlp_args(opts: GalleryOptions, url: str, playlist_end: int | None = None) 
         if sort := format_sort(opts.ytQuality):
             args += ["-S", sort]
     if opts.ytDownloadSubs:
-        args += [
-            "--write-subs",
-            "--write-auto-subs",
-            "--sub-langs",
-            opts.ytSubLangs.strip() or "en",
-        ]
+        args += subtitle_args(opts.ytSubLangs)
     if opts.ytImpersonate.strip():
         args += ["--impersonate", opts.ytImpersonate.strip()]
     referer = {"none": "", "site": "origin", "url": "auto"}.get(

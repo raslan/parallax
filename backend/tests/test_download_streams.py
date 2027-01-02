@@ -1,5 +1,9 @@
 import logging
+import subprocess
 
+import pytest
+
+from app.models.download import Download, DownloadStatus
 from app.services import downloader
 from app.services.downloader import (
     _is_permanent_failure,
@@ -111,6 +115,38 @@ def test_each_embed_option_can_be_turned_off_on_its_own():
 def test_an_error_that_names_a_permanent_failure_is_not_retried():
     assert _is_permanent_failure(["ERROR: [youtube] abc: Video unavailable"])
     assert _is_permanent_failure(["noise", "ERROR: Unsupported URL: https://x.example"])
+
+
+def test_a_rate_limit_is_not_tried_again_at_once():
+    assert _is_permanent_failure(["ERROR: Unable to download webpage: HTTP Error 429"])
+
+
+@pytest.mark.heavy
+@pytest.mark.parametrize(
+    ("show_id", "title", "lookups"), [(1, "T", 0), (1, None, 1), (None, "T", 1)]
+)
+def test_a_show_video_is_not_looked_up_before_its_download(
+    fs_db, tmp_path, monkeypatch, show_id, title, lookups
+):
+    asked = []
+
+    def run(args, timeout):
+        asked.append(args)
+        return subprocess.CompletedProcess(args, 0, '{"title": "Found"}', "")
+
+    monkeypatch.setattr(downloader, "SessionLocal", fs_db)
+    monkeypatch.setattr(downloader.node_runtime, "try_install", lambda: None)
+    monkeypatch.setattr(downloader.ytdlp, "run", run)
+    monkeypatch.setattr(downloader, "get_ytdlp_info", dict)
+    monkeypatch.setattr(downloader, "build_ytdlp_cmd", lambda *a: ["true"])
+    with fs_db() as db:
+        d = Download(url="u", output_dir=str(tmp_path), show_id=show_id, title=title)
+        db.add(d)
+        db.commit()
+        downloader._run_download_sync(d.id)
+        db.refresh(d)
+        assert (len(asked), d.status) == (lookups, DownloadStatus.COMPLETED)
+        assert d.title == ("Found" if lookups else "T")
 
 
 def test_a_warning_that_looks_like_a_permanent_failure_does_not_stop_a_retry():

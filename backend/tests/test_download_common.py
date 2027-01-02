@@ -11,6 +11,7 @@ from app.services.download_common import (
     ResizableSemaphore,
     cookies_to_tempfile,
     resolve_binary,
+    subtitle_args,
 )
 
 
@@ -299,3 +300,17 @@ def test_view_count_round_trip_through_ytdlp_postprocessing(tmp_path, info, want
     )
     tags = json.loads(probe.stdout)["format"]["tags"]
     assert {k: tags[k] for k in want} == want
+
+
+@pytest.mark.parametrize(
+    ("langs", "asked"),
+    [
+        ("en", "en,en-.*"),
+        ("en, fr", "en,fr,en-.*,fr-.*"),
+        ("", "en,en-.*"),
+        ("en-US,en.*", "en-US,en.*"),
+    ],
+)
+def test_subtitles_are_the_creators_own_with_regional_ones(langs, asked):
+    """Without `--write-auto-subs`: a machine translation is answered with a 429."""
+    assert subtitle_args(langs) == ["--write-subs", "--sub-langs", asked]

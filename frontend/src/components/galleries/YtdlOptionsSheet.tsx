@@ -174,6 +174,9 @@ export function YtdlOptionsSheet({
                 className={inputCls}
               />
             )}
+            <p className="text-xs text-muted-foreground">
+              Only the ones the creator added, never automatic or translated ones.
+            </p>
           </div>
 
           {/* Impersonation — targets come from the installed yt-dlp (needs curl_cffi), loaded

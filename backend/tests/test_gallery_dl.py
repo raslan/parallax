@@ -569,8 +569,8 @@ def test_ytdlp_args_subs_impersonate_referer_throttle_and_extra():
         ),
         url,
     )
-    assert args[args.index("--sub-langs") + 1] == "en,fr"
-    assert "--write-auto-subs" in args
+    assert args[args.index("--sub-langs") + 1] == "en,fr,en-.*,fr-.*"
+    assert "--write-auto-subs" not in args
     assert args[args.index("--impersonate") + 1] == "chrome"
     assert args[args.index("--referer") + 1] == "https://www.youtube.com/"
     assert args[args.index("--throttled-rate") + 1] == "100K"

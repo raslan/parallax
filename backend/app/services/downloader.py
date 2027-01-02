@@ -32,6 +32,8 @@ from app.services.download_common import (
     ResizableSemaphore,
     cookies_to_tempfile,
     embed_metadata_args,
+    is_rate_limited,
+    subtitle_args,
 )
 from app.services.download_common import (
     format_selector as _format_selector,
@@ -129,7 +131,7 @@ def build_ytdlp_cmd(url: str, output_dir: str, options: dict) -> list[str]:
     cmd += download_trim_args(options)  # after the format: it overrides the container
 
     if download_subs:
-        cmd += ["--write-subs", "--write-auto-subs", "--sub-langs", sub_langs]
+        cmd += subtitle_args(sub_langs)
 
     if cookies_file and os.path.isfile(cookies_file):
         cmd += ["--cookies", cookies_file]
@@ -219,6 +221,8 @@ def _is_permanent_failure(lines: list[str]) -> bool:
     share the output but say nothing about whether a transient failure is worth
     retrying.
     """
+    if is_rate_limited("\n".join(lines)):
+        return True  # each try counts towards the limit
     errors = " ".join(line.lower() for line in lines if line.lstrip().startswith("ERROR"))
     return any(pattern in errors for pattern in _NO_RETRY_PATTERNS)
 
@@ -469,12 +473,14 @@ def _run_download_sync(download_id: int) -> None:
         node_runtime.try_install()
 
         # Prefetch metadata (best-effort — don't fail if this errors)
+        # A show knows its videos from the listing, and each lookup counts towards a site's limit.
+        known = download.show_id is not None and bool(download.title)
         try:
             meta_args = ["--dump-json", "--no-playlist", *_format_args(options)]
             if cookies_tmp and os.path.isfile(cookies_tmp):
                 meta_args += ["--cookies", cookies_tmp]
-            meta_result = ytdlp.run([*meta_args, stream_url], 30)
-            if meta_result.returncode == 0 and meta_result.stdout.strip():
+            meta_result = None if known else ytdlp.run([*meta_args, stream_url], 30)
+            if meta_result and meta_result.returncode == 0 and meta_result.stdout.strip():
                 meta = json.loads(meta_result.stdout.strip().splitlines()[0])
                 download.title = meta.get("title") or meta.get("fulltitle")
                 download.uploader = meta.get("uploader") or meta.get("channel")

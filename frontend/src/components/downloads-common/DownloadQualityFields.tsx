@@ -117,6 +117,9 @@ export function SubtitleFields({ form }: { form: QualityForm }) {
           className="h-8 px-2 text-xs font-mono"
         />
       )}
+      <p className="text-xs text-muted-foreground">
+        Only the ones the creator added, never automatic or translated ones.
+      </p>
     </div>
   );
 }

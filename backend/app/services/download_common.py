@@ -6,6 +6,7 @@ genuinely portable, stable-surface mechanism — parametrize what differs.
 
 import asyncio
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -162,6 +163,23 @@ def resolve_binary(dest: str, path_name: str) -> str | None:
     return shutil.which(path_name)
 
 
+_RATE_LIMITED = (
+    "available, try again later",
+    "rate-limited",
+    "not a bot",
+    "captcha challenge",
+    "http error 429",
+    "too many requests",
+)
+
+
+def is_rate_limited(output: str | None) -> bool:
+    """Whether the site refuses this connection for now, which says nothing about the video. Reads
+    only the downloader's ERROR lines. Subtitles have a limit of their own: videos still work."""
+    lines = (ln.lower() for ln in (output or "").splitlines() if ln.lstrip().startswith("ERROR"))
+    return any(words in ln for ln in lines if "subtitles" not in ln for words in _RATE_LIMITED)
+
+
 def cookies_to_tempfile(text: str) -> str | None:
     """Write Netscape-cookie text to a temp file; None if text is blank.
 
@@ -277,6 +295,15 @@ CODEC_CONTAINER: dict[str, str] = {
     "auto": "mkv",
 }
 AUDIO_CONTAINERS = {"mp3", "m4a", "opus", "flac", "wav"}
+
+
+def subtitle_args(langs: str) -> list[str]:
+    """Only subtitles the creator added. YouTube's own are often a machine translation, which it
+    refuses with a 429 whoever asks, and that fails the whole video. A plain language also takes
+    its regional ones, such as en-US for en."""
+    wanted = [lang.strip() for lang in langs.split(",") if lang.strip()] or ["en"]
+    regional = [f"{lang}-.*" for lang in wanted if re.fullmatch(r"[a-z]{2,3}", lang)]
+    return ["--write-subs", "--sub-langs", ",".join(wanted + regional)]
 
 
 def embed_metadata_args() -> list[str]:
