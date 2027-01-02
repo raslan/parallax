@@ -164,6 +164,10 @@ export interface SyncSummary {
   unavailable: SyncFailure[];
   errors: string[];
   stopped: boolean;
+  /** Videos left for the next sync because a site limited the connection. */
+  waiting: number;
+  /** The site that did, which ended the sync early. */
+  limited_by: string | null;
 }
 
 /** A move of the show's folder: the one that runs, or how the last one went. */
@@ -215,6 +219,8 @@ export interface SyncSnapshot {
   total: number;
   done: number;
   waiting: number;
+  /** The site that limits the connection: no more videos are started. */
+  limited_by: string | null;
   queued: number;
   videos: {
     id: number;

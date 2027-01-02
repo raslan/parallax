@@ -26,6 +26,7 @@ from app.services import (
     show_sync_report,
 )
 from app.services.common import now
+from app.services.download_common import is_rate_limited
 from app.services.downloader import cancel_download, run_download
 
 logger = logging.getLogger(__name__)
@@ -37,6 +38,7 @@ class Run:
     phase: str | None = None
     errors: list[str] = field(default_factory=list)
     cancelled: bool = False
+    limited_by: str | None = None  # the site that refused the connection
     waiting: int = 0
     tasks: list[asyncio.Task] = field(default_factory=list)
     working: dict[asyncio.Task | None, int] = field(default_factory=dict)
@@ -162,9 +164,10 @@ def _create_rows(db: Session, show: Show, planned, skipped, staging: str) -> lis
     return batch
 
 
-def _settle(db: Session, v: ShowVideo) -> None:
+def _settle(db: Session, v: ShowVideo, stopped: str = show_sync_report.STOPPED) -> None:
     """Records a download that gave no file as failed with its reason, or as skipped for good
-    when the video can no longer be had. One with a file stays, to be filed with the rest."""
+    when the video can no longer be had. One with a file stays, to be filed with the rest.
+    `stopped` is the reason for one that was never started."""
     if v.state != ShowVideoState.DOWNLOADING or show_staging.finished_file(db, v):
         return
     d = db.get(Download, v.download_id) if v.download_id else None
@@ -176,18 +179,27 @@ def _settle(db: Session, v: ShowVideo) -> None:
         return
     v.state = ShowVideoState.FAILED
     if d and d.status == DownloadStatus.CANCELLED:
-        v.last_error = show_sync_report.STOPPED
+        v.last_error = stopped
+    elif d and is_rate_limited(d.error):
+        v.last_error = show_sync_report.LIMITED
     elif d and d.status == DownloadStatus.COMPLETED:
         v.last_error = "The download finished, but its file is gone."
     else:
         v.last_error = show_sync_report.failure_reason(d.error if d else None)
 
 
-def _settle_one(video_id: int) -> None:
+def _settle_one(video_id: int) -> str | None:
+    """Returns the site's name when it refused the connection."""
     with SessionLocal() as db:
-        if v := db.get(ShowVideo, video_id):
-            _settle(db, v)
-            db.commit()
+        v = db.get(ShowVideo, video_id)
+        if v is None:
+            return None
+        _settle(db, v)
+        db.commit()
+        d = db.get(Download, v.download_id) if v.download_id else None
+        if d is None or v.last_error != show_sync_report.LIMITED:
+            return None
+        return show_sync_report.site_name(d.url)
 
 
 def _settle_unfinished(reason: str, show_id: int | None = None) -> None:
@@ -252,7 +264,7 @@ def _file_all(db: Session, show: Show, files: dict[int, str]) -> None:
             _alone(db, i, place)
 
 
-def _finish(show_id: int, video_ids: list[int]) -> None:
+def _finish(show_id: int, video_ids: list[int], stopped: str) -> None:
     """Files the finished downloads. Blocking, so it runs in a thread with its own session."""
     with SessionLocal() as db:
         show = db.get(Show, show_id)
@@ -262,7 +274,7 @@ def _finish(show_id: int, video_ids: list[int]) -> None:
         for v in (db.get(ShowVideo, i) for i in video_ids):
             if v is None or v.state != ShowVideoState.DOWNLOADING:
                 continue
-            _settle(db, v)
+            _settle(db, v, stopped)
             if path := show_staging.finished_file(db, v):
                 files[v.id] = path
         db.commit()
@@ -276,6 +288,16 @@ def _refresh_missing(show_id: int) -> None:
         show = db.get(Show, show_id)
         if show is not None:
             show_health.refresh_missing(db, show)
+
+
+def _pause(run: Run, site: str) -> None:
+    """Starts no more videos, as each try makes a limit last longer. Running ones may finish."""
+    if run.limited_by:
+        return
+    run.limited_by = site
+    for task in run.tasks:
+        if task not in run.working and task is not asyncio.current_task():
+            task.cancel()
 
 
 async def _paced_download(run: Run, pacing, video_id: int, download_id: int, limit: int) -> None:
@@ -295,12 +317,13 @@ async def _paced_download(run: Run, pacing, video_id: int, download_id: int, lim
             await run_download(download_id, limit)
         finally:
             finished()
-        await asyncio.to_thread(_settle_one, video_id)
+        if site := await asyncio.to_thread(_settle_one, video_id):
+            _pause(run, site)
 
     await show_pool.run_paced(
         pacing,
         download,
-        cancelled=lambda: run.cancelled,
+        cancelled=lambda: run.cancelled or run.limited_by is not None,
         waiting=waiting,
         started=started,
         finished=finished,
@@ -410,7 +433,8 @@ async def _sync(show_id: int, run: Run) -> None:
             if isinstance(r, Exception):
                 logger.error("show %s: a download raised", show_id, exc_info=r)
         run.phase = "filing"
-        await asyncio.to_thread(_finish, show_id, run.video_ids)
+        stopped = show_sync_report.LIMITED if run.limited_by else show_sync_report.STOPPED
+        await asyncio.to_thread(_finish, show_id, run.video_ids, stopped)
     finally:
         try:
             os.rmdir(staging)
@@ -443,7 +467,9 @@ def _close_summary(show_id: int, run: Run) -> None:
     with SessionLocal() as db:
         show = db.get(Show, show_id)
         if show is not None:
-            show_sync_report.close_summary(db, show, run.video_ids, run.errors, run.cancelled)
+            show_sync_report.close_summary(
+                db, show, run.video_ids, run.errors, run.cancelled, run.limited_by
+            )
             db.commit()
 
 
@@ -492,6 +518,7 @@ def snapshot(show_id: int) -> dict:
         "total": len(run.video_ids),
         "done": len(run.video_ids) - queued - len(videos),
         "waiting": run.waiting,
+        "limited_by": run.limited_by,
         "queued": queued,
         "videos": videos,
         "queue": queue,

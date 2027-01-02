@@ -22,6 +22,7 @@ const base: SyncSnapshot = {
   total: 7,
   done: 2,
   waiting: 0,
+  limited_by: null,
   queued: 3,
   videos: [
     { id: 1, title: "First clip", progress: 30, speed: "1 MiB/s", eta: null },
@@ -47,6 +48,8 @@ const summary: SyncSummary = {
   unavailable: [{ id: 9, title: "Clip 9", reason: "The video is private." }],
   errors: [],
   stopped: false,
+  waiting: 0,
+  limited_by: null,
 };
 
 function show(snapshot: SyncSnapshot, retryDisabled = false) {
@@ -124,6 +127,29 @@ describe("SyncProgress", () => {
     expect(screen.getByText("Last sync: Nothing new")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toBe("Gone");
     expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("explains a rate limit and offers to resume, with nothing failed", () => {
+    const limited = { ...summary, failed: [], waiting: 97, limited_by: "YouTube" };
+    const { onRetry } = show({ ...base, active: false, summary: limited });
+    expect(screen.getByText(/^Last sync, stopped early: 4 added .* 97 waiting$/)).toBeTruthy();
+    expect(screen.getByText("YouTube is limiting this connection")).toBeTruthy();
+    expect(screen.getByText(/roughly 300 videos an hour/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry failed videos" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Resume" }));
+    expect(onRetry).toHaveBeenCalled();
+  });
+
+  it("gives YouTube's figure only for YouTube", () => {
+    const limited = { ...summary, waiting: 1, limited_by: "x.example" };
+    show({ ...base, active: false, summary: limited });
+    expect(screen.getByText("x.example is limiting this connection")).toBeTruthy();
+    expect(screen.queryByText(/300 videos/)).toBeNull();
+  });
+
+  it("says so while the running videos finish", () => {
+    show({ ...base, limited_by: "YouTube" });
+    expect(screen.getByRole("status").textContent).toContain("no more videos are started");
   });
 
   it("shows nothing when the show was never synced", () => {

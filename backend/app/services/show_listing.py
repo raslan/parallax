@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.services import node_runtime, ytdlp
-from app.services.download_common import is_channel_url
+from app.services.download_common import is_channel_url, is_rate_limited
 
 PROBE_TIMEOUT = 90
 LIST_TIMEOUT = 600
@@ -59,6 +59,11 @@ def _dump(url: str, timeout: int = PROBE_TIMEOUT) -> dict:
         raise ListingError("The site took too long to answer. Try again in a moment.") from None
     except OSError:
         raise ListingError("The downloader could not be started.") from None
+    if result.returncode != 0 and is_rate_limited(result.stderr):
+        raise ListingError(
+            "The site is limiting this connection. Wait about an hour, or switch to another "
+            "connection, then try again."
+        )
     if result.returncode != 0 or not result.stdout.strip():
         raise ListingError(
             "That link could not be read. It may be private, deleted, or not a video, channel "

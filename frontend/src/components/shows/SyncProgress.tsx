@@ -57,6 +57,11 @@ export function SyncProgress({
         )}
       </div>
       <ProgressBar value={snapshot.phase === "downloading" ? pct : null} label="Sync progress" />
+      {snapshot.limited_by && (
+        <p role="status" className="text-sm text-amber-500">
+          {snapshot.limited_by} is limiting this connection, so no more videos are started.
+        </p>
+      )}
       <SyncErrors errors={snapshot.errors} />
       <SyncVideoList
         label="Downloading"

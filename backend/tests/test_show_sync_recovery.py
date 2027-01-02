@@ -18,6 +18,7 @@ from app.services import (
     show_sync,
     show_sync_report,
 )
+from app.services.download_common import is_rate_limited
 from app.services.show_listing import Entry
 
 DATES = {"a": "2025-03-01", "b": "2025-02-01", "c": "2025-01-01", "d": "2024-12-01"}
@@ -344,9 +345,9 @@ def test_a_cancel_marks_only_the_running_download(env, show, listing, downloads,
     [
         (
             "[yt-dlp 2025.1] exited with code 1\n\n[youtube] a: Downloading\n"
-            "ERROR: [youtube] a: Sign in to confirm you're not a bot. See "
+            "ERROR: [youtube] a: Sign in to confirm your age. See "
             "https://github.com/yt-dlp/yt-dlp/wiki/FAQ for more",
-            "Sign in to confirm you're not a bot.",
+            "Sign in to confirm your age.",
         ),
         (
             "yt-dlp not found. Go to Settings → Downloads and click Install.",
@@ -487,3 +488,90 @@ def test_an_unexpected_end_leaves_no_download_waiting(env, show, tmp_path):
     show_sync._settle_unfinished("The sync stopped unexpectedly.", show)
     with env() as db:
         assert db.query(Download).one().status == DownloadStatus.CANCELLED
+
+
+LIMIT = (
+    "ERROR: [youtube] b: Video unavailable. This content isn't available, try again later. The "
+    "current session has been rate-limited by YouTube for up to an hour."
+)
+
+
+def test_a_rate_limit_stops_the_sync_and_keeps_the_rest_waiting(env, show, listing, downloads):
+    with env() as db:
+        set_setting(db, "shows_concurrent_downloads", "1")
+    downloads.errors["b"] = LIMIT
+    listing[LIST] = [entry(x) for x in "abcd"]
+    sync(show)
+    assert downloads.seen == ["a", "b"]
+    got = rows(env, show)
+    assert {k: v.state for k, v in got.items()} == dict(
+        a="filed", b="failed", c="failed", d="failed"
+    )
+    assert {got[k].last_error for k in "bcd"} == {show_sync_report.LIMITED}
+    summary = show_sync.snapshot(show)["summary"]
+    assert (summary["added"], summary["waiting"], summary["failed"]) == (1, 3, [])
+    assert summary["limited_by"] == "x.example" and not summary["stopped"]
+
+    downloads.errors.clear()
+    sync(show)
+    assert downloads.seen == ["a", "b", "b", "c", "d"]
+    summary = show_sync.snapshot(show)["summary"]
+    assert (summary["added"], summary["waiting"], summary["limited_by"]) == (3, 0, None)
+
+
+def test_a_rate_limit_lets_a_running_download_finish(env, show, listing, downloads, monkeypatch):
+    with env() as db:
+        set_setting(db, "shows_concurrent_downloads", "2")
+    downloads.errors["a"] = LIMIT
+    limited = asyncio.Event()
+    real = show_sync._pause
+
+    def pause(run, site):
+        real(run, site)
+        limited.set()
+
+    monkeypatch.setattr(show_sync, "_pause", pause)
+    downloads.hooks["b"] = limited.wait
+    listing[LIST] = [entry(x) for x in "abcd"]
+    sync(show)
+    assert limited.is_set() and sorted(downloads.seen) == ["a", "b"]
+    assert rows(env, show)["b"].state == "filed"
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        LIMIT,
+        "ERROR: [youtube] b: Sign in to confirm you\u2019re not a bot. Use --cookies",
+        "ERROR: Unable to download webpage: HTTP Error 429: Too Many Requests",
+    ],
+)
+def test_a_rate_limit_is_never_taken_for_a_video_that_is_gone(error):
+    assert is_rate_limited(error) and show_sync_report.permanent_reason(error) is None
+
+
+def test_what_is_not_a_rate_limit():
+    gone = "ERROR: [youtube] b: Video unavailable"
+    assert not is_rate_limited(gone) and show_sync_report.permanent_reason(gone)
+    assert not is_rate_limited("WARNING: HTTP Error 429\nERROR: HTTP Error 503")
+    subs = "ERROR: Unable to download video subtitles for 'en': HTTP Error 429: Too Many Requests"
+    assert not is_rate_limited(subs)
+
+
+def test_a_summary_from_an_older_version_still_reads(env, show):
+    with env() as db:
+        db.get(Show, show).last_sync = json.dumps({"finished_at": "2026-01-01T00:00:00"})
+        db.commit()
+        assert show_sync_report.summary(db, show)["limited_by"] is None
+
+
+@pytest.mark.parametrize(
+    ("url", "name"),
+    [
+        ("https://www.youtube.com/watch?v=1", "YouTube"),
+        ("https://youtu.be/1", "YouTube"),
+        ("https://www.x.example/1", "x.example"),
+    ],
+)
+def test_the_site_is_named(url, name):
+    assert show_sync_report.site_name(url) == name

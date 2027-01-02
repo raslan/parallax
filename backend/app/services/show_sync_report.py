@@ -2,15 +2,20 @@
 
 import json
 import re
+from urllib.parse import urlsplit
 
 from sqlalchemy.orm import Session
 
 from app.models.download import Download, DownloadStatus
 from app.models.show import Show, ShowVideo, ShowVideoState
 from app.services.common import now
+from app.services.download_common import is_rate_limited
 
 KEPT = "It is downloaded and kept, and the next sync files it."
 STOPPED = "The sync was stopped before this video was downloaded."
+LIMITED = (
+    "Not downloaded yet, because the site limited this connection. The next sync tries it again."
+)
 _NO_REASON = "The download did not finish."
 _LONGEST = 400
 
@@ -42,12 +47,18 @@ def _error_lines(error: str | None) -> list[str]:
 def permanent_reason(error: str | None) -> str | None:
     """Why a download error means the video can never be had, or None for a passing failure."""
     text = " ".join(_error_lines(error)).lower()
-    if any(w in text for w in _MAY_CLEAR):
+    # A rate limit reads "Video unavailable" too.
+    if is_rate_limited(error) or any(w in text for w in _MAY_CLEAR):
         return None
     for patterns, reason in _GONE_FOR_GOOD:
         if any(p in text for p in patterns):
             return reason
     return None
+
+
+def site_name(url: str) -> str:
+    host = (urlsplit(url).hostname or "The site").removeprefix("www.")
+    return "YouTube" if host == "youtu.be" or host.endswith("youtube.com") else host
 
 
 def failure_reason(error: str | None) -> str:
@@ -107,6 +118,8 @@ def queue(db: Session, video_ids: list[int]) -> tuple[list[dict], list[dict]]:
     running: list[dict] = []
     for v, d in (found[i] for i in video_ids if i in found):
         state = _queue_state(v.state, d.status if d else None)
+        if state == "failed" and v.last_error == LIMITED:
+            state = "waiting"
         reason = v.last_error if state in ("failed", "unavailable") else None
         videos.append({"id": v.id, "title": v.title, "state": state, "reason": reason})
         if state == "downloading" and d is not None:
@@ -133,8 +146,14 @@ def interrupted(show: Show) -> list[int] | None:
 
 
 def close_summary(
-    db: Session, show: Show, video_ids: list[int], errors: list[str], stopped: bool = False
+    db: Session,
+    show: Show,
+    video_ids: list[int],
+    errors: list[str],
+    stopped: bool = False,
+    limited_by: str | None = None,
 ) -> None:
+    """`limited_by` is the site that refused the connection, which ended the run early."""
     videos, _ = queue(db, video_ids)
 
     def named(state: str) -> list[dict]:
@@ -151,6 +170,8 @@ def close_summary(
             "held": sum(1 for v in videos if v["state"] == "held"),
             "failed": named("failed"),
             "unavailable": named("unavailable"),
+            "waiting": sum(1 for v in videos if v["state"] == "waiting"),
+            "limited_by": limited_by,
             "errors": errors,
             "stopped": stopped,
         }
@@ -161,4 +182,5 @@ def summary(db: Session, show_id: int) -> dict | None:
     """What the last finished sync did, kept with the show until the next one."""
     text = db.query(Show.last_sync).filter(Show.id == show_id).scalar()
     found = json.loads(text) if text else {}
-    return found if "finished_at" in found else None
+    # One an older version wrote lacks the newer fields.
+    return {"waiting": 0, "limited_by": None} | found if "finished_at" in found else None

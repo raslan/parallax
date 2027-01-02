@@ -188,3 +188,14 @@ def test_a_link_starting_with_a_dash_is_refused_before_running_anything(monkeypa
     with pytest.raises(show_listing.ListingError):
         show_listing.list_entries(url, shorts=False, live=False)
     assert seen == []
+
+
+def test_a_refused_connection_is_not_called_a_bad_link(monkeypatch):
+    def run(args, timeout):
+        error = "ERROR: Unable to download API page: HTTP Error 429: Too Many Requests"
+        return subprocess.CompletedProcess(args, 1, "", error)
+
+    monkeypatch.setattr(show_listing.node_runtime, "try_install", lambda: None)
+    monkeypatch.setattr(show_listing.ytdlp, "run", run)
+    with pytest.raises(show_listing.ListingError, match="limiting this connection"):
+        show_listing.probe_url("https://x.example/list")

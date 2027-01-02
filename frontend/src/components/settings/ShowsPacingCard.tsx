@@ -55,6 +55,11 @@ export function ShowsPacingCard({ form }: { form: UseFormReturn<DownloadsSetting
             Every show that syncs shares these. Slowing them down helps a big channel avoid being
             throttled.
           </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            YouTube allows roughly 300 videos an hour without an account, and often fewer on a VPN
+            address that other people share. One video at a time with a wait of 5 to 10 seconds is a
+            safe pace for a long list.
+          </p>
         </div>
         <Controller
           control={form.control}
