@@ -69,6 +69,7 @@ const pre = (over: Partial<SplicePreflight>): SplicePreflight => ({
 
 const base = {
   files: [file(1, "a.mp4"), file(2, "b.mp4")],
+  foundId: null,
   referenceId: null,
   onReferenceChange: vi.fn(),
   sortMode: null,
@@ -76,7 +77,7 @@ const base = {
   onSort: vi.fn(),
   onSortDir: vi.fn(),
   onReverse: vi.fn(),
-  onReorder: vi.fn(),
+  onMove: vi.fn(),
   onRemove: vi.fn(),
   preflightError: null,
   outputDir: null,

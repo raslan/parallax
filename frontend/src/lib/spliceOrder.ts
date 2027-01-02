@@ -49,14 +49,22 @@ export function defaultOutputName(files: VideoFile[]): string {
   return cleaned.length >= 3 ? cleaned : `${stems[0]} (merged)`;
 }
 
-/** Move `fromId` to where `toId` currently sits. Works on ids, not list positions,
- *  so it stays correct even if `ids` holds entries the UI isn't showing. */
-export function moveById(ids: number[], fromId: number, toId: number): number[] {
-  const from = ids.indexOf(fromId);
-  const to = ids.indexOf(toId);
-  if (from < 0 || to < 0) return ids;
-  const next = [...ids];
-  const [item] = next.splice(from, 1);
-  if (item !== undefined) next.splice(to, 0, item);
+/** Where a file goes: to where another is, to a place counted from 1, or up or down by one. */
+export type MoveTo = { file: number } | { place: number } | { by: 1 | -1 };
+
+/** Moves by id: `ids` may hold files the list cannot show yet, which take no place in it. */
+export function moveFile(
+  ids: number[],
+  byId: Map<number, VideoFile>,
+  id: number,
+  to: MoveTo,
+): number[] {
+  const shown = ids.filter((i) => byId.has(i));
+  const target =
+    "file" in to ? to.file : shown["place" in to ? to.place - 1 : shown.indexOf(id) + to.by];
+  const at = target === undefined ? -1 : ids.indexOf(target);
+  if (at < 0 || !ids.includes(id)) return ids;
+  const next = ids.filter((i) => i !== id);
+  next.splice(at, 0, id);
   return next;
 }

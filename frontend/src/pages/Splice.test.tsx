@@ -539,6 +539,50 @@ describe("Splice, arranging", () => {
     expect(order()).toEqual(["bravo.mp4", "alpha.mp4", "charlie.mp4"]);
     type("alpha.mp4", "99");
     expect(order()).toEqual(["bravo.mp4", "charlie.mp4", "alpha.mp4"]);
+
+    place("bravo.mp4").focus();
+    fireEvent.wheel(place("bravo.mp4"));
+    expect(document.activeElement).not.toBe(place("bravo.mp4"));
+  });
+
+  it("finds a file by name without hiding the others, and steps through the matches", async () => {
+    const scrolled = vi.spyOn(Element.prototype, "scrollIntoView");
+    await arrangeThree();
+    const markedRow = () => document.querySelector("[data-merge-row][aria-current]");
+    const marked = () => markedRow()?.querySelector("p")?.textContent;
+    const box = screen.getByRole("textbox", { name: "Find a file…" });
+    fireEvent.change(box, { target: { value: "ALPHA" } });
+    expect(marked()).toBe("alpha.mp4");
+    expect(screen.getByText("1 of 1")).toBeTruthy();
+    expect(scrolled.mock.contexts.at(-1)).toBe(markedRow());
+    expect(order()).toEqual(["bravo.mp4", "alpha.mp4", "charlie.mp4"]);
+
+    fireEvent.change(box, { target: { value: "a" } });
+    expect(marked()).toBe("alpha.mp4");
+    expect(screen.getByText("2 of 3")).toBeTruthy();
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(marked()).toBe("charlie.mp4");
+    fireEvent.click(button("Next match"));
+    expect(marked()).toBe("bravo.mp4");
+    fireEvent.keyDown(box, { key: "Enter", shiftKey: true });
+    expect(marked()).toBe("charlie.mp4");
+    fireEvent.click(button("Previous match"));
+    expect(marked()).toBe("alpha.mp4");
+
+    fireEvent.change(box, { target: { value: "zulu" } });
+    expect(screen.getByText("No match")).toBeTruthy();
+    expect(button("Next match").disabled).toBe(true);
+    fireEvent.click(button("Clear"));
+    expect(marked()).toBeUndefined();
+    scrolled.mockRestore();
+  });
+
+  it("forgets what was looked for on leaving the step", async () => {
+    await arrangeThree();
+    fireEvent.change(screen.getByLabelText("Find a file…"), { target: { value: "alpha" } });
+    fireEvent.click(button("Back"));
+    fireEvent.click(await screen.findByRole("button", { name: "Next: Arrange" }));
+    expect(screen.getByLabelText<HTMLInputElement>("Find a file…").value).toBe("");
   });
 
   const sortBy = (name: string) => {

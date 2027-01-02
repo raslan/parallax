@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ChevronDown, ChevronUp, Star, X } from "lucide-react";
@@ -12,45 +13,58 @@ import { Tip } from "@/components/Tip";
 import { VideoThumbnail } from "@/components/VideoThumbnail";
 import { TapHint } from "@/components/TapHint";
 import { formatDuration } from "@/lib/format";
+import type { MoveTo } from "@/lib/spliceOrder";
 import { cn } from "@/lib/utils";
 import { MergeAudioPick } from "./MergeAudioPick";
 
-export function MergeOrderRow({
+interface FileProps {
+  file: VideoFile;
+  info: SplicePreflightFile | undefined;
+  audioPick: number | undefined;
+  onPickAudio: (id: number, ordinal: number) => void;
+}
+
+interface ActionProps {
+  isReference: boolean;
+  showReferencePick: boolean;
+  onMove: (id: number, to: MoveTo) => void;
+  onRemove: (id: number) => void;
+  onPickReference: (id: number) => void;
+}
+
+/**
+ * Every step of a drag and every new place redraws the rows, so what neither changes (`RowFile`,
+ * `RowActions`) is kept apart and memoised, and callbacks must stay the same between renders.
+ */
+export const MergeOrderRow = memo(function MergeOrderRow({
   file,
   position,
   count,
+  found,
   info,
-  isReference,
-  showReferencePick,
   audioPick,
   onPickAudio,
-  onRemove,
-  onPickReference,
-  onMoveTo,
+  ...actions
 }: {
-  file: VideoFile;
   position: number;
   /** How many files the merge has. */
   count: number;
-  info: SplicePreflightFile | undefined;
-  isReference: boolean;
-  showReferencePick: boolean;
-  audioPick: number | undefined;
-  onPickAudio: (ordinal: number) => void;
-  onRemove: () => void;
-  onPickReference: () => void;
-  onMoveTo: (place: number) => void;
-}) {
+  /** The file the name box is at. */
+  found: boolean;
+} & FileProps &
+  ActionProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: file.id,
   });
   return (
     <div
       ref={setNodeRef}
-      data-merge-row
+      data-merge-row={file.id}
+      aria-current={found || undefined}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
         "flex items-center gap-2 max-md:flex-wrap border-b border-border bg-(--px-bg-base) px-2 py-2 last:border-0",
+        found && "ring-2 ring-inset ring-primary",
         isDragging && "relative z-10 shadow-lg",
       )}
     >
@@ -59,8 +73,19 @@ export function MergeOrderRow({
         label={`Place of ${file.filename} in the merge`}
         value={position}
         max={count}
-        onCommit={onMoveTo}
+        onCommit={(place) => actions.onMove(file.id, { place })}
+        // A focused number field takes the wheel as up and down: scrolling the list would move a file.
+        onWheel={(e) => e.currentTarget.blur()}
       />
+      <RowFile file={file} info={info} audioPick={audioPick} onPickAudio={onPickAudio} />
+      <RowActions id={file.id} first={position === 1} last={position === count} {...actions} />
+    </div>
+  );
+});
+
+const RowFile = memo(function RowFile({ file, info, audioPick, onPickAudio }: FileProps) {
+  return (
+    <>
       <div className="relative h-9 w-16 shrink-0">
         <VideoThumbnail
           fileId={file.id}
@@ -90,7 +115,7 @@ export function MergeOrderRow({
               filename={file.filename}
               tracks={info.audio_tracks}
               value={audioPick ?? info.audio_track ?? null}
-              onPick={onPickAudio}
+              onPick={(ordinal) => onPickAudio(file.id, ordinal)}
             />
           )}
           {info?.reasons.map((r) => (
@@ -104,60 +129,74 @@ export function MergeOrderRow({
           ))}
         </div>
       </div>
-      <div className="ml-auto flex shrink-0 items-center gap-2 max-md:w-full max-md:justify-end">
-        {(
-          [
-            { label: "Move up", icon: ChevronUp, place: position - 1 },
-            { label: "Move down", icon: ChevronDown, place: position + 1 },
-          ] as const
-        ).map(({ label, icon: Icon, place }) => (
-          <Tip key={label} label={label}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:size-11"
-              onClick={() => onMoveTo(place)}
-              disabled={place < 1 || place > count}
-              aria-label={label}
-            >
-              <Icon className="h-3.5 w-3.5" />
-            </Button>
-          </Tip>
-        ))}
-        {showReferencePick && (
-          <Tip label={isReference ? "Reference format" : "Use as reference format"}>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="touch-target h-7 w-7 shrink-0"
-              onClick={onPickReference}
-              aria-label={isReference ? "Reference format" : "Use as reference format"}
-            >
-              <Star
-                className={cn(
-                  "h-3.5 w-3.5",
-                  isReference ? "fill-primary text-primary" : "text-muted-foreground",
-                )}
-              />
-            </Button>
-          </Tip>
-        )}
-        <Tip label="Remove from merge">
+    </>
+  );
+});
+
+const RowActions = memo(function RowActions({
+  id,
+  first,
+  last,
+  isReference,
+  showReferencePick,
+  onMove,
+  onRemove,
+  onPickReference,
+}: { id: number; first: boolean; last: boolean } & ActionProps) {
+  return (
+    <div className="ml-auto flex shrink-0 items-center gap-2 max-md:w-full max-md:justify-end">
+      {(
+        [
+          { label: "Move up", icon: ChevronUp, by: -1, atEnd: first },
+          { label: "Move down", icon: ChevronDown, by: 1, atEnd: last },
+        ] as const
+      ).map(({ label, icon: Icon, by, atEnd }) => (
+        <Tip key={label} label={label}>
           <Button
             type="button"
             variant="ghost"
             size="icon"
-            // Set apart on touch screens, so its 44px hit area doesn't cover the star's.
-            className="touch-target h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:ml-2"
-            onClick={onRemove}
-            aria-label="Remove from merge"
+            className="h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:size-11"
+            onClick={() => onMove(id, { by })}
+            disabled={atEnd}
+            aria-label={label}
           >
-            <X className="h-3.5 w-3.5" />
+            <Icon className="h-3.5 w-3.5" />
           </Button>
         </Tip>
-      </div>
+      ))}
+      {showReferencePick && (
+        <Tip label={isReference ? "Reference format" : "Use as reference format"}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="touch-target h-7 w-7 shrink-0"
+            onClick={() => onPickReference(id)}
+            aria-label={isReference ? "Reference format" : "Use as reference format"}
+          >
+            <Star
+              className={cn(
+                "h-3.5 w-3.5",
+                isReference ? "fill-primary text-primary" : "text-muted-foreground",
+              )}
+            />
+          </Button>
+        </Tip>
+      )}
+      <Tip label="Remove from merge">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          // Set apart on touch screens, so its 44px hit area doesn't cover the star's.
+          className="touch-target h-7 w-7 shrink-0 text-muted-foreground pointer-coarse:ml-2"
+          onClick={() => onRemove(id)}
+          aria-label="Remove from merge"
+        >
+          <X className="h-3.5 w-3.5" />
+        </Button>
+      </Tip>
     </div>
   );
-}
+});

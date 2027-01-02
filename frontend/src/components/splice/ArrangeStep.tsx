@@ -14,11 +14,13 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { formatDuration, formatSize } from "@/lib/format";
+import type { MoveTo } from "@/lib/spliceOrder";
 import { MergeOrderList } from "./MergeOrderList";
 import { PreflightError } from "./PreflightError";
 
 export function ArrangeStep({
   files,
+  foundId,
   preflight,
   preflightError,
   referenceId,
@@ -28,7 +30,7 @@ export function ArrangeStep({
   onSort,
   onSortDir,
   onReverse,
-  onReorder,
+  onMove,
   onRemove,
   outputDir,
   onOutputDirChange,
@@ -36,6 +38,8 @@ export function ArrangeStep({
   onPickAudio,
 }: {
   files: VideoFile[];
+  /** The file the name box is at. */
+  foundId: number | null;
   preflight: SplicePreflight | undefined;
   preflightError: string | null;
   referenceId: number | null;
@@ -46,7 +50,7 @@ export function ArrangeStep({
   onSort: (key: FileSort) => void;
   onSortDir: () => void;
   onReverse: () => void;
-  onReorder: (id: number, toId: number) => void;
+  onMove: (id: number, to: MoveTo) => void;
   onRemove: (id: number) => void;
   outputDir: string | null;
   onOutputDirChange: (path: string | null) => void;
@@ -91,12 +95,13 @@ export function ArrangeStep({
 
       <MergeOrderList
         files={files}
+        foundId={foundId}
         info={info}
         referenceId={referenceId ?? preflight?.reference_file_id ?? null}
         showReferencePick={reencode}
         audioPicks={audioPicks}
         onPickAudio={onPickAudio}
-        onReorder={onReorder}
+        onMove={onMove}
         onRemove={onRemove}
         onPickReference={onReferenceChange}
       />

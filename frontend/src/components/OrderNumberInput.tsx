@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type WheelEventHandler } from "react";
 
 /** A file's number in a list; typing another moves it there on Enter or on leaving the field. */
 export function OrderNumberInput({
@@ -6,12 +6,14 @@ export function OrderNumberInput({
   max,
   onCommit,
   label,
+  onWheel,
 }: {
   value: number;
   max: number;
   onCommit: (n: number) => void;
   /** The accessible name, where no `<label>` around the field gives it one. */
   label?: string;
+  onWheel?: WheelEventHandler<HTMLInputElement>;
 }) {
   const [draft, setDraft] = useState(String(value));
   const [seen, setSeen] = useState(value);
@@ -35,6 +37,7 @@ export function OrderNumberInput({
       value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}
+      onWheel={onWheel}
       onFocus={(e) => e.currentTarget.select()}
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();

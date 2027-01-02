@@ -1,16 +1,20 @@
 import { LayoutGrid, List, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { PICKED } from "@/lib/choiceStyles";
+import { isEnter } from "@/lib/enterKey";
 
 export function ToolbarSearch({
   value,
   onChange,
   placeholder = "Search files…",
   label = placeholder,
+  onEnter,
   className,
 }: {
   value: string;
   onChange: (v: string) => void;
+  /** Enter steps through what was found; `back` with Shift. */
+  onEnter?: (back: boolean) => void;
   placeholder?: string;
   /** The box's accessible name; the placeholder when not given. */
   label?: string;
@@ -23,10 +27,11 @@ export function ToolbarSearch({
         type="text"
         aria-label={label}
         placeholder={placeholder}
-        enterKeyHint="done"
+        enterKeyHint={onEnter ? "next" : "done"}
         value={value}
         onChange={(e) => onChange(e.target.value)}
         onKeyDown={(e) => {
+          if (onEnter && isEnter(e)) onEnter(e.shiftKey);
           if (e.key === "Escape" && value !== "") {
             e.stopPropagation();
             onChange("");

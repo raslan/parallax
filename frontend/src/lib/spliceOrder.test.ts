@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { VideoFile } from "@/types/file";
-import { defaultOutputName, moveById, sortOrder, syncOrder } from "./spliceOrder";
+import { defaultOutputName, moveFile, sortOrder, syncOrder } from "./spliceOrder";
 
 const f = (id: number, filename: string, duration = 10, file_date: number | null = null) =>
   ({ id, filename, duration, file_date }) as VideoFile;
@@ -44,14 +44,26 @@ describe("defaultOutputName", () => {
   });
 });
 
-describe("moveById", () => {
-  it("moves by id without mutating", () => {
+describe("moveFile", () => {
+  const m = byId(f(1, "a.mp4"), f(2, "b.mp4"), f(3, "c.mp4"));
+  it("moves a file to where another is, without mutating", () => {
     const a = [1, 2, 3];
-    expect(moveById(a, 1, 3)).toEqual([2, 3, 1]);
+    expect(moveFile(a, m, 1, { file: 3 })).toEqual([2, 3, 1]);
     expect(a).toEqual([1, 2, 3]);
   });
-  it("ignores ids that are not in the order", () => {
-    expect(moveById([1, 2, 3], 9, 2)).toEqual([1, 2, 3]);
-    expect(moveById([1, 2, 3], 1, 9)).toEqual([1, 2, 3]);
+  it("moves a file to a place, or by one", () => {
+    expect(moveFile([1, 2, 3], m, 3, { place: 1 })).toEqual([3, 1, 2]);
+    expect(moveFile([1, 2, 3], m, 1, { by: 1 })).toEqual([2, 1, 3]);
+    expect(moveFile([1, 2, 3], m, 3, { by: -1 })).toEqual([1, 3, 2]);
+  });
+  it("counts places among the files the list shows", () => {
+    expect(moveFile([9, 1, 2, 3], m, 3, { place: 1 })).toEqual([9, 3, 1, 2]);
+    expect(moveFile([1, 9, 2, 3], m, 1, { by: 1 })).toEqual([9, 2, 1, 3]);
+  });
+  it("stays put with nowhere to go", () => {
+    expect(moveFile([1, 2, 3], m, 9, { file: 2 })).toEqual([1, 2, 3]);
+    expect(moveFile([1, 2, 3], m, 1, { file: 9 })).toEqual([1, 2, 3]);
+    expect(moveFile([1, 2, 3], m, 1, { by: -1 })).toEqual([1, 2, 3]);
+    expect(moveFile([1, 2, 3], m, 1, { place: 4 })).toEqual([1, 2, 3]);
   });
 });

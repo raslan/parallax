@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { VideoPlayerModal } from "@/components/VideoPlayerModal";
 import { useBusyIds } from "@/hooks/useBusyIds";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useFindFile } from "@/hooks/useFindFile";
 import { useGridSize } from "@/hooks/useGridSize";
 import { useLiveCatalogue } from "@/hooks/useLiveCatalogue";
 import { useMergeDraft } from "@/hooks/useMergeDraft";
@@ -30,12 +31,13 @@ import { getErrorMessage } from "@/lib/api/client";
 import { searchByName, sortByValue } from "@/lib/fileRows";
 import { defaultSortDir, VIDEO_SORTS, type FileSort } from "@/lib/fileSort";
 import { sumSizeOf } from "@/lib/format";
-import { defaultOutputName, moveById, sortOrder } from "@/lib/spliceOrder";
+import { defaultOutputName, moveFile, sortOrder, type MoveTo } from "@/lib/spliceOrder";
 import { videoFields } from "@/lib/videoFields";
 import { catalogueToVideoFile } from "@/lib/videoFile";
 import { videoSortValue } from "@/lib/videoRows";
 import type { VideoFile } from "@/types/file";
 import { ArrangeStep } from "./ArrangeStep";
+import { FindFile } from "./FindFile";
 import { OptionsStep } from "./OptionsStep";
 import { PickStep } from "./PickStep";
 
@@ -149,10 +151,29 @@ export function MergeTab() {
   const ids = orderedFiles.map((f) => f.id);
   const sortMerge = (key: FileSort, dir: SortDir) =>
     patch((d) => ({ sortMode: key, sortDir: dir, order: sortOrder(d.order, byId, key, dir) }));
+  // The same functions on every render, or each one redraws every row of a long list.
+  const rowActions = useMemo(
+    () => ({
+      onMove: (id: number, to: MoveTo) =>
+        patch((d) => ({ sortMode: null, order: moveFile(d.order, byId, id, to) })),
+      onRemove: (id: number) =>
+        setSelected((prev) => new Set([...prev].filter((other) => other !== id))),
+      onReferenceChange: (id: number) => patch({ referenceId: id }),
+      onPickAudio: (id: number, ordinal: number) =>
+        patch((d) => ({ audioPicks: { ...d.audioPicks, [id]: ordinal } })),
+    }),
+    [patch, setSelected, byId],
+  );
   if (ready && draft.step > 0 && ids.length < 2) patch({ step: 0 });
   const step = ready ? draft.step : 0;
   useScrollTopOnChange(step > 0 ? scroller : null, String(step));
-  const setStep = (next: number) => patch({ step: next });
+  const find = useFindFile(orderedFiles, (id) =>
+    scroller?.querySelector(`[data-merge-row="${id}"]`)?.scrollIntoView({ block: "center" }),
+  );
+  const setStep = (next: number) => {
+    find.clear();
+    patch({ step: next });
+  };
 
   // A reference whose file left the merge falls back to the first.
   const activeReferenceId = referenceId != null && ids.includes(referenceId) ? referenceId : null;
@@ -389,6 +410,7 @@ export function MergeTab() {
               <ArrowLeft className="h-3.5 w-3.5" />
               Back
             </Button>
+            {step === 1 && <FindFile {...find.box} />}
             <ActionRow {...picked} selecting={false}>
               {step === 1 ? (
                 <Button size="sm" onClick={() => setStep(2)} className="pointer-coarse:h-11">
@@ -419,10 +441,10 @@ export function MergeTab() {
             {step === 1 ? (
               <ArrangeStep
                 files={orderedFiles}
+                foundId={find.foundId}
                 preflight={preflight}
                 preflightError={preflightError}
                 referenceId={activeReferenceId}
-                onReferenceChange={(id) => patch({ referenceId: id })}
                 sortMode={sortMode}
                 sortDir={draft.sortDir}
                 onSort={(key) => sortMerge(key, defaultSortDir(key))}
@@ -430,16 +452,10 @@ export function MergeTab() {
                   if (sortMode) sortMerge(sortMode, draft.sortDir === "asc" ? "desc" : "asc");
                 }}
                 onReverse={() => patch((d) => ({ order: [...d.order].reverse() }))}
-                onReorder={(id, toId) =>
-                  patch((d) => ({ sortMode: null, order: moveById(d.order, id, toId) }))
-                }
-                onRemove={(id) => setSelected((prev) => new Set([...prev].filter((i) => i !== id)))}
+                {...rowActions}
                 outputDir={outputDir}
                 onOutputDirChange={(path) => patch({ outputDir: path })}
                 audioPicks={audioPicks}
-                onPickAudio={(id, ordinal) =>
-                  patch((d) => ({ audioPicks: { ...d.audioPicks, [id]: ordinal } }))
-                }
               />
             ) : (
               <OptionsStep
