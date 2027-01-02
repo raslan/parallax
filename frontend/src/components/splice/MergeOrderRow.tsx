@@ -76,6 +76,7 @@ export const MergeOrderRow = memo(function MergeOrderRow({
         onCommit={(place) => actions.onMove(file.id, { place })}
         // A focused number field takes the wheel as up and down: scrolling the list would move a file.
         onWheel={(e) => e.currentTarget.blur()}
+        className="shrink-0 pointer-coarse:h-11"
       />
       <RowFile file={file} info={info} audioPick={audioPick} onPickAudio={onPickAudio} />
       <RowActions id={file.id} first={position === 1} last={position === count} {...actions} />

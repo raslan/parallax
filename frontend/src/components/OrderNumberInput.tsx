@@ -1,4 +1,5 @@
 import { useState, type WheelEventHandler } from "react";
+import { cn } from "@/lib/utils";
 
 /** A file's number in a list; typing another moves it there on Enter or on leaving the field. */
 export function OrderNumberInput({
@@ -7,6 +8,7 @@ export function OrderNumberInput({
   onCommit,
   label,
   onWheel,
+  className,
 }: {
   value: number;
   max: number;
@@ -14,6 +16,7 @@ export function OrderNumberInput({
   /** The accessible name, where no `<label>` around the field gives it one. */
   label?: string;
   onWheel?: WheelEventHandler<HTMLInputElement>;
+  className?: string;
 }) {
   const [draft, setDraft] = useState(String(value));
   const [seen, setSeen] = useState(value);
@@ -42,7 +45,10 @@ export function OrderNumberInput({
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
-      className="w-14 rounded-md border border-primary/40 bg-px-elevated px-2 py-1 text-center text-sm font-semibold text-foreground transition-colors hover:border-primary focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary"
+      className={cn(
+        "w-14 rounded-md border border-primary/40 bg-px-elevated px-2 py-1 text-center text-sm font-semibold text-foreground transition-colors hover:border-primary focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary",
+        className,
+      )}
     />
   );
 }
