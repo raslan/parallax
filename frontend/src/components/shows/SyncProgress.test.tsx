@@ -14,6 +14,7 @@ const video = (id: number, state: SyncVideoState, reason: string | null = null):
 });
 
 const base: SyncSnapshot = {
+  move: null,
   active: true,
   phase: "downloading",
   error: null,

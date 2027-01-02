@@ -10,6 +10,7 @@ export function useShowSync(id: number, show: Show | undefined) {
   const [snapshot, setSnapshot] = useState<SyncSnapshot | null>(null);
   const [started, setStarted] = useState(false);
   const wasActive = useRef(false);
+  const lastMove = useRef<string | null>(null);
   const failures = useRef(0);
   const staleError = useRef<string | null>(null);
 
@@ -18,6 +19,9 @@ export function useShowSync(id: number, show: Show | undefined) {
     if (snap.active || (snap.error && snap.error !== staleError.current)) setStarted(false);
     if (wasActive.current && !snap.active) void qc.invalidateQueries({ queryKey: qk.shows() });
     wasActive.current = snap.active;
+    const moved = snap.move && !snap.move.active ? `${snap.move.new} ${snap.move.error}` : null;
+    if (moved && moved !== lastMove.current) void qc.invalidateQueries({ queryKey: qk.shows() });
+    lastMove.current = moved;
     if (snap.queue) {
       const failed = snap.queue.filter((v) => v.state === "failed").length;
       if (failed > failures.current) {
@@ -47,7 +51,9 @@ export function useShowSync(id: number, show: Show | undefined) {
   return {
     snapshot,
     syncing,
-    disabled: syncing || start.isPending,
+    /** A sync or a move of the folder works on the show, so nothing else may. */
+    busy: syncing || (snapshot?.move?.active ?? false),
+    disabled: syncing || start.isPending || (snapshot?.move?.active ?? false),
     start: () => start.mutate(),
     cancel: () => cancel.mutate(),
   };

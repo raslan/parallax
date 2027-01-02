@@ -80,7 +80,6 @@ interface ShowDownloadOptions {
 }
 
 export interface ShowSettingsPatch {
-  folder: string;
   episode_order: EpisodeOrder;
   write_metadata: boolean;
   options: ShowDownloadOptions;
@@ -167,7 +166,44 @@ export interface SyncSummary {
   stopped: boolean;
 }
 
+/** A move of the show's folder: the one that runs, or how the last one went. */
+export interface ShowFolderMove {
+  old: string;
+  new: string;
+  active: boolean;
+  phase: "moving" | "copying" | "finishing";
+  files: number;
+  files_done: number;
+  /** In bytes, 0 when the move copies nothing. */
+  size: number;
+  size_done: number;
+  error: string | null;
+  /** The first files that stayed in the old folder, and how many did. */
+  left: string[];
+  left_files: number;
+}
+
+/** What changing a show's folder would do, or why it cannot be done. */
+export interface ShowFolderChange {
+  old_folder: string;
+  new_folder: string;
+  refusal: string | null;
+  started: boolean;
+  /** Files in the old folder: all of them move, or all of them stay. */
+  files: number;
+  size: number;
+  untracked_files: number;
+  untracked: string[];
+  same_drive: boolean;
+  free: number;
+  fits: boolean;
+  episodes: number;
+  found: number;
+  missing: string[];
+}
+
 export interface SyncSnapshot {
+  move: ShowFolderMove | null;
   active: boolean;
   phase: "listing" | "downloading" | "filing" | null;
   error: string | null;

@@ -20,7 +20,10 @@ import { useShowSourceRemoval } from "@/hooks/useShowSourceRemoval";
 import { EditSourceDialog } from "@/components/shows/EditSourceDialog";
 import { RemoveSourceDialog } from "@/components/shows/RemoveSourceDialog";
 import { DeleteShowDialog } from "@/components/shows/DeleteShowDialog";
+import { ChangeFolderDialog } from "@/components/shows/ChangeFolderDialog";
+import { FolderMoveProgress } from "@/components/shows/FolderMoveProgress";
 import { useShowDeletion } from "@/hooks/useShowDeletion";
+import { useShowFolderChange } from "@/hooks/useShowFolderChange";
 import { useShowEpisodeActions } from "@/hooks/useShowEpisodeActions";
 import { useShowSettings } from "@/hooks/useShowSettings";
 import { useShowMove } from "@/hooks/useShowMove";
@@ -58,7 +61,6 @@ export function CustomShow() {
 
   const [query, setQuery] = useState("");
   const sync = useShowSync(id, show.data);
-  const { syncing } = sync;
   const episodes = useQuery({
     queryKey: qk.showEpisodes(id),
     queryFn: () => api.listShowEpisodes(id),
@@ -80,6 +82,7 @@ export function CustomShow() {
   });
   const removal = useShowSourceRemoval(id, refresh);
   const deletion = useShowDeletion(id, show.data);
+  const folderChange = useShowFolderChange(id, show.data);
 
   const rows = useShowEpisodeActions(id);
   const pick = useShowEpisodeSelection(listed);
@@ -121,7 +124,7 @@ export function CustomShow() {
         {data ? (
           <ShowHeader
             show={data}
-            syncing={syncing}
+            syncing={sync.syncing}
             syncDisabled={sync.disabled}
             onSync={sync.start}
             onSettings={() => setSettingsOpen(true)}
@@ -131,6 +134,7 @@ export function CustomShow() {
         )}
       </div>
 
+      <FolderMoveProgress move={sync.snapshot?.move} />
       <SyncProgress
         snapshot={sync.snapshot}
         retryDisabled={sync.disabled}
@@ -162,7 +166,7 @@ export function CustomShow() {
           all={starred.all}
           listed={listed}
           loading={episodes.isLoading || starred.loading}
-          syncing={syncing}
+          syncing={sync.busy}
           query={query}
           onQuery={setQuery}
           reorder={reorder}
@@ -197,8 +201,13 @@ export function CustomShow() {
           open={settingsOpen}
           onOpenChange={setSettingsOpen}
           showName={data.name}
+          folder={data.folder}
           form={settings.form}
           impersonateTargets={settings.impersonateTargets}
+          onChangeFolder={() => {
+            setSettingsOpen(false);
+            folderChange.start();
+          }}
           onDelete={() => {
             setSettingsOpen(false);
             deletion.start();
@@ -206,6 +215,7 @@ export function CustomShow() {
         />
       )}
 
+      <ChangeFolderDialog {...folderChange.dialog} />
       <DeleteShowDialog key={String(deletion.dialog.open)} {...deletion.dialog} />
 
       <AddSourceDialog

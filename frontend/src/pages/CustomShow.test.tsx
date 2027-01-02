@@ -262,6 +262,23 @@ describe("CustomShow sync and episodes", () => {
     expect(button.hasAttribute("disabled")).toBe(true);
   });
 
+  it("holds Sync back while the folder moves, and reloads the show when it has", async () => {
+    const snap = { active: false, phase: null, error: null, errors: [], videos: [], queue: [] };
+    const move = { old: "/a", new: "/b/Alpha", active: true, phase: "moving", files: 1 };
+    stream.snapshot = { ...snap, move };
+    vi.mocked(api.getShow).mockResolvedValue(withSource);
+    renderPage();
+    expect(await screen.findByText("Moving the show")).toBeTruthy();
+    const button = await screen.findByRole("button", { name: /^Sync$/ });
+    expect(button.hasAttribute("disabled")).toBe(true);
+    const before = vi.mocked(api.getShow).mock.calls.length;
+    act(() =>
+      stream.send({ ...snap, move: { ...move, active: false, error: null, left_files: 0 } }),
+    );
+    await waitFor(() => expect(vi.mocked(api.getShow).mock.calls.length).toBeGreaterThan(before));
+    expect(button.hasAttribute("disabled")).toBe(false);
+  });
+
   it("groups episodes by season and a search hides rows without folding seasons", async () => {
     vi.mocked(api.getShow).mockResolvedValue(withSource);
     vi.mocked(api.listShowEpisodes).mockResolvedValue([

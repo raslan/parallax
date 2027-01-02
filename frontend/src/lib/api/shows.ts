@@ -5,6 +5,7 @@ import type {
   NewSourcePayload,
   Show,
   ShowEpisode,
+  ShowFolderChange,
   ShowMoveResult,
   ShowRemovalPreview,
   ShowReorderResult,
@@ -30,6 +31,11 @@ export const showsApi = {
     req<Show>("/shows", { method: "POST", body: JSON.stringify(body) }),
   updateShow: (id: number, body: Partial<Pick<Show, "name"> & ShowSettingsPatch>) =>
     req<Show>(`/shows/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  changeShowFolder: (id: number, baseDir: string, move: boolean, dryRun = false) =>
+    req<ShowFolderChange>(`/shows/${id}/folder`, {
+      method: "POST",
+      body: JSON.stringify({ base_dir: baseDir, move, dry_run: dryRun }),
+    }),
   moveShowVideos: (showId: number, videoIds: number[], season: number | null, dryRun = false) =>
     req<ShowMoveResult>(`/shows/${showId}/videos/move`, {
       method: "POST",

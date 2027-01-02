@@ -1,8 +1,6 @@
-import { useState } from "react";
 import { useWatch, type UseFormReturn } from "react-hook-form";
 import { Folder, Trash2 } from "lucide-react";
 import { ChoiceGroup } from "@/components/ChoiceGroup";
-import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import {
   DownloadQualityFields,
   type QualityFieldValues,
@@ -30,21 +28,23 @@ export function ShowSettingsSheet({
   open,
   onOpenChange,
   showName,
+  folder,
   form,
   impersonateTargets,
+  onChangeFolder,
   onDelete,
 }: {
+  onChangeFolder: () => void;
   onDelete: () => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   showName: string;
+  folder: string;
   form: UseFormReturn<ShowSettingsValues>;
   impersonateTargets: string[];
 }) {
   const mobile = !useIsDesktop();
-  const [picking, setPicking] = useState(false);
   const { setValue, control } = form;
-  const folder = useWatch({ control, name: "folder" });
   const order = useWatch({ control, name: "episodeOrder" });
   const writeMetadata = useWatch({ control, name: "writeMetadata" });
 
@@ -72,25 +72,16 @@ export function ShowSettingsSheet({
               </TapHint>
               <button
                 type="button"
-                onClick={() => setPicking(!picking)}
+                aria-label="Change folder"
+                onClick={onChangeFolder}
                 className="touch-target shrink-0 text-3xs text-primary underline underline-offset-2 transition-colors hover:text-primary/80"
               >
-                Change
+                Change…
               </button>
             </div>
-            {picking && (
-              <div className="rounded border border-border/50 bg-background p-3">
-                <DiskFolderPicker
-                  initialPath={folder}
-                  onSelect={(p) => {
-                    setValue("folder", p, { shouldDirty: true });
-                    setPicking(false);
-                  }}
-                  onClose={() => setPicking(false)}
-                />
-              </div>
-            )}
-            <p className="text-3xs text-muted-foreground">Changing this does not move any files.</p>
+            <p className="text-3xs text-muted-foreground">
+              You choose next whether its files move too.
+            </p>
           </div>
 
           <div className="space-y-1.5">

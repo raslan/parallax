@@ -134,6 +134,9 @@ export const qk = {
   showSourceRenumber: (id: number, sourceId: number, to: number) =>
     ["shows", id, "sources", sourceId, "renumber", to] as const,
   showRemoval: (id: number) => ["shows", id, "removal"] as const,
+  /** Not under `shows`: reloading the shows must not check the folders on disk again. */
+  showFolderChange: (id: number, baseDir: string, move: boolean) =>
+    ["show-folder-change", id, baseDir, move] as const,
   showsSettings: () => ["shows", "settings"] as const,
   newShowFolder: (name: string, baseDir: string) => ["shows", "new-folder", name, baseDir] as const,
 

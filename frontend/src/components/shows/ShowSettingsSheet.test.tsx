@@ -49,6 +49,8 @@ const show: Show = {
   season_numbers_in_use: [],
 };
 
+const onChangeFolder = vi.fn();
+
 function Harness({ save }: { save: (p: ShowSettingsPatch) => void }) {
   const form = useShowSettingsForm(show, save);
   return (
@@ -56,8 +58,10 @@ function Harness({ save }: { save: (p: ShowSettingsPatch) => void }) {
       open
       onOpenChange={vi.fn()}
       showName={show.name}
+      folder={show.folder}
       form={form}
       impersonateTargets={["chrome"]}
+      onChangeFolder={onChangeFolder}
       onDelete={vi.fn()}
     />
   );
@@ -70,7 +74,16 @@ describe("ShowSettingsSheet", () => {
     expect(screen.getByRole("radiogroup", { name: "Quality" })).toBeTruthy();
     expect(screen.getByRole("radiogroup", { name: "Codec" })).toBeTruthy();
     expect(screen.getByText("/shows/Alpha")).toBeTruthy();
-    expect(screen.getByText(/does not move any files/i)).toBeTruthy();
+  });
+
+  it("hands changing the folder over instead of saving it", async () => {
+    env.desktop = true;
+    const save = vi.fn();
+    render(<Harness save={save} />);
+    fireEvent.click(screen.getByRole("button", { name: "Change folder" }));
+    expect(onChangeFolder).toHaveBeenCalledTimes(1);
+    await act(() => vi.advanceTimersByTimeAsync(700));
+    expect(save).not.toHaveBeenCalled();
   });
 
   it("saves once, after a pause, with the whole settings", async () => {
@@ -85,7 +98,7 @@ describe("ShowSettingsSheet", () => {
     const patch = save.mock.calls[0]![0] as ShowSettingsPatch;
     expect(patch.options.quality).toBe("720");
     expect(patch.episode_order).toBe("upload_date");
-    expect(patch.folder).toBe("/shows/Alpha");
+    expect(patch).not.toHaveProperty("folder");
     expect(patch.options.impersonate).toBeNull();
   });
 

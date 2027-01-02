@@ -10,7 +10,6 @@ export const newShowSchema = z.object({
 export type NewShowValues = z.infer<typeof newShowSchema>;
 
 export const showSettingsSchema = z.object({
-  folder: z.string().trim().startsWith("/", "The folder must be a full path"),
   episodeOrder: z.enum(["playlist", "upload_date", "manual"]),
   writeMetadata: z.boolean(),
   quality: z.string(),
@@ -27,7 +26,6 @@ export type ShowSettingsValues = z.infer<typeof showSettingsSchema>;
 export function showSettingsValues(show: Show): ShowSettingsValues {
   const o = show.options;
   return {
-    folder: show.folder,
     episodeOrder: show.episode_order,
     writeMetadata: show.write_metadata,
     quality: o.quality,
@@ -42,7 +40,6 @@ export function showSettingsValues(show: Show): ShowSettingsValues {
 
 export function showSettingsPatch(v: ShowSettingsValues): ShowSettingsPatch {
   return {
-    folder: v.folder,
     episode_order: v.episodeOrder,
     write_metadata: v.writeMetadata,
     options: {
