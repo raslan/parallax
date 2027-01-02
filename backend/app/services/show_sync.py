@@ -56,11 +56,17 @@ def claim(show_id: int) -> bool:
     if show_id in _active or show_health.locked(show_id):
         return False
     _active.add(show_id)
+    # A move holds the show, then looks for a sync, so one of the two always sees the other.
+    if show_health.locked(show_id):
+        _active.discard(show_id)
+        return False
     return True
 
 
 def _prepare_folder(db: Session, show: Show) -> str | None:
     """None when the folder is usable, else why the sync cannot go on."""
+    if show.pending_move and not os.path.isdir(show.folder):
+        return "A move of this show is unfinished. Connect its drive and restart Parallax."
     has_records = db.query(ShowVideo.id).filter(ShowVideo.show_id == show.id).first() is not None
     if os.path.isdir(show.folder):
         if has_records and not show_health.folder_usable(show.folder):

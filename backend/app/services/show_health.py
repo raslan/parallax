@@ -45,18 +45,27 @@ def locked(show_id: int) -> bool:
     return show_id in _running
 
 
-@contextmanager
-def exclusive(show_id: int) -> Iterator[None]:
-    """Held while files of a show are being moved or removed; a second holder is refused."""
+def hold(show_id: int) -> None:
+    """For work that ends in another thread; `let_go` ends it. Otherwise use `exclusive`."""
     with _gate:
         if show_id in _running:
             raise MoveError("A move is already running for this show.")
         _running.add(show_id)
+
+
+def let_go(show_id: int) -> None:
+    with _gate:
+        _running.discard(show_id)
+
+
+@contextmanager
+def exclusive(show_id: int) -> Iterator[None]:
+    """Held while files of a show are being moved or removed; a second holder is refused."""
+    hold(show_id)
     try:
         yield
     finally:
-        with _gate:
-            _running.discard(show_id)
+        let_go(show_id)
 
 
 def folder_usable(folder: str) -> bool:

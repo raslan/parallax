@@ -34,9 +34,9 @@ def _listed(v: ShowVideo) -> bool:
     return v.state != ShowVideoState.DELETED and not hidden
 
 
-def plan(db: Session, show: Show) -> Plan:
+def plan(db: Session, show: Show, *, skip_outside: bool = False) -> Plan:
     """Every file the show tracks or wrote, and the folders that may be left empty by removing
-    them. Refuses when a tracked path is outside the show folder."""
+    them. Refuses when a tracked path is outside the show folder, or leaves it out."""
     videos = db.query(ShowVideo).filter(ShowVideo.show_id == show.id).all()
     root = os.path.normpath(show.folder)
     files: set[str] = set()
@@ -45,6 +45,8 @@ def plan(db: Session, show: Show) -> Plan:
         if not v.path:
             continue
         if not show_health.inside(show, v.path):
+            if skip_outside:
+                continue
             raise show_health.MoveError(
                 "A file is outside the show folder, so nothing was deleted."
             )

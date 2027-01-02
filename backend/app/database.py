@@ -137,6 +137,7 @@ def init_db():
             "ALTER TABLE downloads ADD COLUMN show_id INTEGER",
             "ALTER TABLE shows ADD COLUMN last_synced_at DATETIME",
             "ALTER TABLE shows ADD COLUMN last_sync TEXT",
+            "ALTER TABLE shows ADD COLUMN pending_move TEXT",
             "ALTER TABLE show_videos ADD COLUMN last_error TEXT",
             "ALTER TABLE files ADD COLUMN file_mtime REAL",
             "ALTER TABLE images ADD COLUMN file_mtime REAL",

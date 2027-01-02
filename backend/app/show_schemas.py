@@ -33,6 +33,43 @@ class ShowFolderPreview(BaseModel):
     problem: str | None = Field(description="Why the show could not be made there, in plain words.")
 
 
+class ShowFolderBody(BaseModel):
+    base_dir: str = Field(
+        min_length=1,
+        description="The base folder the show's own folder goes in. The show's name is added.",
+    )
+    move: bool = Field(
+        True,
+        description="Move the files there. Off, they are already there and the records follow.",
+    )
+    dry_run: bool = Field(False, description="Only report what would happen.")
+
+
+class ShowFolderOut(BaseModel):
+    old_folder: str
+    new_folder: str
+    refusal: str | None = Field(
+        description="Why it cannot be done, in plain words. Without `dry_run` this is a 409."
+    )
+    started: bool = Field(
+        False, description="A move runs now. Its progress is in the show's live stream."
+    )
+    files: int = Field(
+        0, description="Files in the old folder: all of them move, or all of them stay there."
+    )
+    size: int = Field(0, description="Their size in bytes.")
+    untracked_files: int = Field(
+        0, description="Of those, the ones the show neither downloaded nor wrote."
+    )
+    untracked: list[str] = Field([], description="The first of them, by their path in the folder.")
+    same_drive: bool = Field(True, description="Off, a move copies the files and checks each copy.")
+    free: int = Field(0, description="Free bytes on the new folder's drive, for a move.")
+    fits: bool = True
+    episodes: int = Field(0, description="Not moving: episodes the show has.")
+    found: int = Field(0, description="Not moving: episodes whose file is in the new folder.")
+    missing: list[str] = Field([], description="Not moving: the first titles that are not there.")
+
+
 class ShowDownloadOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -47,7 +84,11 @@ class ShowDownloadOptions(BaseModel):
 
 class ShowUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=256)
-    folder: str | None = Field(None, description="Changing it never moves files.")
+    folder: str | None = Field(
+        None,
+        description="Changing it never moves files: the show's records follow to the same places "
+        "in the new folder. To move the files, use the show's folder route.",
+    )
     episode_order: Literal["playlist", "upload_date", "manual"] | None = None
     write_metadata: bool | None = None
     options: ShowDownloadOptions | None = None

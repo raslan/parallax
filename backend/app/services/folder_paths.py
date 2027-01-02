@@ -186,6 +186,20 @@ def _forget_overwritten(db: Session, moves: PathMap) -> None:
         row.output_path = None
 
 
+def repath_show(db: Session, moves: PathMap) -> None:
+    """A show's whole folder moved, maybe to another library or out of all of them, so the library
+    rows are left for the scans to drop and find again. Flushes, no commit."""
+    _forget_overwritten(db, moves)
+    _repath_replaceable(db, Backup, "backup_path", _forget_backup, moves)
+    for model, columns in _FILE_VALUES:
+        if model is not ImageFile:
+            _repath_plain(db, model, columns, moves)
+    for model in (Show, Download):
+        columns = next(c for m, c in _FOLDER_VALUES if m is model)
+        _repath_plain(db, model, columns, moves.for_folders)
+    db.flush()
+
+
 def repath_main(db: Session, moves: PathMap, first: bool = False) -> None:
     """Point stored paths at moved files; flushes, no commit, safe to rerun. Call AFTER the disk
     move: every key was really moved and no target existed before, so a row at a target is stale.

@@ -19,6 +19,7 @@ from app.services import (
     observatory_repath,
     renamer,
     show_move,
+    show_relocate,
     show_renumber,
     show_reorder,
     show_sync,
@@ -334,3 +335,21 @@ def test_following_a_move_does_not_load_waveforms(stars):
 
     assert any("obs_lib_peaks" in s for s in seen)
     assert not any("buckets" in s for s in seen)
+
+
+@pytest.mark.parametrize("by_hand", [False, True])
+def test_moving_a_show_to_another_library_keeps_its_star(stars, show, other, monkeypatch, by_hand):
+    monkeypatch.setattr(show_relocate, "SessionLocal", stars.db)
+    with stars.db() as db:
+        row = db.get(Show, show.id)
+        if by_hand:
+            os.rename(row.folder, other.root / "Alpha")
+            show_relocate.adopt(db, row, str(other.root / "Alpha"))
+        else:
+            show_relocate._run(show.id, str(other.root), show_relocate.Progress("", ""))
+        db.expire_all()
+        path = db.get(ShowVideo, show.video).path
+
+    assert path.startswith(f"{other.root}/Alpha/") and os.path.isfile(path)
+    assert stars.starred() == set()
+    assert other.starred() == {os.path.relpath(path, other.root)}

@@ -320,8 +320,11 @@ async def lifespan(app: FastAPI):
     _seed_max_concurrent_jobs()
     _sweep_orphaned_thumbnails()
     _reap_orphaned_jobs()
+    from app.services import show_relocate
+
     with SessionLocal() as db:
         recover_folder_change(db)  # before anything reads the paths it rewrites
+        show_relocate.recover()
         originals.recover(db)  # back-ups a stop interrupted
     _reap_orphaned_downloads()
     _reap_orphaned_galleries()

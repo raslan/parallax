@@ -28,6 +28,7 @@ class Show(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     last_sync: Mapped[str | None] = mapped_column(Text, nullable=True)
+    pending_move: Mapped[str | None] = mapped_column(Text, nullable=True)
     sources: Mapped[list["ShowSource"]] = relationship(
         order_by="ShowSource.position", cascade="all, delete-orphan"
     )

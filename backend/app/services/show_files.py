@@ -110,6 +110,13 @@ class Journal:
         self.made_dirs: list[str] = []
         self.made_files: list[str] = []
         self.overwritten: dict[str, str] = {}
+        self.renamed: list[tuple[str, str]] = []
+        self.made_trees: list[str] = []  # copies made under a name of our own, whole folders
+
+    def rename(self, src: str, dest: str) -> None:
+        """Renames a folder to a name that is free or an empty folder, or fails."""
+        os.rename(src, dest)
+        self.renamed.append((src, dest))
 
     def move(self, src: str, dest: str) -> None:
         there = os.path.lexists(dest)
@@ -145,6 +152,11 @@ class Journal:
             _best_effort(lambda path=path: os.remove(path))
         for src, dest in reversed(self.moved):
             _best_effort(lambda src=src, dest=dest: shutil.move(dest, src))
+        # Not shutil.move: it would put the folder inside one that exists again.
+        for src, dest in reversed(self.renamed):
+            _best_effort(lambda src=src, dest=dest: os.rename(dest, src))
+        for tree in self.made_trees:
+            _best_effort(lambda tree=tree: shutil.rmtree(tree))
         for folder in reversed(self.made_dirs):
             _best_effort(lambda folder=folder: os.rmdir(folder))
 

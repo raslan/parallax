@@ -20,6 +20,7 @@ from app.services import (
     show_health,
     show_listing,
     show_move,
+    show_relocate,
     show_renumber,
     show_reorder,
     show_review,
@@ -77,11 +78,6 @@ def _checked():
         yield
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
-
-
-def _check_folder_free(db: Session, folder: str, *, skip: int | None = None) -> None:
-    if folder_taken(db, folder, skip=skip):
-        raise HTTPException(409, TAKEN)
 
 
 def _refuse_while_syncing(show_id: int) -> None:
@@ -193,7 +189,8 @@ def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
     with _checked():
         name = safe_show_name(body.name)
         folder = resolve_folder(db, name, body.folder, body.base_dir)
-    _check_folder_free(db, folder)
+    if folder_taken(db, folder):
+        raise HTTPException(409, TAKEN)
     show = Show(name=name, folder=folder)
     db.add(show)
     _commit(db)
@@ -214,23 +211,9 @@ def update_show(show_id: int, body: ShowUpdate, db: Session = Depends(get_db)) -
         if body.name is not None:
             show.name = safe_show_name(body.name)
         folder = full_path(body.folder) if body.folder is not None else show.folder
-    if folder != show.folder:
-        busy = (
-            db.query(ShowVideo.id)
-            .filter(
-                ShowVideo.show_id == show.id,
-                ShowVideo.state.in_([ShowVideoState.HELD, ShowVideoState.DOWNLOADING]),
-            )
-            .first()
-        )
-        if busy:
-            raise HTTPException(
-                409,
-                "Approve or reject the held videos, and wait for downloads, before "
-                "changing the folder",
-            )
-        _check_folder_free(db, folder, skip=show.id)
-        show.folder = folder
+    moves = folder != show.folder
+    if moves and (refusal := show_relocate.preview_adopt(db, show, folder).refusal):
+        raise HTTPException(409, refusal)
     if body.episode_order is not None:
         show.episode_order = body.episode_order
     if body.write_metadata is not None:
@@ -238,6 +221,11 @@ def update_show(show_id: int, body: ShowUpdate, db: Session = Depends(get_db)) -
     if body.options is not None:
         show.options = body.options.model_dump_json()
     _commit(db)
+    if moves:
+        try:
+            show_relocate.adopt(db, show, folder)
+        except show_health.HealthError as e:
+            raise HTTPException(e.status, str(e)) from None
     return ShowOut.model_validate(show)
 
 
@@ -496,7 +484,8 @@ def cancel_sync(show_id: int, db: Session = Depends(get_db)) -> ShowSyncStarted:
 @router.get("/{show_id}/stream", summary="Live progress of a show's sync")
 async def sync_stream(show_id: int) -> StreamingResponse:
     """`queue` lists every video of the run with its state. It comes with the first message and
-    whenever it changed; null means it is the same as before."""
+    whenever it changed; null means it is the same as before. `move` follows a move of the show's
+    folder, and is null when there was none since the app started."""
     with SessionLocal() as db:
         _get(db, show_id)
 
@@ -509,6 +498,7 @@ async def sync_stream(show_id: int) -> StreamingResponse:
             same_queue = snap["queue"] == queue
             queue = snap["queue"]
             snap["queue"] = None
+            snap["move"] = move = show_relocate.status(show_id)
             rest = json.dumps(snap)
             if rest != last or not same_queue:
                 payload = rest if same_queue else json.dumps(snap | {"queue": queue})
@@ -517,7 +507,8 @@ async def sync_stream(show_id: int) -> StreamingResponse:
                 idle = 0
             else:
                 idle += 1
-            await asyncio.sleep(0.5 if snap["active"] else min(2.0 + idle * 0.5, 5.0))
+            working = snap["active"] or (move is not None and move["active"])
+            await asyncio.sleep(0.5 if working else min(2.0 + idle * 0.5, 5.0))
 
     return StreamingResponse(
         gen(),
