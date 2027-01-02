@@ -7,7 +7,8 @@ from sqlalchemy.orm import sessionmaker
 
 from app.models.original import Backup
 from app.services.gpu_pool import GPUDevice
-from app.services.splice import SpliceCancelled, perform_merge, probe_facts
+from app.services.splice import SpliceCancelled, perform_merge
+from app.services.splice_probe import probe_facts
 from tests.samples import FOLDER as SAMPLES
 from tests.samples import sample
 

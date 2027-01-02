@@ -9,6 +9,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app.database import Base
 from app.services import splice as sp
+from app.services import splice_probe
 
 
 @pytest.fixture(autouse=True)
@@ -84,24 +85,28 @@ def _audio(codec="aac", language=None, default=0, title=None):
 
 
 def test_the_default_flagged_track_is_preselected():
-    facts = sp.parse_probe("x", _streams(_audio("aac", "jpn"), _audio("opus", "eng", default=1)))
+    facts = splice_probe.parse_probe(
+        "x", _streams(_audio("aac", "jpn"), _audio("opus", "eng", default=1))
+    )
     assert (facts.audio_ordinal, facts.acodec) == (1, "opus")
 
 
 def test_without_a_default_flag_the_first_track_is_preselected():
-    facts = sp.parse_probe("x", _streams(_audio("aac", "jpn"), _audio("opus", "eng")))
+    facts = splice_probe.parse_probe("x", _streams(_audio("aac", "jpn"), _audio("opus", "eng")))
     assert (facts.audio_ordinal, facts.acodec) == (0, "aac")
 
 
 def test_a_pick_overrides_the_default_and_is_what_gets_compared():
     data = _streams(_audio("aac", "jpn", default=1), _audio("opus", "eng"))
-    ref, other = sp.parse_probe("a", data), sp.parse_probe("b", data, 1)
+    ref, other = splice_probe.parse_probe("a", data), splice_probe.parse_probe("b", data, 1)
     assert other.audio_ordinal == 1
     assert sp.mismatch_reasons(ref, other) == ["audio codec opus ≠ aac"]
 
 
 def test_the_tracks_are_listed_for_the_page():
-    facts = sp.parse_probe("x", _streams(_audio("aac", "und"), _audio("opus", "deu", title="Dub")))
+    facts = splice_probe.parse_probe(
+        "x", _streams(_audio("aac", "und"), _audio("opus", "deu", title="Dub"))
+    )
     assert facts.audio_tracks == (
         {
             "ordinal": 0,
@@ -123,12 +128,12 @@ def test_the_tracks_are_listed_for_the_page():
 
 
 def test_a_pick_the_file_does_not_have_is_refused():
-    with pytest.raises(sp.ProbeError, match="no audio track 3"):
-        sp.parse_probe("/m/x.mkv", _streams(_audio()), 2)
+    with pytest.raises(splice_probe.ProbeError, match="no audio track 3"):
+        splice_probe.parse_probe("/m/x.mkv", _streams(_audio()), 2)
 
 
 def test_a_file_without_audio_has_no_pick_and_ignores_one():
-    facts = sp.parse_probe("x", _streams(), 1)
+    facts = splice_probe.parse_probe("x", _streams(), 1)
     assert (facts.audio_ordinal, facts.has_audio, facts.audio_tracks) == (None, False, ())
 
 
@@ -199,7 +204,7 @@ def test_a_cancel_while_preparing_tracks_leaves_no_temp(tmp_path):
 
 def test_a_reencode_maps_the_picked_track():
     data = _streams(_audio("aac", "jpn"), _audio("opus", "eng"))
-    facts = [sp.parse_probe("a.mkv", data, 1), sp.parse_probe("b.mkv", data, 0)]
+    facts = [splice_probe.parse_probe("a.mkv", data, 1), splice_probe.parse_probe("b.mkv", data, 0)]
     cmd = sp.build_reencode_cmd(
         facts, facts[0], "o.mkv", "h264", 23, "fast", None, None, encoder="libx264"
     )
@@ -264,4 +269,4 @@ def test_a_longer_track_that_is_left_out_does_not_stretch_the_merge(tmp_path, ve
         ).stdout
     )["chapters"]
     assert abs(float(chapters[1]["start_time"]) - 2) < 0.3
-    assert sp.probe_facts(out).duration < 4.5
+    assert splice_probe.probe_facts(out).duration < 4.5

@@ -1,22 +1,24 @@
+import json
+import os
+import subprocess
+import time
+
 import pytest
 
 from app.services.gpu_pool import GPUDevice
 from app.services.splice import (
-    ProbeError,
-    StreamFacts,
     build_chapters_ffmetadata,
     build_concat_list,
     build_copy_cmd,
     build_reencode_cmd,
     duration_ok,
     mismatch_reasons,
-    parse_probe,
     pick_output_ext,
-    probe_facts,
     software_encoder,
     validate_output_name,
     verdict_for,
 )
+from app.services.splice_probe import ProbeError, StreamFacts, parse_probe, probe_facts
 
 
 def _facts(**kw) -> StreamFacts:
@@ -291,11 +293,46 @@ def test_probe_facts_raises_a_typed_error_for_a_missing_file():
 
 
 def test_probe_facts_raises_a_typed_error_on_timeout(monkeypatch):
-    import subprocess
-
     def boom(*a, **kw):
         raise subprocess.TimeoutExpired(cmd="ffprobe", timeout=60)
 
-    monkeypatch.setattr("app.services.splice.subprocess.run", boom)
+    monkeypatch.setattr("app.services.splice_probe.subprocess.run", boom)
     with pytest.raises(ProbeError, match="timed out"):
         probe_facts("/lib/slow.mp4")
+
+
+def test_a_file_is_probed_again_only_once_it_changed(tmp_path, monkeypatch):
+    ran = []
+    streams = [{"codec_type": "video", "codec_name": "h264"}]
+    streams += [{"codec_type": "audio", "codec_name": c} for c in ("aac", "opus")]
+
+    def run(cmd, **kw):
+        ran.append(cmd[-1])
+        return subprocess.CompletedProcess(cmd, 0, json.dumps({"streams": streams}), "")
+
+    monkeypatch.setattr("app.services.splice_probe.subprocess.run", run)
+    clip = tmp_path / "a.mp4"
+    clip.write_bytes(b"one")
+    assert probe_facts(str(clip)) == probe_facts(str(clip))
+    assert len(ran) == 1
+    assert probe_facts(str(clip), 1).acodec == "opus" and probe_facts(str(clip)).acodec == "aac"
+
+    before, count = clip.stat(), len(ran)
+    time.sleep(0.02)  # a change in the same clock tick would have the same ctime
+    clip.write_bytes(b"two")
+    os.utime(clip, ns=(before.st_atime_ns, before.st_mtime_ns))
+    probe_facts(str(clip))
+    assert len(ran) == count + 1
+
+
+def test_a_failed_probe_is_tried_again(tmp_path, monkeypatch):
+    clip = tmp_path / "a.mp4"
+    clip.write_bytes(b"one")
+    answers = [(1, "{}"), (0, '{"streams": [{"codec_type": "video", "codec_name": "h264"}]}')]
+    monkeypatch.setattr(
+        "app.services.splice_probe.subprocess.run",
+        lambda cmd, **kw: subprocess.CompletedProcess(cmd, *answers.pop(0), ""),
+    )
+    with pytest.raises(ProbeError):
+        probe_facts(str(clip))
+    assert probe_facts(str(clip)).vcodec == "h264"

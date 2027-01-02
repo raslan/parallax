@@ -248,7 +248,7 @@ def test_merge_checks_folders_off_the_event_loop(client, seeded, monkeypatch):
 def test_routes_probe_without_holding_a_db_session(client, seeded, monkeypatch):
     ids, _ = seeded
     import app.api.splice as api
-    import app.services.splice as sp
+    from app.services import splice_probe
 
     real_factory = api.SessionLocal
     open_sessions = {"n": 0}
@@ -266,7 +266,7 @@ def test_routes_probe_without_holding_a_db_session(client, seeded, monkeypatch):
         return s
 
     seen = []
-    real_probe = sp.probe_facts
+    real_probe = splice_probe.probe_facts
 
     def probe(path, audio_ordinal=None):
         seen.append(open_sessions["n"])
@@ -276,7 +276,7 @@ def test_routes_probe_without_holding_a_db_session(client, seeded, monkeypatch):
         pass
 
     monkeypatch.setattr(api, "SessionLocal", tracking)
-    monkeypatch.setattr(sp, "probe_facts", probe)
+    monkeypatch.setattr(splice_probe, "probe_facts", probe)
     monkeypatch.setattr(api, "enqueue", fake_enqueue)
     pair = [ids["a.mp4"], ids["b.mp4"]]
     assert client.post("/api/splice/preflight", json={"file_ids": pair}).status_code == 200

@@ -14,6 +14,7 @@ from app.models.job import Job, JobStatus, JobType
 from app.models.library import Library
 from app.queue import enqueue
 from app.services import splice as sp
+from app.services import splice_probe
 from app.services.common import is_ignored_dir
 from app.services.job_files import ClaimedFile, commit_with_files
 from app.services.splice_subtitles import plan_subtitles
@@ -128,10 +129,10 @@ def _target(files: list[_Source], out_dir: str, stem: str, ext: str) -> tuple[st
     return target, (os.path.exists(target) and target not in sources)
 
 
-def _facts_for(files: list[_Source], picks: dict[int, int]) -> list[sp.StreamFacts]:
+def _facts_for(files: list[_Source], picks: dict[int, int]) -> list[splice_probe.StreamFacts]:
     try:
-        return [sp.probe_facts(f.path, picks.get(f.id)) for f in files]
-    except sp.ProbeError as e:
+        return [splice_probe.probe_facts(f.path, picks.get(f.id)) for f in files]
+    except splice_probe.ProbeError as e:
         raise HTTPException(422, str(e)) from e
 
 

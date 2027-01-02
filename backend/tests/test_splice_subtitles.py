@@ -8,6 +8,7 @@ from sqlalchemy.orm import sessionmaker
 from app.database import Base
 from app.services import splice as sp
 from app.services import splice_subtitles as subs
+from app.services.splice_probe import probe_facts
 from app.services.srt_io import Cue
 
 
@@ -147,7 +148,7 @@ def test_a_merge_joins_the_subtitles_with_their_times_shifted(tmp_path):
     assert [text for _, text in cues] == ["first", "second"]
     assert abs(cues[0][0] - 0.5) < 0.2
     assert abs(cues[1][0] - 2.5) < 0.3
-    assert sp.probe_facts(out).subtitles[0].language == "eng"
+    assert probe_facts(out).subtitles[0].language == "eng"
     assert sorted(p.name for p in tmp_path.iterdir() if p.is_file()) == ["joined.mkv"]
 
 
@@ -206,7 +207,7 @@ def test_the_switch_off_carries_no_subtitles(tmp_path):
     _clip(tmp_path / "a.mkv", _srt("first"))
     _clip(tmp_path / "b.mkv", _srt("second"))
     out = _merge(tmp_path, ["a.mkv", "b.mkv"], subtitles=False)
-    assert sp.probe_facts(out).subtitles == ()
+    assert probe_facts(out).subtitles == ()
 
 
 def test_lines_that_share_a_moment_become_one_line_each_for_that_time():
