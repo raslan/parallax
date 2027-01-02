@@ -3,7 +3,7 @@
   "info": {
     "title": "Parallax API",
     "description": "The HTTP API behind the Parallax web app. Everything the app does in the browser goes through these routes, all under `/api`.",
-    "version": "5.3.0"
+    "version": "5.4.0"
   },
   "paths": {
     "/api/health": {
@@ -9025,6 +9025,148 @@
         }
       }
     },
+    "/api/shows/folder-preview": {
+      "get": {
+        "tags": ["shows"],
+        "summary": "Show which folder a new show would get",
+        "description": "Read-only. Makes the path the same way creating the show does, and says when it could not\nbe used. Nothing is created.",
+        "operationId": "new_folder_preview_api_shows_folder_preview_get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          },
+          {
+            "name": "base_dir",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Base Dir"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowFolderPreview"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/folder": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Move a show to another base folder",
+        "description": "Moves everything in the show's folder, or with `move` off only points the show at a folder\nits files are already in. A move runs in the background and undoes itself when it fails. It is\nrefused while the show syncs or something else works in the folder, and never overwrites.",
+        "operationId": "change_folder_api_shows__show_id__folder_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShowFolderBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShowFolderOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/shows/{show_id}/folder/cancel": {
+      "post": {
+        "tags": ["shows"],
+        "summary": "Cancel a move to another drive",
+        "description": "Works while the files are being copied. The copied part is removed and the show stays in\nits old folder; its live stream's `move` is null once that is done.",
+        "operationId": "cancel_folder_move_api_shows__show_id__folder_cancel_post",
+        "parameters": [
+          {
+            "name": "show_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Show Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/shows/settings": {
       "get": {
         "tags": ["shows"],
@@ -9701,6 +9843,7 @@
       "get": {
         "tags": ["shows"],
         "summary": "Live progress of a show's sync",
+        "description": "`queue` lists every video of the run with its state. It comes with the first message and\nwhenever it changed; null means it is the same as before. `move` follows a move of the show's\nfolder, and is null when there was none since the app started.",
         "operationId": "sync_stream_api_shows__show_id__stream_get",
         "parameters": [
           {
@@ -16863,7 +17006,19 @@
               }
             ],
             "title": "Folder",
-            "description": "A folder of its own; leave out to use the base folder plus the name."
+            "description": "The show's own folder, used as it is. Leave out to make one from the name inside a base folder."
+          },
+          "base_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Dir",
+            "description": "The base folder to make the show's folder in; leave out for the one in the settings. Not together with `folder`."
           }
         },
         "type": "object",
@@ -17083,6 +17238,160 @@
           "source_id"
         ],
         "title": "ShowEpisodeOut"
+      },
+      "ShowFolderBody": {
+        "properties": {
+          "base_dir": {
+            "type": "string",
+            "minLength": 1,
+            "title": "Base Dir",
+            "description": "The base folder the show's own folder goes in. The show's name is added."
+          },
+          "move": {
+            "type": "boolean",
+            "title": "Move",
+            "description": "Move the files there. Off, they are already there and the records follow.",
+            "default": true
+          },
+          "dry_run": {
+            "type": "boolean",
+            "title": "Dry Run",
+            "description": "Only report what would happen.",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": ["base_dir"],
+        "title": "ShowFolderBody"
+      },
+      "ShowFolderOut": {
+        "properties": {
+          "old_folder": {
+            "type": "string",
+            "title": "Old Folder"
+          },
+          "new_folder": {
+            "type": "string",
+            "title": "New Folder"
+          },
+          "refusal": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refusal",
+            "description": "Why it cannot be done, in plain words. Without `dry_run` this is a 409."
+          },
+          "started": {
+            "type": "boolean",
+            "title": "Started",
+            "description": "A move runs now. Its progress is in the show's live stream.",
+            "default": false
+          },
+          "files": {
+            "type": "integer",
+            "title": "Files",
+            "description": "Files in the old folder: all of them move, or all of them stay there.",
+            "default": 0
+          },
+          "size": {
+            "type": "integer",
+            "title": "Size",
+            "description": "Their size in bytes.",
+            "default": 0
+          },
+          "untracked_files": {
+            "type": "integer",
+            "title": "Untracked Files",
+            "description": "Of those, the ones the show neither downloaded nor wrote.",
+            "default": 0
+          },
+          "untracked": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Untracked",
+            "description": "The first of them, by their path in the folder.",
+            "default": []
+          },
+          "same_drive": {
+            "type": "boolean",
+            "title": "Same Drive",
+            "description": "Off, a move copies the files and checks each copy.",
+            "default": true
+          },
+          "free": {
+            "type": "integer",
+            "title": "Free",
+            "description": "Free bytes on the new folder's drive, for a move.",
+            "default": 0
+          },
+          "episodes": {
+            "type": "integer",
+            "title": "Episodes",
+            "description": "Not moving: episodes the show has.",
+            "default": 0
+          },
+          "found": {
+            "type": "integer",
+            "title": "Found",
+            "description": "Not moving: episodes whose file is in the new folder.",
+            "default": 0
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "Not moving: the first titles that are not there.",
+            "default": []
+          }
+        },
+        "type": "object",
+        "required": ["old_folder", "new_folder", "refusal"],
+        "title": "ShowFolderOut"
+      },
+      "ShowFolderPreview": {
+        "properties": {
+          "folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Folder",
+            "description": "The full path, or null when the name cannot be used."
+          },
+          "exists": {
+            "type": "boolean",
+            "title": "Exists",
+            "description": "Whether that folder is already there, with something in it."
+          },
+          "problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Problem",
+            "description": "Why the show could not be made there, in plain words."
+          }
+        },
+        "type": "object",
+        "required": ["folder", "exists", "problem"],
+        "title": "ShowFolderPreview"
       },
       "ShowMoveBody": {
         "properties": {
@@ -17897,7 +18206,7 @@
               }
             ],
             "title": "Folder",
-            "description": "Changing it never moves files."
+            "description": "Changing it never moves files: the show's records follow to the same places in the new folder. To move the files, use the show's folder route."
           },
           "episode_order": {
             "anyOf": [

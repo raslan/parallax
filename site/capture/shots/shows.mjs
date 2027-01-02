@@ -12,6 +12,22 @@ const PROBE = {
   ],
 };
 
+const OTHER_DRIVE = {
+  old_folder: "/media/shows/Garden Tour",
+  new_folder: "/archive/shows/Garden Tour",
+  refusal: null,
+  started: false,
+  files: 64,
+  size: 38_400_000_000,
+  untracked_files: 2,
+  untracked: ["Season 01/theme.mp3", "notes.txt"],
+  same_drive: false,
+  free: 912_000_000_000,
+  episodes: 0,
+  found: 0,
+  missing: [],
+};
+
 const openShow = async (page, name) => {
   await page.getByText(name, { exact: true }).first().click();
   await page.getByText("SOURCES", { exact: false }).first().waitFor();
@@ -32,7 +48,7 @@ export default [
     id: "tools/custom-shows/show",
     kind: "still",
     route: "/custom-shows",
-    alt: "A show's page: counts for episodes, seasons and held videos, a banner for videos waiting for review, the sources feeding the show, and the episodes grouped by season.",
+    alt: "A show's page: a summary of the last sync with one failed video and its reason, counts for episodes, seasons and held videos, a banner for videos waiting for review, the sources feeding the show, and the episodes grouped by season.",
     waitFor: [/Workshop Diaries/],
     setup: (page) => openShow(page, "Workshop Diaries"),
     settleMs: 1200,
@@ -110,6 +126,30 @@ export default [
     },
     crop: { selectors: ['[role="dialog"]'], pad: 8 },
     budgetKB: 200,
+  },
+  {
+    id: "tools/custom-shows/change-folder",
+    kind: "still",
+    route: "/custom-shows",
+    alt: "The Change the show's folder dialog: the folder now and the new one, the choice between moving the files and pointing at files already there, and how much will be copied to the other drive.",
+    waitFor: [/Garden Tour/],
+    setup: async (page) => {
+      // The demo has one drive, so the answer for a second one comes from the page.
+      await page.route("**/api/shows/*/folder", (r) =>
+        r.fulfill({
+          status: 200,
+          contentType: "application/json",
+          body: JSON.stringify(OTHER_DRIVE),
+        }),
+      );
+      await openShow(page, "Garden Tour");
+      await page.getByRole("button", { name: "Settings" }).click();
+      await page.getByRole("button", { name: "Change folder" }).click();
+      await page.getByRole("button", { name: /^Select/ }).click();
+      await page.getByText("They move too:").waitFor();
+      await page.waitForTimeout(600);
+    },
+    crop: { selectors: ['[role="dialog"]:has-text("Change the show")'], pad: 8 },
   },
   {
     id: "tools/custom-shows/delete-show",

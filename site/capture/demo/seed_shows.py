@@ -130,6 +130,7 @@ def inside() -> None:
     from app.database import SessionLocal
     from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
     from app.services import show_files, show_options, show_records, show_seasons  # noqa: F401
+    from app.services import show_sync_report
 
     tmp = tempfile.mkdtemp(prefix="seed-shows-", dir="/work")
     clip_at = 20
@@ -201,6 +202,9 @@ def inside() -> None:
                     ))
                 db.commit()
             show.last_synced_at = __import__("datetime").datetime.now()
+            if any(s.get("failed") for s in spec["sources"]):
+                ids = [i for (i,) in db.query(ShowVideo.id).filter_by(show_id=show.id)]
+                show_sync_report.close_summary(db, show, ids, [])
             db.commit()
             print(f"{spec['name']}: {len(spec['sources'])} source(s) seeded")
     shutil.rmtree(tmp, ignore_errors=True)

@@ -22,10 +22,11 @@ You can see which videos Parallax knows about, which are filed, and which are mi
 ## Making a show
 
 1. Open **Tools → Custom Shows** and click **New show**.
-2. Type a **Name**. The **Folder** is filled in for you: the base folder shown at the top of the page, plus the name. Click the browse button to pick a different folder for just this show.
-3. Click **Create show**, then add a source (next section).
+2. Type a **Name**. The dialog shows **The show's folder** as you type: the base folder, plus the name. It tells you when that folder already has files in it, or when another show uses it.
+3. To keep just this show somewhere else, click **Choose a base folder**. The show still gets its own folder inside the one you pick.
+4. Click **Create show**, then add a source (next section).
 
-The base folder starts as `/media/shows`. Change it with **Change** in the **Base folder** card at the top of the page. A show's folder is fixed when it is made, so changing the base folder later only affects shows you make afterwards. Parallax creates the folder the first time the show syncs.
+The base folder starts as `/media/shows`. Change it with **Change** in the **Base folder** card at the top of the page. Changing it only affects shows you make afterwards. To move a show you already have, see [Moving a show to another folder](#moving-a-show-to-another-folder). Parallax creates a show's folder the first time the show syncs.
 
 A show's folder is just a folder, not a library. If it sits inside a folder you have added as a library, the library notices the new files by itself within a few seconds.
 
@@ -70,11 +71,19 @@ Under **New videos** you can choose **File directly** or **Hold for review**. A 
 
 ## Syncing
 
-Click **Sync** on a show, or **Sync all** at the top of the list, to look for new videos. A bar on the show's page shows how many videos are being fetched, the overall progress, and the ones that are downloading right now. **Cancel** stops it.
+Click **Sync** on a show, or **Sync all** at the top of the list, to look for new videos. The show's page follows along: the overall progress, and every video of the sync in a list of its own, such as **Downloading**, **Waiting**, **Downloaded** and **Failed**. Click a list to open it. A video that fails says why right away, while the others carry on.
 
 <Shot id="tools/custom-shows/show" />
 
-New videos are downloaded into a hidden `.pending` folder inside the show's folder, then moved into their season with the right name once they finish. Media servers skip that folder, so half-finished files never show up in Plex, Jellyfin or Kodi.
+New videos are downloaded into a hidden `.pending` folder inside the show's folder, then added to the show together, with the right names, when every download is done. Media servers skip that folder, so half-finished files never show up in Plex, Jellyfin or Kodi.
+
+**Cancel** stops a sync. Videos that were already downloaded are still added, and the rest are tried again next time.
+
+### When a sync is done
+
+The page keeps a summary of the **Last sync** until the next one: how many videos were added, held for review, failed or unavailable, with the reason for each video that did not make it. A source that could not be read is named there too. The other sources still sync.
+
+One bad video never holds back the rest. **Retry failed videos** starts a new sync, which tries them again. If a video was downloaded but could not be put in the show, for example because the disk was full, the file is kept and the next sync adds it without downloading it again. The same goes for videos that had finished when Parallax was restarted in the middle of a sync.
 
 Only one sync runs for a show at a time, and while it runs you cannot move, reorder or delete anything in that show. Those buttons tell you to wait. Other shows can sync at the same time.
 
@@ -82,7 +91,7 @@ Show downloads never appear on the **Downloads** page. Their progress is only on
 
 ### How new videos are numbered
 
-A new video takes the lowest episode number that is free in its season. A video you removed with **Forget** frees its number again. Videos that you delete but keep a record of hold on to theirs.
+A new video takes the lowest episode number that is free in its season. A video you removed with **Delete** or **Forget** frees its number for the next one. A missing video keeps its number.
 
 In a show's **Settings** (the button at the top of its page) you can pick the **Episode order** for new videos:
 
@@ -90,7 +99,7 @@ In a show's **Settings** (the button at the top of its page) you can pick the **
 - **Upload date** numbers them by the day they were published, undated videos last.
 - **Manual** is for when you plan to arrange everything yourself.
 
-The same panel has **Write info and artwork for each episode**, the video quality options (the same ones as on the Downloads page), and the show's **Folder**. Changing the folder there does not move any files.
+The same panel has **Write info and artwork for each episode**, the video quality options (the same ones as on the Downloads page), and the show's **Folder**.
 
 ### Videos that are not available
 
@@ -103,7 +112,7 @@ A video that is blocked only in your country is different, because that can chan
 Episodes are grouped by season on the show's page. Use the search box to find one. A row's menu has **Download again**, **Forget** and **Delete**, depending on what makes sense for it:
 
 - **Missing** means the file is gone from the disk, for example because you deleted it elsewhere. Parallax does nothing on its own. Choose **Download again** to fetch it into the same place, or **Forget** to drop it.
-- **Deleted** means you deleted it from Parallax. The record stays, so the video is not downloaded again later. **Download again** brings it back.
+- **Deleted** means you deleted it from Parallax. The record stays, so the video is not downloaded again later. **Download again** brings it back, with the next free number if its old one has been taken.
 - **Forget** removes the record, so the video counts as brand new on the next sync and its episode number is free to use.
 - **Delete** removes the video file, its subtitles and its info file.
 
@@ -143,6 +152,23 @@ Click the pencil on a source in the **Sources** card to edit it.
 Changes to the season choice, the review setting and the Shorts and live ticks apply to **new videos only**. Videos already in the show keep their seasons. Turning Shorts or Live streams on or off shows how many videos are involved first, with a button to select them in the episode list.
 
 If the source owns a season of its own, its **Season number** is locked, because the folder and files already carry it. Tick **Also move the videos already in this season** to change it anyway. Parallax renames the season's folder and every file, tag and info file in it, and shows exactly what will change before you save. Episode numbers stay as they are. The change is refused if the new number is taken, or if a sync is running.
+
+## Moving a show to another folder
+
+Open the show's **Settings** and click **Change…** next to **Folder**. Pick the new base folder, and the show's own folder goes inside it.
+
+<Shot id="tools/custom-shows/change-folder" />
+
+Then choose what happens to the files:
+
+- **Move the files there** moves everything in the show's folder, including files of your own that Parallax did not add. The dialog lists those first, so nothing moves by surprise.
+- **The files are already there** is for when you moved the folder yourself. Parallax looks for the episodes in the new place, tells you which ones it cannot find, and leaves every file where it is.
+
+Nothing changes until you confirm. On the same drive a move is instant. To another drive, Parallax copies the files and checks every copy before it removes the originals, so it takes a while and needs the space. The show's page shows how far it is, and you can leave the page. **Cancel** is there while the files are being copied. It removes the copies and leaves the show where it was.
+
+If something goes wrong, such as a full drive, everything goes back to where it was. This also works when Parallax is restarted in the middle of a move. Your subtitles, favorites and the originals of edited videos stay linked to their episodes.
+
+A move never overwrites or mixes folders. It is refused when the new place already has files in it, while the show is syncing, and when one of your libraries is inside the show's folder. The dialog says which.
 
 ## Removing a source
 
@@ -187,11 +213,14 @@ It may be an unavailable video (private, removed or members only), which is igno
 **Everything shows as Missing.**
 The show's folder may be empty or its drive unplugged. Parallax does not mark anything missing when the folder looks empty, and a sync stops with a message telling you to check the drive.
 
-**A sync stops with an error about a source.**
+**A sync shows an error about a source.**
 The link may have become private or been deleted. The message names the source. The rest of the sources still sync.
 
+**The show moved, but some files stayed in the old folder.**
+They changed during the move or could not be removed, so Parallax left them alone. The show's page lists them. Look through them, then delete them yourself if you do not need them.
+
 **Move, reorder or delete says to wait.**
-A sync is running for that show. Wait for it to finish or press **Cancel**.
+A sync or a folder move is running for that show. Wait for it to finish or press **Cancel**.
 
 **Two shows have the same video.**
 Each show keeps its own records, so the same video can be in two different shows.
@@ -204,6 +233,7 @@ Another source or season in the show already uses that number. Pick a free one.
 - Every video has a record in a small database, kept in the same data folder as the rest of Parallax. The record is also the download history and the ignore list, so a file on disk never decides what is downloaded.
 - The states are downloading, held, filed, missing, deleted, rejected, skipped and failed. Only failed ones are tried again by a sync.
 - Parallax lists a source quickly without opening every video, and compares it with the records to find what is new.
-- The files stay in a `.pending/sync-` folder until finished, with `.ignore` and `.nomedia` markers so media servers pass over it.
+- The files stay in a `.pending/sync-` folder until they are added to the show, with `.ignore` and `.nomedia` markers so media servers pass over it.
 - Season numbers other than years stay below 1000, so they cannot clash with a year season.
 - Moves, reorders and renumbers write to disk first and the records last. If a rename fails, everything done so far is put back.
+- A move to another drive copies into a folder named `.parallax-move-` and a code beside the new one, reads every copy back from the drive to compare it, and renames the folder only when all of them match.

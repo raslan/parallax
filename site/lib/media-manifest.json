@@ -146,12 +146,12 @@
   "features/splice/merge": {
     "id": "features/splice/merge",
     "kind": "still",
-    "alt": "Splice's Arrange step: the trail of steps, three videos in order with arrows to move them, and a notice that they can be joined without re-encoding.",
+    "alt": "Splice's Arrange step: the trail of steps, a box to find a file, three videos in order with a number to type and arrows to move them, and a notice that they can be joined without re-encoding.",
     "route": "/splice",
     "src": "features/splice/merge.webp",
     "width": 1184,
     "height": 620,
-    "bytes": 77518,
+    "bytes": 83308,
     "quality": 90
   },
   "features/originals/list": {
@@ -3143,12 +3143,12 @@
   "tools/custom-shows/show": {
     "id": "tools/custom-shows/show",
     "kind": "still",
-    "alt": "A show's page: counts for episodes, seasons and held videos, a banner for videos waiting for review, the sources feeding the show, and the episodes grouped by season.",
+    "alt": "A show's page: a summary of the last sync with one failed video and its reason, counts for episodes, seasons and held videos, a banner for videos waiting for review, the sources feeding the show, and the episodes grouped by season.",
     "route": "/custom-shows",
     "src": "tools/custom-shows/show.webp",
     "width": 1184,
     "height": 820,
-    "bytes": 80082,
+    "bytes": 78854,
     "quality": 90
   },
   "tools/custom-shows/add-source": {
@@ -3181,7 +3181,7 @@
     "src": "tools/custom-shows/reorder.webp",
     "width": 1216,
     "height": 844,
-    "bytes": 95844,
+    "bytes": 94590,
     "quality": 90
   },
   "tools/custom-shows/edit-source": {
@@ -3293,6 +3293,17 @@
     "width": 480,
     "height": 900,
     "bytes": 60632,
+    "quality": 90
+  },
+  "tools/custom-shows/change-folder": {
+    "id": "tools/custom-shows/change-folder",
+    "kind": "still",
+    "alt": "The Change the show's folder dialog: the folder now and the new one, the choice between moving the files and pointing at files already there, and how much will be copied to the other drive.",
+    "route": "/custom-shows",
+    "src": "tools/custom-shows/change-folder.webp",
+    "width": 528,
+    "height": 546,
+    "bytes": 57936,
     "quality": 90
   }
 }

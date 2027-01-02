@@ -127,7 +127,7 @@ export default [
     id: "features/splice/merge",
     kind: "still",
     route: "/splice",
-    alt: "Splice's Arrange step: the trail of steps, three videos in order with arrows to move them, and a notice that they can be joined without re-encoding.",
+    alt: "Splice's Arrange step: the trail of steps, a box to find a file, three videos in order with a number to type and arrows to move them, and a notice that they can be joined without re-encoding.",
     waitFor: [/Join videos into one new file/i, /Tears of Steel/],
     setup: async (page) => {
       await page.getByPlaceholder("Filter by name…").fill("Part");

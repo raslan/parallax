@@ -16,6 +16,8 @@ docker compose up -d
 
 The first command downloads the new version, and the second restarts Parallax with it. Parallax updates its own data when it starts, so there is nothing else to do.
 
+A browser tab that is still open on Parallax picks up the new version by itself: it reloads, and asks you to sign in again. If you turned the sign-in off, it reloads when you open another page. Tabs that were opened with version 5.4 or older need one last reload by hand.
+
 If you chose a version tag such as `3.5` instead of `latest`, you will get small fixes for that version this way. To move to a newer version, change the tag in your compose file and run the same two commands.
 
 ## Back up first
