@@ -37,7 +37,10 @@ export function CustomShows() {
   });
   const create = useMutation({
     mutationFn: (values: NewShowValues) =>
-      api.createShow({ name: values.name, ...(values.folder ? { folder: values.folder } : {}) }),
+      api.createShow({
+        name: values.name,
+        ...(values.baseDir ? { base_dir: values.baseDir } : {}),
+      }),
     onSuccess: () => {
       setCreating(false);
       void qc.invalidateQueries({ queryKey: qk.shows() });

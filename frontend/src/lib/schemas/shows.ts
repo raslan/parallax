@@ -3,10 +3,8 @@ import type { Show, ShowSettingsPatch } from "@/types/shows";
 
 export const newShowSchema = z.object({
   name: z.string().trim().min(1, "Give the show a name").max(256, "That name is too long"),
-  folder: z
-    .string()
-    .trim()
-    .refine((v) => v === "" || v.startsWith("/"), "The folder must be a full path"),
+  /** Empty for the base folder from the settings. */
+  baseDir: z.string(),
 });
 
 export type NewShowValues = z.infer<typeof newShowSchema>;

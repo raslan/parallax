@@ -29,7 +29,9 @@ from app.services import (
 )
 from app.services.common import spawn
 from app.services.show_options import (
-    folders_overlap,
+    TAKEN,
+    folder_taken,
+    full_path,
     get_base_dir,
     resolve_folder,
     safe_show_name,
@@ -68,24 +70,18 @@ from app.show_schemas import (
 router = APIRouter(prefix="/shows", tags=["shows"])
 
 
-def _checked_name(name: str) -> str:
+@contextmanager
+def _checked():
+    """A name or folder that cannot be used is a 400 with the reason."""
     try:
-        return safe_show_name(name)
+        yield
     except ValueError as e:
         raise HTTPException(400, str(e)) from None
 
 
-def _checked_folder(path: str) -> str:
-    path = path.strip()
-    if not os.path.isabs(path):
-        raise HTTPException(400, "The folder must be a full path")
-    return os.path.normpath(path)
-
-
 def _check_folder_free(db: Session, folder: str, *, skip: int | None = None) -> None:
-    for other_id, other in db.query(Show.id, Show.folder):
-        if other_id != skip and folders_overlap(folder, other):
-            raise HTTPException(409, "Another show already uses this folder or one beside it")
+    if folder_taken(db, folder, skip=skip):
+        raise HTTPException(409, TAKEN)
 
 
 def _refuse_while_syncing(show_id: int) -> None:
@@ -118,7 +114,8 @@ def get_settings(db: Session = Depends(get_db)) -> ShowsSettings:
 
 @router.put("/settings", summary="Set the base folder for new shows")
 def put_settings(body: ShowsSettings, db: Session = Depends(get_db)) -> ShowsSettings:
-    path = _checked_folder(body.base_dir)
+    with _checked():
+        path = full_path(body.base_dir)
     set_base_dir(db, path)
     return ShowsSettings(base_dir=path)
 
@@ -193,9 +190,9 @@ async def sync_all(db: Session = Depends(get_db)) -> ShowSyncAllOut:
 
 @router.post("", summary="Create a show", status_code=201)
 def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
-    name = _checked_name(body.name)
-    override = _checked_folder(body.folder) if body.folder and body.folder.strip() else None
-    folder = os.path.normpath(resolve_folder(db, name, override))
+    with _checked():
+        name = safe_show_name(body.name)
+        folder = resolve_folder(db, name, body.folder, body.base_dir)
     _check_folder_free(db, folder)
     show = Show(name=name, folder=folder)
     db.add(show)
@@ -213,9 +210,10 @@ def get_show(show_id: int, db: Session = Depends(get_db)) -> ShowOut:
 @router.patch("/{show_id}", summary="Change a show")
 def update_show(show_id: int, body: ShowUpdate, db: Session = Depends(get_db)) -> ShowOut:
     show = _get(db, show_id)
-    if body.name is not None:
-        show.name = _checked_name(body.name)
-    folder = _checked_folder(body.folder) if body.folder is not None else show.folder
+    with _checked():
+        if body.name is not None:
+            show.name = safe_show_name(body.name)
+        folder = full_path(body.folder) if body.folder is not None else show.folder
     if folder != show.folder:
         busy = (
             db.query(ShowVideo.id)

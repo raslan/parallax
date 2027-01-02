@@ -255,5 +255,12 @@ export interface ShowsSettings {
 
 export interface NewShowPayload {
   name: string;
-  folder?: string;
+  base_dir?: string;
+}
+
+/** The folder a new show would get. `folder` is null when the name cannot be used. */
+export interface NewShowFolder {
+  folder: string | null;
+  exists: boolean;
+  problem: string | null;
 }

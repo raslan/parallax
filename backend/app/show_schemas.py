@@ -10,8 +10,27 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 class ShowCreate(BaseModel):
     name: str = Field(min_length=1, max_length=256, description="The show's name.")
     folder: str | None = Field(
-        None, description="A folder of its own; leave out to use the base folder plus the name."
+        None,
+        description="The show's own folder, used as it is. Leave out to make one from the name "
+        "inside a base folder.",
     )
+    base_dir: str | None = Field(
+        None,
+        description="The base folder to make the show's folder in; leave out for the one in the "
+        "settings. Not together with `folder`.",
+    )
+
+    @model_validator(mode="after")
+    def _one_way_to_say_where(self):
+        if (self.folder or "").strip() and (self.base_dir or "").strip():
+            raise ValueError("Send folder or base_dir, not both")
+        return self
+
+
+class ShowFolderPreview(BaseModel):
+    folder: str | None = Field(description="The full path, or null when the name cannot be used.")
+    exists: bool = Field(description="Whether that folder is already there, with something in it.")
+    problem: str | None = Field(description="Why the show could not be made there, in plain words.")
 
 
 class ShowDownloadOptions(BaseModel):

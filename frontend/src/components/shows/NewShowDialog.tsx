@@ -1,18 +1,19 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
-import { FolderOpen, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { DiskFolderPicker } from "@/components/folder-picker/DiskFolderPicker";
 import { FitDialogContent } from "@/components/FitDialogContent";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useNewShowFolder } from "@/hooks/useNewShowFolder";
 import { zodResolver } from "@/lib/zodResolver";
 import { newShowSchema, type NewShowValues } from "@/lib/schemas/shows";
 
 /**
- * Name a show and, if it should not live under the base folder, give it a folder of its own.
- * The page owns the request: `onSubmit` is called with the checked values.
+ * Names a show and picks the base folder its own folder is made in. The page owns the request:
+ * `onSubmit` is called with the checked values.
  */
 export function NewShowDialog({
   open,
@@ -23,44 +24,42 @@ export function NewShowDialog({
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** The base folder from the settings. */
   baseDir: string;
   busy: boolean;
   onSubmit: (values: NewShowValues) => void;
 }) {
   const form = useForm<NewShowValues>({
     resolver: zodResolver(newShowSchema),
-    defaultValues: { name: "", folder: "" },
+    defaultValues: { name: "", baseDir: "" },
   });
-  const [ownFolder, setOwnFolder] = useState(false);
   const [picking, setPicking] = useState(false);
-  const folder = useWatch({ control: form.control, name: "folder" });
+  const name = useWatch({ control: form.control, name: "name" });
+  const own = useWatch({ control: form.control, name: "baseDir" });
+  const base = own || baseDir;
+  const { preview, settled, failed } = useNewShowFolder(name, base);
+  const problem = settled ? preview?.problem : null;
   const errors = form.formState.errors;
 
   const close = (next: boolean) => {
     if (!next) {
       form.reset();
-      setOwnFolder(false);
       setPicking(false);
     }
     onOpenChange(next);
-  };
-
-  const useGlobal = () => {
-    form.setValue("folder", "");
-    setOwnFolder(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={close}>
       <FitDialogContent onClose={() => close(false)}>
         <DialogHeader>
-          <DialogTitle>New show</DialogTitle>
+          <DialogTitle>{picking ? "Base folder for this show" : "New show"}</DialogTitle>
         </DialogHeader>
         {picking ? (
           <DiskFolderPicker
-            initialPath={folder || baseDir}
+            initialPath={base}
             onSelect={(p) => {
-              form.setValue("folder", p, { shouldValidate: true });
+              form.setValue("baseDir", p === baseDir ? "" : p);
               setPicking(false);
             }}
             onClose={() => setPicking(false)}
@@ -74,61 +73,52 @@ export function NewShowDialog({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="new-show-folder">Folder</Label>
-              {ownFolder ? (
-                <>
-                  <div className="flex gap-2">
-                    <Input
-                      id="new-show-folder"
-                      placeholder="/media/shows/My show"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      className="font-mono text-sm"
-                      {...form.register("folder")}
-                    />
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      className="shrink-0 pointer-coarse:size-11"
-                      aria-label="Browse"
-                      onClick={() => setPicking(true)}
-                    >
-                      <FolderOpen className="h-4 w-4" />
-                    </Button>
-                  </div>
-                  {errors.folder && (
-                    <p className="text-xs text-destructive">{errors.folder.message}</p>
-                  )}
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="h-auto p-0 text-xs pointer-coarse:min-h-11"
-                    onClick={useGlobal}
-                  >
-                    Use global
-                  </Button>
-                </>
+              <p className="text-sm font-medium">Base folder</p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="min-w-0 break-all font-mono text-sm">{base}</p>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0 pointer-coarse:h-11"
+                  onClick={() => setPicking(true)}
+                >
+                  Choose a base folder
+                </Button>
+              </div>
+              {own && (
+                <Button
+                  type="button"
+                  variant="link"
+                  className="h-auto p-0 text-xs pointer-coarse:min-h-11"
+                  onClick={() => form.setValue("baseDir", "")}
+                >
+                  Use the one from the Custom Shows page
+                </Button>
+              )}
+            </div>
+
+            <div className="space-y-1.5" aria-live="polite">
+              <p className="text-sm font-medium">The show&apos;s folder</p>
+              {preview?.folder ? (
+                <p className="break-all font-mono text-sm">{preview.folder}</p>
               ) : (
-                <div className="flex items-center justify-between gap-3">
-                  <p className="min-w-0 break-all text-sm text-muted-foreground">
-                    In the base folder, <span className="font-mono">{baseDir}</span>
+                !problem && (
+                  <p className="text-sm text-muted-foreground">
+                    {failed
+                      ? "The folder could not be worked out. You can still create the show."
+                      : "A folder with the show's name, made inside the base folder."}
                   </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0 pointer-coarse:h-11"
-                    onClick={() => setOwnFolder(true)}
-                  >
-                    Choose a folder
-                  </Button>
-                </div>
+                )
+              )}
+              {problem && <p className="text-xs text-destructive">{problem}</p>}
+              {preview?.exists && !problem && (
+                <p className="text-xs text-muted-foreground">
+                  This folder already exists and is not empty. Its files stay as they are.
+                </p>
               )}
               <p className="text-xs text-muted-foreground">
-                The folder is fixed when the show is made. Changing the base folder later does not
-                move it.
+                You can move the show later in its settings.
               </p>
             </div>
 
@@ -141,7 +131,7 @@ export function NewShowDialog({
               >
                 Cancel
               </Button>
-              <Button type="submit" disabled={busy} className="pointer-coarse:h-11">
+              <Button type="submit" disabled={busy || !!problem} className="pointer-coarse:h-11">
                 {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                 Create show
               </Button>

@@ -129,3 +129,31 @@ def test_anonymous_gets_401(anon_client):
     assert anon_client.get("/api/shows").status_code == 401
     assert anon_client.post("/api/shows", json={"name": "Alpha"}).status_code == 401
     assert anon_client.get("/api/shows/settings").status_code == 401
+
+
+def test_create_show_in_another_base_folder(client):
+    _set_base(client, "/b")
+    r = client.post("/api/shows", json={"name": "Alpha: One", "base_dir": "/other/"})
+    assert r.json()["folder"] == "/other/Alpha One"
+    both = {"name": "Beta", "folder": "/x/Beta", "base_dir": "/other"}
+    assert client.post("/api/shows", json=both).status_code == 422
+
+
+def test_folder_preview_says_where_a_new_show_goes(client, tmp_path):
+    _set_base(client, "/b")
+    url = "/api/shows/folder-preview"
+
+    def ask(**params):
+        return client.get(url, params=params).json()
+
+    assert ask(name="Alpha: One") == {"folder": "/b/Alpha One", "exists": False, "problem": None}
+    made = client.post("/api/shows", json={"name": "Alpha: One"}).json()
+    assert made["folder"] == "/b/Alpha One"
+    assert "Another show" in ask(name="Alpha One")["problem"]
+    (tmp_path / "Beta").mkdir()
+    (tmp_path / "Beta" / "x.txt").write_text("mine")
+    got = ask(name="Beta", base_dir=str(tmp_path))
+    assert got == {"folder": str(tmp_path / "Beta"), "exists": True, "problem": None}
+    assert ask(name="...")["folder"] is None and ask(name="...")["problem"]
+    assert "full path" in ask(name="Beta", base_dir="relative")["problem"]
+    assert sorted(p.name for p in tmp_path.iterdir() if p.is_dir()) == ["Beta"]

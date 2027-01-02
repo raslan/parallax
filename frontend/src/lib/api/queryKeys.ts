@@ -135,6 +135,7 @@ export const qk = {
     ["shows", id, "sources", sourceId, "renumber", to] as const,
   showRemoval: (id: number) => ["shows", id, "removal"] as const,
   showsSettings: () => ["shows", "settings"] as const,
+  newShowFolder: (name: string, baseDir: string) => ["shows", "new-folder", name, baseDir] as const,
 
   settings: () => ["settings"] as const,
 

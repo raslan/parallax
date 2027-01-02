@@ -12,6 +12,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
       ...actual.api,
       listShows: vi.fn(),
       createShow: vi.fn(),
+      newShowFolder: vi.fn(),
       getShowsSettings: vi.fn(),
       putShowsSettings: vi.fn(),
       syncAllShows: vi.fn(),
@@ -80,6 +81,11 @@ function renderPage() {
 beforeEach(() => {
   vi.mocked(api.getShowsSettings).mockResolvedValue({ base_dir: "/shows" });
   vi.mocked(api.putShowsSettings).mockImplementation(async (b) => b);
+  vi.mocked(api.newShowFolder).mockImplementation(async (name, base) => ({
+    folder: `${base}/${name} (server)`,
+    exists: false,
+    problem: null,
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -129,19 +135,47 @@ describe("Custom Shows page", () => {
     expect(container.querySelectorAll("img")).toHaveLength(0);
   });
 
-  it("sends a folder of its own, and Use global drops it again", async () => {
+  const openNew = async (name: string) => {
     vi.mocked(api.listShows).mockResolvedValue([]);
     vi.mocked(api.createShow).mockResolvedValue(show(1, "Alpha"));
     renderPage();
-
     fireEvent.click(await screen.findByRole("button", { name: "New show" }));
-    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: "Alpha" } });
-    fireEvent.click(screen.getByRole("button", { name: "Choose a folder" }));
-    fireEvent.change(screen.getByLabelText("Folder"), { target: { value: "/elsewhere/a" } });
-    fireEvent.click(screen.getByRole("button", { name: "Use global" }));
-    fireEvent.click(screen.getByRole("button", { name: "Create show" }));
+    fireEvent.change(await screen.findByLabelText("Name"), { target: { value: name } });
+  };
+
+  it("shows the server's full path before the show is made", async () => {
+    await openNew("Alpha: One");
+    expect(await screen.findByText("/shows/Alpha: One (server)")).toBeDefined();
+    expect(api.newShowFolder).toHaveBeenLastCalledWith("Alpha: One", "/shows");
+    expect(api.createShow).not.toHaveBeenCalled();
+  });
+
+  it("makes the show in another base folder, and can go back to the usual one", async () => {
+    await openNew("Alpha");
+    fireEvent.click(screen.getByRole("button", { name: "Choose a base folder" }));
+    fireEvent.click(await screen.findByRole("button", { name: "pick /media/picked" }));
+    expect(await screen.findByText("/media/picked/Alpha (server)")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: /Use the one from/ }));
+    expect(await screen.findByText("/shows/Alpha (server)")).toBeDefined();
+    fireEvent.click(screen.getByRole("button", { name: "Choose a base folder" }));
+    fireEvent.click(await screen.findByRole("button", { name: "pick /media/picked" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Create show" }));
     await waitFor(() => expect(api.createShow).toHaveBeenCalledTimes(1));
-    expect(vi.mocked(api.createShow).mock.calls[0]![0]).toEqual({ name: "Alpha" });
+    expect(vi.mocked(api.createShow).mock.calls[0]![0]).toEqual({
+      name: "Alpha",
+      base_dir: "/media/picked",
+    });
+  });
+
+  it("does not create a show whose folder is taken", async () => {
+    vi.mocked(api.newShowFolder).mockResolvedValue({
+      folder: "/shows/Alpha",
+      exists: true,
+      problem: "Another show already uses this folder",
+    });
+    await openNew("Alpha");
+    expect(await screen.findByText("Another show already uses this folder")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Create show" }).hasAttribute("disabled")).toBe(true);
   });
 
   it("refuses an empty name without calling the server", async () => {

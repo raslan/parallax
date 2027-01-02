@@ -1,5 +1,6 @@
 import { BASE, req } from "./client";
 import type {
+  NewShowFolder,
   NewShowPayload,
   NewSourcePayload,
   Show,
@@ -23,6 +24,8 @@ import type {
 export const showsApi = {
   listShows: () => req<Show[]>("/shows"),
   getShow: (id: number) => req<Show>(`/shows/${id}`),
+  newShowFolder: (name: string, baseDir: string) =>
+    req<NewShowFolder>(`/shows/folder-preview?${new URLSearchParams({ name, base_dir: baseDir })}`),
   createShow: (body: NewShowPayload) =>
     req<Show>("/shows", { method: "POST", body: JSON.stringify(body) }),
   updateShow: (id: number, body: Partial<Pick<Show, "name"> & ShowSettingsPatch>) =>
