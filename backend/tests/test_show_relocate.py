@@ -1,5 +1,6 @@
 """Moving a show to another base folder, and following one that was moved by hand."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -19,9 +20,11 @@ from app.services import (
     show_folder_copy,
     show_folder_plan,
     show_health,
+    show_listing,
     show_relocate,
     show_sync,
 )
+from app.services.show_listing import Entry
 
 S = ShowVideoState
 
@@ -531,3 +534,30 @@ def test_a_finished_download_waiting_to_be_filed_moves_along(db, show, base):
     db.commit()
     move(db, show, base)
     assert d.output_path.startswith(base) and os.path.isfile(d.output_path)
+
+
+def test_a_moved_show_syncs_in_its_new_place(db, show, base, monkeypatch):
+    move(db, show, base)
+    listed = [
+        Entry(v, f"Title {v}", f"https://x.example/{v}", 1, 60.0, None, "Up", "videos")
+        for v in ("a", "b", "h", "new")
+    ]
+    monkeypatch.setattr(show_listing, "list_entries", lambda url, *, shorts, live: listed)
+    monkeypatch.setattr(show_sync.nfo, "probe_date_and_plot", lambda path: (None, None))
+    fetched = []
+
+    async def fake(download_id, max_concurrent=2):
+        with show_sync.SessionLocal() as s:
+            d = s.get(Download, download_id)
+            fetched.append(d.title)
+            d.output_path = os.path.join(d.output_dir, f"{d.title}.mp4")
+            show_files._write(d.output_path, "clip")
+            d.status = DownloadStatus.COMPLETED
+            s.commit()
+
+    monkeypatch.setattr(show_sync, "run_download", fake)
+    asyncio.run(show_sync.run_sync(show.id))
+    db.expire_all()
+    assert fetched == ["Title new"]
+    new = paths(db, show)["new"]
+    assert new == f"{base}/Alpha/Season 01/Alpha - S01E04 - Title new.mp4" and os.path.isfile(new)
