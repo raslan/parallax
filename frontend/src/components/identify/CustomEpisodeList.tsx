@@ -5,6 +5,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { Loader2, ArrowUpDown } from "lucide-react";
 import { DragHandle } from "@/components/DragHandle";
 import { FavoriteMark } from "@/components/FavoriteMark";
+import { OrderNumberInput } from "@/components/OrderNumberInput";
 import { useSortSensors } from "@/hooks/useSortSensors";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -67,38 +68,13 @@ function EpisodeNumberInput({
   max: number;
   onCommit: (n: number) => void;
 }) {
-  const [draft, setDraft] = useState(String(episode));
-  const [seen, setSeen] = useState(episode);
-  if (seen !== episode) {
-    setSeen(episode);
-    setDraft(String(episode));
-  }
-
-  function commit() {
-    const n = Math.min(max, Math.max(1, parseInt(draft, 10) || episode));
-    if (n !== episode) onCommit(n);
-    setDraft(String(n));
-  }
-
   return (
     <label
       className="flex shrink-0 items-center gap-1 font-mono text-xs font-medium text-muted-foreground"
       title="Set this file's episode number (shifts the rest within its season)"
     >
       S{String(season).padStart(2, "0")}E
-      <input
-        type="number"
-        min={1}
-        max={max}
-        value={draft}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={commit}
-        onFocus={(e) => e.currentTarget.select()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") e.currentTarget.blur();
-        }}
-        className="w-14 rounded-md border border-primary/40 bg-px-elevated px-2 py-1 text-center text-sm font-semibold text-foreground transition-colors hover:border-primary focus:border-primary focus:outline-hidden focus:ring-1 focus:ring-primary"
-      />
+      <OrderNumberInput value={episode} max={max} onCommit={onCommit} />
     </label>
   );
 }
