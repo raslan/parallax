@@ -39,7 +39,6 @@ const plan: ShowFolderChange = {
   untracked: ["mine/notes.txt"],
   same_drive: false,
   free: 4096,
-  fits: true,
   episodes: 0,
   found: 0,
   missing: [],

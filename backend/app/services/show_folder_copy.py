@@ -8,7 +8,7 @@ import stat
 from collections.abc import Callable
 
 from app.services.file_props import copy_props
-from app.services.show_folder_plan import Tree, scan
+from app.services.show_folder_plan import Tree, as_text, scan
 
 logger = logging.getLogger(__name__)
 
@@ -46,9 +46,22 @@ def _copy_file(src: str, dest: str, tick: Tick) -> None:
         # Otherwise the check would read memory instead of the drive.
         os.posix_fadvise(b.fileno(), 0, 0, os.POSIX_FADV_DONTNEED)
     if _digest(dest, tick) != digest.digest():
-        raise OSError(errno.EIO, f"The copy of {os.path.basename(src)} does not match")
+        raise OSError(errno.EIO, f"The copy of {as_text(os.path.basename(src))} does not match")
     copy_props(src, dest)
     tick(0, 1)
+
+
+def sync_folder(path: str) -> None:
+    """Puts the names in a folder on the drive, which syncing its files does not promise."""
+    fd = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    except OSError as e:
+        # Some network and FUSE drives cannot do it for a folder.
+        if e.errno not in (errno.EINVAL, errno.ENOTSUP, errno.ENOSYS):
+            raise
+    finally:
+        os.close(fd)
 
 
 def copy_tree(old: str, dest: str, tree: Tree, tick: Tick) -> None:
@@ -63,6 +76,8 @@ def copy_tree(old: str, dest: str, tree: Tree, tick: Tick) -> None:
         _copy_file(os.path.join(old, rel), os.path.join(dest, rel), tick)
     for rel, target in tree.links.items():
         os.symlink(target, os.path.join(dest, rel))
+    for folder in [dest, *(os.path.join(dest, rel) for rel in tree.dirs)]:
+        sync_folder(folder)
     for rel in reversed(tree.dirs):
         copy_props(os.path.join(old, rel), os.path.join(dest, rel))
     copy_props(old, dest)

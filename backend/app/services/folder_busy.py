@@ -1,5 +1,6 @@
 """Whether a job, download or show is working at, above or below a folder."""
 
+import json
 from collections.abc import Sequence
 
 from sqlalchemy.orm import Session
@@ -64,6 +65,11 @@ def _job_on(db: Session, keys: Sequence[str], jobs: ColumnElement[bool]) -> bool
     return False
 
 
+def _moving_to(db: Session, show_id: int) -> str | None:
+    note = db.query(Show.pending_move).filter(Show.id == show_id).scalar()
+    return json.loads(note)["new"] if note else None
+
+
 def is_busy(db: Session, paths: Sequence[str], jobs: ColumnElement[bool]) -> bool:
     """`jobs` says which jobs count as working."""
     keys = [folder_key(p) for p in paths]
@@ -78,7 +84,8 @@ def is_busy(db: Session, paths: Sequence[str], jobs: ColumnElement[bool]) -> boo
         if any(overlaps(d, keys) for (d,) in rows):
             return True
     for show_id, folder in db.query(Show.id, Show.folder):
-        working = show_sync.sync_active(show_id) or show_health.locked(show_id)
-        if working and overlaps(folder, keys):
+        if not (show_sync.sync_active(show_id) or show_health.locked(show_id)):
+            continue
+        if any(overlaps(f, keys) for f in (folder, _moving_to(db, show_id)) if f):
             return True
     return False

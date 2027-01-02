@@ -200,6 +200,9 @@ def _settle_unfinished(reason: str, show_id: int | None = None) -> None:
             kept = show_staging.finished_file(db, v) is not None
             v.state = ShowVideoState.FAILED
             v.last_error = f"{reason} {show_sync_report.KEPT}" if kept else reason
+            d = db.get(Download, v.download_id) if v.download_id else None
+            if d and d.status == DownloadStatus.PENDING:
+                d.status = DownloadStatus.CANCELLED
         db.commit()
 
 

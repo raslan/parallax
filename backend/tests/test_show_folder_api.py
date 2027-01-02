@@ -59,7 +59,7 @@ def test_preview_then_move(client, show, tmp_path):
     assert seen["old_folder"] == str(tmp_path / "Alpha")
     assert seen["new_folder"] == str(tmp_path / "new" / "Alpha")
     assert (seen["files"], seen["untracked"], seen["refusal"]) == (2, ["Season 01/mine.txt"], None)
-    assert seen["fits"] and not seen["started"]
+    assert not seen["started"]
     assert (tmp_path / "Alpha").is_dir()
 
     assert client.post(url, json=body | {"dry_run": False}).json()["started"] is True
@@ -111,3 +111,18 @@ def test_a_bad_base_folder_is_a_400_and_an_unknown_show_a_404(client, show):
     url = "/api/shows/{}/folder"
     assert client.post(url.format(show), json={"base_dir": "relative"}).status_code == 400
     assert client.post(url.format(99999), json={"base_dir": "/x"}).status_code == 404
+
+
+def test_a_file_name_that_is_not_text_is_still_listed(client, show, tmp_path):
+    (tmp_path / "Alpha" / os.fsdecode(b"odd\xff.txt")).write_text("x")
+    for move in (True, False):
+        body = {"base_dir": str(tmp_path / "new"), "move": move, "dry_run": True}
+        got = client.post(f"/api/shows/{show}/folder", json=body)
+        assert got.status_code == 200 and "odd?.txt" in got.json()["untracked"]
+
+
+def test_a_new_show_does_not_get_the_move_of_a_deleted_one(client, show, tmp_path):
+    show_relocate._progress[show] = show_relocate.Progress("/a", "/b", active=False, error="No")
+    client.delete(f"/api/shows/{show}")
+    made = client.post("/api/shows", json={"name": "Beta", "folder": str(tmp_path / "Beta")}).json()
+    assert made["id"] == show and show_relocate.status(show) is None

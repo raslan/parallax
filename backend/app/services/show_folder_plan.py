@@ -60,6 +60,11 @@ def scan(root: str, skip: str | None = None) -> Tree:
     return tree
 
 
+def as_text(name: str) -> str:
+    """A file name as it can be sent: one that is not valid UTF-8 cannot be put in JSON."""
+    return name.encode(errors="replace").decode()
+
+
 def _within(path: str, folders: Iterable[str]) -> bool:
     return any(path == f or path.startswith(f.rstrip("/") + "/") for f in folders)
 
@@ -81,7 +86,7 @@ def _untracked(db: Session, show: Show, tree: Tree) -> list[str]:
     for backup, clip in db.query(Backup.backup_path, Backup.clip_backup_path):
         known |= {p for p in (backup, clip) if p}
     return [
-        rel
+        as_text(rel)
         for rel in tree.names
         if os.path.join(root, rel) not in known and not rel.startswith(".pending/sync-")
     ]
@@ -151,9 +156,9 @@ def _bad_source(db: Session, old: str) -> str | None:
 
 def _bad_contents(old: str, tree: Tree) -> str | None:
     if tree.odd:
-        return f"{tree.odd[0]} in the show's folder is not a normal file, so it cannot be moved."
+        return f"{as_text(tree.odd[0])} in the show's folder is not a normal file and can't move."
     if link := _breaking_link(old, tree.links):
-        return f"{link} in the show's folder is a link that would stop working after the move."
+        return f"{as_text(link)} in the show's folder is a link the move would break."
     return None
 
 

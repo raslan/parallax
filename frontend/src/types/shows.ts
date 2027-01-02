@@ -196,7 +196,6 @@ export interface ShowFolderChange {
   untracked: string[];
   same_drive: boolean;
   free: number;
-  fits: boolean;
   episodes: number;
   found: number;
   missing: string[];

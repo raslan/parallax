@@ -53,9 +53,15 @@ _progress: dict[int, Progress] = {}
 def status(show_id: int) -> dict | None:
     """The move that runs now, or how the last one since the app started went."""
     found = _progress.get(show_id)
-    return (
-        asdict(found) | {"left": found.left[:20], "left_files": len(found.left)} if found else None
-    )
+    if found is None:
+        return None
+    left = [show_folder_plan.as_text(name) for name in found.left[:20]]
+    return asdict(found) | {"left": left, "left_files": len(found.left)}
+
+
+def forget(show_id: int) -> None:
+    """For a new show: the id of a deleted one is given out again."""
+    _progress.pop(show_id, None)
 
 
 @dataclass
@@ -82,7 +88,8 @@ def _save(show_id: int, note: _Note | None) -> None:
 
 
 def _renamed(old: str, new: str) -> PathMap:
-    return PathMap(dirs={old: new, os.path.realpath(old): os.path.realpath(new)})
+    # The plain path last: both keys are the same when `old` has no link in it.
+    return PathMap(dirs={os.path.realpath(old): os.path.realpath(new), old: new})
 
 
 def _record(show_id: int, note: _Note) -> None:
@@ -108,13 +115,25 @@ def _move_disk(note: _Note, tree: Tree, journal: show_files.Journal, progress: P
         show_folder_copy.copy_tree(note.old, note.temp, tree, tick)
         progress.phase = "finishing"
         journal.rename(note.temp, note.new)
+        # The originals are removed next, so the new name has to be on the drive first.
+        show_folder_copy.sync_folder(os.path.dirname(note.new))
     else:
         journal.rename(note.old, note.new)
 
 
-def _put_back(show_id: int, note: _Note, journal: show_files.Journal) -> bool:
+def _device(folder: str) -> int | None:
+    try:
+        return os.stat(folder).st_dev
+    except OSError:
+        return None
+
+
+def _put_back(show_id: int, note: _Note, journal: show_files.Journal, device: int | None) -> bool:
+    """`device` is the new folder's drive as it was: on another one, the copy is only out of
+    sight."""
     journal.undo()
     here = os.path.isdir(note.old) and not os.path.lexists(note.temp)
+    here = here and _device(os.path.dirname(note.new)) == device
     marked = os.path.join(note.new, show_folder_copy.MARKER)
     if not here or os.path.lexists(marked):
         logger.error("show %s: a failed move could not be put back yet", show_id)
@@ -147,13 +166,14 @@ def _note(plan: MovePlan, kind: str) -> _Note:
 
 def _carry_out(show_id: int, plan: MovePlan, kind: str, progress: Progress) -> None:
     note = _note(plan, kind)
+    device = _device(os.path.dirname(note.new))
     _save(show_id, note)
     journal = show_files.Journal()
     try:
         _move_disk(note, plan.tree, journal, progress)
         _record(show_id, note)
     except BaseException as e:
-        if not _put_back(show_id, note, journal):
+        if not _put_back(show_id, note, journal, device):
             raise MoveError(
                 "The move failed and could not be undone yet. Nothing is lost: connect the drive "
                 "and restart Parallax to put it back."
@@ -255,7 +275,7 @@ def adopt(db: Session, show: Show, new: str) -> AdoptPlan:
         plan = preview_adopt(db, show, new)
         if plan.refusal:
             raise MoveError(plan.refusal)
-        whole = os.path.isdir(new) and not os.path.lexists(plan.old)
+        whole = os.path.isdir(new) and not show_health.folder_usable(plan.old)
         if whole:
             folder_paths.repath_show(db, _renamed(plan.old, new))
         for video_id, path in plan.paths.items():
@@ -305,6 +325,9 @@ def _settle(show_id: int) -> bool:
         if show is None or not show.pending_move:
             return True
         note = _Note(**json.loads(show.pending_move))
+    if note.moved and os.path.isdir(note.temp) and not show_health.folder_usable(note.new):
+        # A power cut can lose the last rename after the records were saved.
+        os.rename(note.temp, note.new)
     if not _reachable(note):
         return False
     progress = Progress(note.old, note.new, active=False)

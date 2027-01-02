@@ -477,3 +477,13 @@ def test_the_stream_sends_the_queue_only_when_it_changed(env, show, monkeypatch)
 
     got = asyncio.run(read())
     assert [(g["done"], g["queue"]) for g in got] == [(0, row), (1, None), (1, [])]
+
+
+def test_an_unexpected_end_leaves_no_download_waiting(env, show, tmp_path):
+    interrupted(env, show, tmp_path, "a").unlink()
+    with env() as db:
+        db.query(Download).one().status = DownloadStatus.PENDING
+        db.commit()
+    show_sync._settle_unfinished("The sync stopped unexpectedly.", show)
+    with env() as db:
+        assert db.query(Download).one().status == DownloadStatus.CANCELLED

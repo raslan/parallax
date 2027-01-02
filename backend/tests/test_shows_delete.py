@@ -163,3 +163,27 @@ def test_preview_refuses_a_path_outside_the_folder(client, engine, world, tmp_pa
         s.query(ShowVideo).filter_by(video_id="b1").update({"path": str(tmp_path / "x.mp4")})
         s.commit()
     assert client.get(_url(world, "/removal-preview")).status_code == 409
+
+
+def test_delete_with_files_takes_a_download_that_was_never_filed(client, engine, world):
+    waiting = world["folder"] / ".pending" / "sync-x" / "w.mp4"
+    waiting.write_text("x")
+    with Session(engine) as s:
+        d = Download(
+            url="w",
+            status="completed",
+            output_dir=str(waiting.parent),
+            output_path=str(waiting),
+            show_id=world["id"],
+        )
+        s.add(d)
+        s.flush()
+        s.add(
+            ShowVideo(
+                show_id=world["id"], video_id="w", state=ShowVideoState.FAILED, download_id=d.id
+            )
+        )
+        s.commit()
+    assert client.get(_url(world, "/removal-preview")).json()["folder_stays"] is False
+    assert client.delete(_url(world, "?delete_files=true")).status_code in (200, 204)
+    assert not world["folder"].exists()

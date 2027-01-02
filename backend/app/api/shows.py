@@ -194,6 +194,7 @@ def create_show(body: ShowCreate, db: Session = Depends(get_db)) -> ShowOut:
     show = Show(name=name, folder=folder)
     db.add(show)
     _commit(db)
+    show_relocate.forget(show.id)
     return ShowOut.model_validate(show)
 
 

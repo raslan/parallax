@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models.download import Download
 from app.models.show import Show, ShowSeason, ShowVideo, ShowVideoState
-from app.services import artwork, show_files, show_health
+from app.services import artwork, show_files, show_health, show_staging
 from app.services.observatory_data import letting_go
 
 _EXTRAS = (".nfo", *show_files.SUBTITLE_EXTENSIONS)
@@ -41,16 +41,15 @@ def plan(db: Session, show: Show, *, skip_outside: bool = False) -> Plan:
     root = os.path.normpath(show.folder)
     files: set[str] = set()
     dirs: set[str] = {os.path.join(root, ".pending")}
-    for v in videos:
-        if not v.path:
-            continue
-        if not show_health.inside(show, v.path):
+    tracked = {v.path for v in videos if v.path} | set(show_staging.unfiled(db, show.id).values())
+    for path in tracked:
+        if not show_health.inside(show, path):
             if skip_outside:
                 continue
             raise show_health.MoveError(
                 "A file is outside the show folder, so nothing was deleted."
             )
-        folder, name = os.path.split(os.path.normpath(v.path))
+        folder, name = os.path.split(os.path.normpath(path))
         dirs.add(folder)
         if os.path.isdir(folder):
             names = [name, *show_files.sidecars(folder, name, _EXTRAS)]

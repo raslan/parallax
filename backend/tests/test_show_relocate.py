@@ -16,6 +16,7 @@ from app.models.original import Backup
 from app.models.show import Show, ShowSeason, ShowSource, ShowVideo, ShowVideoState
 from app.services import (
     artwork,
+    folder_busy,
     show_files,
     show_folder_copy,
     show_folder_plan,
@@ -522,7 +523,8 @@ def test_held_videos_block_only_the_change_without_a_move(db, show, tmp_path):
     assert show_relocate.preview_move(db, show, str(tmp_path / "new")).refusal is None
 
 
-def test_a_finished_download_waiting_to_be_filed_moves_along(db, show, base):
+def _waiting(db, show):
+    """A finished download that is not filed yet. Returns its path."""
     staged = f"{show.folder}/.pending/sync-h/w.mp4"
     with open(staged, "wb") as f:
         f.write(b"waiting")
@@ -532,7 +534,13 @@ def test_a_finished_download_waiting_to_be_filed_moves_along(db, show, base):
     db.flush()
     _video(db, show, "w", 4, S.FAILED).download_id = d.id
     db.commit()
+    return staged
+
+
+def test_a_finished_download_waiting_to_be_filed_moves_along(db, show, base):
+    _waiting(db, show)
     move(db, show, base)
+    d = db.query(Download).one()
     assert d.output_path.startswith(base) and os.path.isfile(d.output_path)
 
 
@@ -561,3 +569,74 @@ def test_a_moved_show_syncs_in_its_new_place(db, show, base, monkeypatch):
     assert fetched == ["Title new"]
     new = paths(db, show)["new"]
     assert new == f"{base}/Alpha/Season 01/Alpha - S01E04 - Title new.mp4" and os.path.isfile(new)
+
+
+def test_a_base_folder_that_is_a_link_keeps_one_form_of_path(db, show, base, tmp_path):
+    os.symlink(base, tmp_path / "link")
+    _, status = move(db, show, str(tmp_path / "link"))
+    assert status["error"] is None and show.folder == str(tmp_path / "link" / "Alpha")
+    assert all(p.startswith(show.folder + "/") for p in paths(db, show).values())
+
+
+def test_a_drive_that_goes_away_during_a_copy_is_cleaned_when_it_is_back(
+    db, show, other_drive, tmp_path, monkeypatch
+):
+    old, before, mount = show.folder, tree(show.folder), tmp_path / "mount"
+    os.symlink(other_drive, mount)
+
+    def unplug(src, dest, tick):
+        os.remove(mount)
+        mount.mkdir()
+        raise OSError(5, "Input/output error")
+
+    with monkeypatch.context() as m:
+        m.setattr(show_folder_copy, "_copy_file", unplug)
+        _, status = move(db, show, str(mount))
+    assert "could not be undone yet" in status["error"] and show.pending_move
+    assert show.folder == old and tree(old) == before
+
+    mount.rmdir()
+    os.symlink(other_drive, mount)
+    show_relocate.recover()
+    db.expire_all()
+    assert show.pending_move is None and os.listdir(other_drive) == []
+    assert tree(old) == before
+
+
+def test_a_last_rename_lost_in_a_power_cut_is_done_again(db, show, other_drive, monkeypatch):
+    before, new = tree(show.folder), f"{other_drive}/Alpha"
+    with monkeypatch.context() as m:
+        kill(m, show_folder_copy, "_remove", after=True)
+        run_until_killed(db, show, other_drive)
+    os.rename(new, json.loads(show.pending_move)["temp"])
+    show_relocate.recover()
+    db.expire_all()
+    assert (show.folder, show.pending_move) == (new, None)
+    assert tree(new) == before and os.listdir(other_drive) == ["Alpha"]
+
+
+def test_an_emptied_old_folder_does_not_lose_a_finished_download(db, show, base):
+    staged = _waiting(db, show)
+    db.query(ShowVideo).filter_by(state=S.HELD).delete()
+    db.commit()
+    old, new = show.folder, f"{base}/Alpha"
+    shutil.move(old, new)
+    os.mkdir(old)
+    show_relocate.adopt(db, show, new)
+    db.expire_all()
+    assert db.query(Download).one().output_path == staged.replace(old, new)
+
+
+def test_a_folder_a_show_is_being_copied_into_is_busy(db, show, other_drive, monkeypatch):
+    seen = []
+    real = show_folder_copy._copy_file
+
+    def copy(*a):
+        with show_relocate.SessionLocal() as s:
+            seen.append(folder_busy.is_busy(s, [other_drive], Job.id < 0))
+        real(*a)
+
+    monkeypatch.setattr(show_folder_copy, "_copy_file", copy)
+    move(db, show, other_drive)
+    assert seen and all(seen)
+    assert not folder_busy.is_busy(db, [other_drive], Job.id < 0)

@@ -64,7 +64,6 @@ class ShowFolderOut(BaseModel):
     untracked: list[str] = Field([], description="The first of them, by their path in the folder.")
     same_drive: bool = Field(True, description="Off, a move copies the files and checks each copy.")
     free: int = Field(0, description="Free bytes on the new folder's drive, for a move.")
-    fits: bool = True
     episodes: int = Field(0, description="Not moving: episodes the show has.")
     found: int = Field(0, description="Not moving: episodes whose file is in the new folder.")
     missing: list[str] = Field([], description="Not moving: the first titles that are not there.")

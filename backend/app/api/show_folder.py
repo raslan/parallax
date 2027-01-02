@@ -63,7 +63,6 @@ def _move_out(plan: show_folder_plan.MovePlan, started: bool) -> ShowFolderOut:
         untracked=plan.untracked[:_NAMED],
         same_drive=plan.same_drive,
         free=plan.free,
-        fits=plan.fits,
         episodes=0,
         found=0,
         missing=[],
