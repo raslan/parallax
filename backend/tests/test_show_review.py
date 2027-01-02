@@ -125,25 +125,6 @@ def test_approve_into_taken_slot_is_conflict(env, held_show):
 
 
 @pytest.mark.media
-def test_approve_into_a_deleted_videos_slot_is_conflict(env, held_show):
-    with env() as db:
-        db.add(
-            ShowVideo(
-                show_id=held_show,
-                video_id="old",
-                title="o",
-                season=3,
-                episode=1,
-                state=ShowVideoState.DELETED,
-            )
-        )
-        db.commit()
-    with pytest.raises(show_review.SlotTaken):
-        _approve(env, held_show, "a", season=3, episode=1)
-    assert held(env, held_show)["a"].state == ShowVideoState.HELD
-
-
-@pytest.mark.media
 def test_reject_deletes_file_and_is_never_downloaded_again(env, held_show, monkeypatch, tmp_path):
     path = held(env, held_show)["a"].path
     folder = os.path.dirname(path)

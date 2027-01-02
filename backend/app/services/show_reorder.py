@@ -59,13 +59,14 @@ def _current(filed: dict[int, ShowVideo], season: int) -> list[int]:
 
 
 def _numbers(db: Session, show: Show, season: int, count: int) -> list[int]:
-    """The lowest numbers from 1 that the season's other records (held, missing...) do not hold."""
+    """The lowest numbers from 1 that the season's other records (held, missing...) do not hold.
+    A deleted one holds none."""
     held = {
         e
         for (e,) in db.query(ShowVideo.episode).filter(
             ShowVideo.show_id == show.id,
             ShowVideo.season == season,
-            ShowVideo.state != ShowVideoState.FILED,
+            ShowVideo.state.not_in([ShowVideoState.FILED, ShowVideoState.DELETED]),
             ShowVideo.episode.is_not(None),
         )
     }

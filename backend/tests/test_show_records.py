@@ -101,13 +101,6 @@ def video(db, show, vid, *, season=None, episode=None, state=ShowVideoState.DOWN
     return v
 
 
-def test_next_episode_counts_deleted(db, show):
-    video(db, show, "a", season=1, episode=1, state=ShowVideoState.FILED)
-    video(db, show, "b", season=1, episode=2, state=ShowVideoState.DELETED)
-    assert show_records.next_episode(db, show.id, 1) == 3
-    assert show_records.next_episode(db, show.id, 2) == 1
-
-
 def test_late_older_video_gets_next_free_number(db, show):
     video(db, show, "a", season=1, episode=1, state=ShowVideoState.FILED, date="2025-05-01")
     late = video(db, show, "z", date="2020-01-01")

@@ -126,7 +126,7 @@ def test_empty_show_folder_marks_nothing(env, synced, tmp_path):
 
 
 @pytest.mark.media
-def test_delete_keeps_record_and_reserves_number(env, synced):
+def test_delete_keeps_the_record_and_frees_its_number(env, synced):
     path = rows(env, synced)["b"].path
     with env() as db:
         v = db.query(ShowVideo).filter_by(show_id=synced, video_id="b").one()
@@ -137,7 +137,7 @@ def test_delete_keeps_record_and_reserves_number(env, synced):
     got = rows(env, synced)["b"]
     assert (got.season, got.episode) == (1, 2)
     with env() as db:
-        assert show_records.next_episode(db, synced, 1) == 3
+        assert show_records.next_episode(db, synced, 1) == 2
 
 
 @pytest.mark.media
@@ -191,27 +191,6 @@ def test_redownload_without_a_source_is_refused(env, synced):
         with pytest.raises(show_health.HealthError, match="source"):
             show_health.redownload(db, db.get(Show, synced), v)
     assert rows(env, synced)["a"].state == ShowVideoState.MISSING
-
-
-@pytest.mark.media
-def test_redownload_is_refused_when_another_video_holds_its_slot(env, synced):
-    with env() as db:
-        a = db.query(ShowVideo).filter_by(show_id=synced, video_id="a").one()
-        show_health.delete_video(db, db.get(Show, synced), a)
-        db.add(
-            ShowVideo(
-                show_id=synced,
-                video_id="new",
-                title="n",
-                season=a.season,
-                episode=a.episode,
-                state=ShowVideoState.FILED,
-            )
-        )
-        db.commit()
-        with pytest.raises(show_health.HealthError, match="taken"):
-            show_health.redownload(db, db.get(Show, synced), a)
-    assert rows(env, synced)["a"].state == ShowVideoState.DELETED
 
 
 @pytest.mark.media

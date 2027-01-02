@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 from sqlalchemy.orm import Session
 
-from app.models.show import Show, ShowSource, ShowVideo
+from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
 from app.services import show_seasons
 from app.services.show_listing import Entry
 
@@ -94,11 +94,14 @@ def plan_skipped(
 
 
 def next_episode(db: Session, show_id: int, season: int) -> int:
-    """The lowest episode number no record of the season holds, a forgotten one's included."""
+    """The lowest episode number nothing in the season holds. A deleted episode holds none."""
     taken = {
         n
         for (n,) in db.query(ShowVideo.episode).filter(
-            ShowVideo.show_id == show_id, ShowVideo.season == season, ShowVideo.episode.is_not(None)
+            ShowVideo.show_id == show_id,
+            ShowVideo.season == season,
+            ShowVideo.episode.is_not(None),
+            ShowVideo.state != ShowVideoState.DELETED,
         )
     }
     return next(n for n in range(1, len(taken) + 2) if n not in taken)

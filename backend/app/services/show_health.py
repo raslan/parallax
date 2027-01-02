@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from sqlalchemy.orm import Session
 
 from app.models.show import Show, ShowSource, ShowVideo, ShowVideoState
-from app.services import show_files
+from app.services import show_files, show_records
 from app.services.observatory_data import letting_go
 
 _LIVE = (
@@ -157,7 +157,8 @@ def source_videos(db: Session, source: ShowSource) -> list[ShowVideo]:
 
 
 def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
-    """Queues a missing or deleted video for the next sync, into the same season and episode."""
+    """Queues a missing or deleted video for the next sync, into the same season and episode. A
+    deleted one whose number has been taken gets the next free one."""
     if video.state not in (ShowVideoState.MISSING, ShowVideoState.DELETED):
         raise HealthError("Only a missing or deleted video can be downloaded again.")
     if video.source_id is None:
@@ -176,10 +177,14 @@ def redownload(db: Session, show: Show, video: ShowVideo) -> ShowVideo:
         )
         .first()
     )
+    note = ""
     if clash:
-        raise HealthError("This season and episode number is now taken by another video.")
+        if video.state == ShowVideoState.MISSING or video.season is None:
+            raise HealthError("This season and episode number is now taken by another video.")
+        video.episode = show_records.next_episode(db, show.id, video.season)
+        note = f" It takes episode {video.episode}, because its old number is in use."
     video.state, video.path = ShowVideoState.FAILED, None
-    video.last_error = "Waiting to be downloaded again at the next sync."
+    video.last_error = f"Waiting to be downloaded again at the next sync.{note}"
     db.commit()
     return video
 

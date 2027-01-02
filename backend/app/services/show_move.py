@@ -132,12 +132,20 @@ def _apply(
         db.flush()
     last = (
         db.query(func.max(ShowVideo.episode))
-        .filter(ShowVideo.show_id == show.id, ShowVideo.season == target)
+        .filter(
+            ShowVideo.show_id == show.id,
+            ShowVideo.season == target,
+            ShowVideo.state != ShowVideoState.DELETED,
+        )
         .scalar()
         or 0
     )
     # Movers go first so a shifted name never lands on one still in use.
-    plan = [(v, target, last + i) for i, v in enumerate(movers, 1)]
+    plan: list[tuple[ShowVideo, int, int]] = []
+    for v in movers:
+        plan.append((v, target, last + 1))
+        # A deleted record takes its place in the order but uses up no number.
+        last += v.state != ShowVideoState.DELETED
     plan += [(v, v.season or 0, ep) for v, ep in shifts]
     sources = {v.season for v in movers if v.season is not None}
     for v, season, episode in plan:
